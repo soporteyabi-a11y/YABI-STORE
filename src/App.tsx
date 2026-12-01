@@ -560,12 +560,14 @@ export default function App() {
     customerNameOverride?: string;
     origen?: 'POS' | 'Tienda Online';
     deliveryNotes?: string;
+    transportadora?: string;
   }) => {
     const subtotal = payload.items.reduce((sum, i) => sum + i.product.precio * i.qty, 0);
     const total = Math.max(0, subtotal - payload.discount);
     const costoTotal = payload.items.reduce((sum, i) => sum + i.product.costo * i.qty, 0);
     const totalQty = payload.items.reduce((sum, i) => sum + i.qty, 0);
     const orderNum = `#${1005 + sales.length}`;
+    const isOnlineOrder = payload.origen === 'Tienda Online';
 
     const sale: Sale = {
       id: genId('V'),
@@ -596,8 +598,9 @@ export default function App() {
       pago: payload.paymentMethod,
       fecha: todayISO(),
       hora: currentTimeHM(),
-      estado: 'Pagada',
-      vendedor: userProfile?.nombre || 'Caja Principal',
+      estado: isOnlineOrder ? 'Pendiente' : 'Pagada',
+      transportadora: payload.transportadora,
+      vendedor: isOnlineOrder ? 'Tienda Web' : userProfile?.nombre || 'Caja Principal',
       origen: payload.origen || 'POS',
       notas: payload.deliveryNotes,
     };
@@ -611,8 +614,8 @@ export default function App() {
       return {...p, stock: nextStock};
     });
 
-    if (userProfile && isOnline) {
-      if (dataSource !== 'cloud') {
+    if ((userProfile || isOnlineOrder) && isOnline && isSupabaseConfigured) {
+      if (!userProfile || dataSource !== 'cloud') {
         const nextSales = [sale, ...sales];
         setProducts(nextProducts);
         setSales(nextSales);

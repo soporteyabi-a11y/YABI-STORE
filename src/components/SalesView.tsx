@@ -288,11 +288,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                   onChange={(e) => setTransportadora(e.target.value)}
                   className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                 >
+                  <option value="Interrapidísimo">Interrapidísimo</option>
                   <option value="Servientrega">Servientrega</option>
                   <option value="Coordinadora">Coordinadora</option>
-                  <option value="Interrapidísimo">Interrapidísimo</option>
                   <option value="Envía">Envía</option>
                   <option value="Domicilio propio">Domicilio propio</option>
+                  <option value="Recoger en tienda">Recoger en tienda</option>
                 </select>
               </div>
               <div>

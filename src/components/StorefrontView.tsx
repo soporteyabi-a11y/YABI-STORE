@@ -45,6 +45,7 @@ interface StorefrontViewProps {
     cashReceived: number;
     customerNameOverride?: string;
     deliveryNotes?: string;
+    transportadora?: string;
   }) => Promise<void>;
   onSendCustomerSupport?: (payload: {
     nombre: string;
@@ -94,9 +95,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [customerName, setCustomerName] = useState('');
-  const [deliveryType, setDeliveryType] = useState<'Envío a domicilio' | 'Recoger en tienda física'>(
-    'Envío a domicilio'
-  );
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [deliveryType, setDeliveryType] = useState<
+    'Envío nacional' | 'Domicilio local' | 'Recoger en tienda física'
+  >('Envío nacional');
+  const [carrier, setCarrier] = useState<string>('Interrapidísimo');
+  const [deliveryCity, setDeliveryCity] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Wompi');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
@@ -254,6 +258,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     if (cart.length === 0) return;
     setSubmitting(true);
     try {
+      const resolvedCarrier =
+        deliveryType === 'Envío nacional'
+          ? carrier
+          : deliveryType === 'Domicilio local'
+          ? 'Domicilio propio'
+          : 'Recoger en tienda';
+      const phoneLabel = customerPhone.trim() ? ` · Tel/WA: ${customerPhone.trim()}` : '';
+      const deliveryNotes =
+        deliveryType === 'Recoger en tienda física'
+          ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${phoneLabel}`
+          : deliveryType === 'Envío nacional'
+          ? `Envío nacional (${carrier}): ${[deliveryCity.trim(), deliveryAddress.trim()].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`
+          : `Domicilio local: ${deliveryAddress.trim() || 'Por confirmar'}${phoneLabel}`;
+
       await onPlaceOnlineOrder({
         items: cart,
         customer: null,
@@ -261,13 +279,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         paymentMethod,
         cashReceived: cartTotal,
         customerNameOverride: customerName.trim() || 'Comprador Tienda Online',
-        deliveryNotes:
-          deliveryType === 'Recoger en tienda física'
-            ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})`
-            : `Envío a domicilio: ${deliveryAddress.trim() || 'Por confirmar'}`,
+        transportadora: resolvedCarrier,
+        deliveryNotes,
       });
       setCart([]);
       setCustomerName('');
+      setCustomerPhone('');
+      setDeliveryCity('');
       setDeliveryAddress('');
       setCartOpen(false);
     } finally {
@@ -750,52 +768,108 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             {cart.length > 0 && (
               <form
                 onSubmit={handleCheckout}
-                className="p-5 border-t border-slate-200 dark:border-[#0D1E35] space-y-3 pb-safe"
+                className="p-4 border-t border-slate-200 dark:border-[#0D1E35] space-y-2.5 max-h-[64vh] overflow-y-auto pb-safe"
               >
                 {/* Omnichannel delivery toggle */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('Envío a domicilio')}
-                    className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                      deliveryType === 'Envío a domicilio'
-                        ? 'border-[#00C8FF] bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
-                        : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <Truck className="w-3.5 h-3.5" />
-                    Domicilio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryType('Recoger en tienda física')}
-                    className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 ${
-                      deliveryType === 'Recoger en tienda física'
-                        ? 'border-[#00E87C] bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C]'
-                        : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <Store className="w-3.5 h-3.5" />
-                    Recoger en tienda
-                  </button>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                    Forma de envío
+                  </p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryType('Envío nacional')}
+                      className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                        deliveryType === 'Envío nacional'
+                          ? 'border-[#00C8FF] bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
+                          : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <Truck className="w-3.5 h-3.5 shrink-0" />
+                      Nacional
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryType('Domicilio local')}
+                      className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                        deliveryType === 'Domicilio local'
+                          ? 'border-[#00C8FF] bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
+                          : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      Domicilio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryType('Recoger en tienda física')}
+                      className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                        deliveryType === 'Recoger en tienda física'
+                          ? 'border-[#00E87C] bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C]'
+                          : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <Store className="w-3.5 h-3.5 shrink-0" />
+                      En tienda
+                    </button>
+                  </div>
                 </div>
 
-                <input
-                  type="text"
-                  required
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Nombre completo del comprador"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
-                />
+                {deliveryType === 'Envío nacional' && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={carrier}
+                      onChange={(e) => setCarrier(e.target.value)}
+                      aria-label="Transportadora nacional"
+                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs font-medium text-slate-900 dark:text-white"
+                    >
+                      <option value="Interrapidísimo">Interrapidísimo</option>
+                      <option value="Servientrega">Servientrega</option>
+                      <option value="Coordinadora">Coordinadora</option>
+                      <option value="Envía">Envía</option>
+                    </select>
+                    <input
+                      type="text"
+                      required
+                      value={deliveryCity}
+                      onChange={(e) => setDeliveryCity(e.target.value)}
+                      placeholder="Ciudad / Depto"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                )}
 
-                {deliveryType === 'Envío a domicilio' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Nombre completo"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    value={customerPhone}
+                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    placeholder="WhatsApp / Teléfono"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                {deliveryType !== 'Recoger en tienda física' ? (
+                  <input
+                    type="text"
+                    required
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder="Dirección y ciudad de entrega"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    placeholder={
+                      deliveryType === 'Envío nacional'
+                        ? 'Dirección exacta o oficina de transportadora'
+                        : 'Dirección y barrio de entrega'
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                   />
                 ) : (
                   <p className="text-xs text-emerald-600 dark:text-[#00E87C] px-1">
@@ -803,20 +877,27 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   </p>
                 )}
 
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
-                >
-                  <option value="Wompi">Wompi (Tarjeta / Nequi / PSE)</option>
-                  <option value="Nequi">Nequi directo</option>
-                  <option value="PSE">PSE</option>
-                  <option value="Efectivo">
-                    {deliveryType === 'Recoger en tienda física'
-                      ? 'Pagar al recoger en tienda física'
-                      : 'Pago contra entrega'}
-                  </option>
-                </select>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+                    Forma de pago
+                  </label>
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                  >
+                    <option value="Wompi">Wompi (Tarjeta / Nequi / PSE)</option>
+                    <option value="Nequi">Nequi directo</option>
+                    <option value="PSE">Transferencia PSE</option>
+                    <option value="Tarjeta">Tarjeta débito / crédito</option>
+                    <option value="Efectivo">
+                      {deliveryType === 'Recoger en tienda física'
+                        ? 'Pagar al recoger en tienda física'
+                        : 'Pago contra entrega (Efectivo)'}
+                    </option>
+                  </select>
+                </div>
+
                 <div className="flex justify-between items-baseline pt-1">
                   <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
                     Total
@@ -828,7 +909,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[48px] rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold"
+                  className="w-full min-h-[46px] rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold"
                 >
                   {submitting ? 'Confirmando pedido…' : 'Confirmar pedido'}
                 </button>

@@ -1,5 +1,5 @@
 import React from 'react';
-import {Check, Printer, Share2, X} from 'lucide-react';
+import {Check, MessageCircle, Printer, Share2, X} from 'lucide-react';
 import type {EmpresaConfig, Sale} from '../types/yabi';
 import {formatCOP} from '../utils/format';
 
@@ -25,35 +25,46 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const ivaValor = ivaPct > 0 ? Math.max(0, sale.total - baseGravable) : 0;
   const change = cashReceived && cashReceived > sale.total ? cashReceived - sale.total : 0;
 
-  const handleCopyText = async () => {
-    const lines = [
-      `${empresa.nombre}`,
-      empresa.nit ? `NIT: ${empresa.nit}` : '',
-      empresa.direccion ? `Dir: ${empresa.direccion}` : '',
-      empresa.ciudad ? empresa.ciudad : '',
-      empresa.telefono ? `Tel: ${empresa.telefono}` : '',
-      `Comprobante ${sale.orden} · ${sale.fecha} ${sale.hora || ''}`,
-      `Canal: ${sale.origen || 'POS'}`,
-      `Cliente: ${sale.cliente}`,
-      `Pago: ${sale.pago} (${sale.estado})`,
-      sale.notas ? `Entrega: ${sale.notas}` : '',
-      sale.transportadora ? `Envío: ${sale.transportadora}${sale.guia ? ` · Guía ${sale.guia}` : ''}` : '',
-      '----------------------------',
-      ...(sale.items && sale.items.length > 0
-        ? sale.items.map((it) => `${it.qty}x ${it.nombre} - ${formatCOP(it.precio * it.qty)}`)
-        : [`${sale.qty}x ${sale.producto} - ${formatCOP(sale.total)}`]),
-      '----------------------------',
-      sale.desc > 0 ? `Descuento: -${formatCOP(sale.desc)}` : '',
-      ...(ivaPct > 0
-        ? [`Base gravable: ${formatCOP(baseGravable)}`, `IVA (${ivaPct}%): ${formatCOP(ivaValor)}`]
-        : ['Régimen: No responsable de IVA']),
-      `TOTAL: ${formatCOP(sale.total)}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+  const receiptText = [
+    `${empresa.nombre}`,
+    empresa.nit ? `NIT: ${empresa.nit}` : '',
+    empresa.direccion ? `Dir: ${empresa.direccion}` : '',
+    empresa.ciudad ? empresa.ciudad : '',
+    empresa.telefono ? `Tel: ${empresa.telefono}` : '',
+    `Comprobante ${sale.orden} · ${sale.fecha} ${sale.hora || ''}`,
+    `Canal: ${sale.origen || 'POS'}`,
+    `Cliente: ${sale.cliente}`,
+    `Pago: ${sale.pago} (${sale.estado})`,
+    sale.notas ? `Entrega: ${sale.notas}` : '',
+    sale.transportadora
+      ? `Envío: ${sale.transportadora}${sale.guia ? ` · Guía ${sale.guia}` : ''}`
+      : '',
+    '----------------------------',
+    ...(sale.items && sale.items.length > 0
+      ? sale.items.map((it) => `${it.qty}x ${it.nombre} - ${formatCOP(it.precio * it.qty)}`)
+      : [`${sale.qty}x ${sale.producto} - ${formatCOP(sale.total)}`]),
+    '----------------------------',
+    sale.desc > 0 ? `Descuento: -${formatCOP(sale.desc)}` : '',
+    ...(ivaPct > 0
+      ? [`Base gravable: ${formatCOP(baseGravable)}`, `IVA (${ivaPct}%): ${formatCOP(ivaValor)}`]
+      : ['Régimen: No responsable de IVA']),
+    `TOTAL: ${formatCOP(sale.total)}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
+  const rawWaDigits = (empresa.whatsapp || empresa.telefono || '').replace(/\D/g, '');
+  const waDigits =
+    rawWaDigits.length === 10 && rawWaDigits.startsWith('3') ? `57${rawWaDigits}` : rawWaDigits;
+  const waHref = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+        `Hola ${empresa.nombre}, adjunto confirmación de mi pedido:\n\n${receiptText}`
+      )}`
+    : null;
+
+  const handleCopyText = async () => {
     try {
-      await navigator.clipboard.writeText(lines);
+      await navigator.clipboard.writeText(receiptText);
       onNotify('Recibo copiado para compartir por WhatsApp');
     } catch {
       onNotify('Recibo listo para imprimir');
@@ -209,19 +220,34 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           </div>
         </div>
 
-        <div className="p-4 border-t border-slate-200 dark:border-[#0D1E35] grid grid-cols-2 gap-3 pb-safe">
+        <div
+          className={`p-4 border-t border-slate-200 dark:border-[#0D1E35] grid gap-2.5 pb-safe ${
+            waHref ? 'grid-cols-3' : 'grid-cols-2'
+          }`}
+        >
           <button
             type="button"
             onClick={handleCopyText}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#070E1A] flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+            className="min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#070E1A] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Share2 className="w-4 h-4" />
-            Copiar recibo
+            Copiar
           </button>
+          {waHref && (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp
+            </a>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+            className="min-h-[44px] px-3 py-2.5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Printer className="w-4 h-4" />
             Imprimir
