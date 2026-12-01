@@ -54,7 +54,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
 
   const openTrackingModal = (sale: Sale) => {
     setTrackingSale(sale);
-    setTransportadora(sale.transportadora || 'Servientrega');
+    setTransportadora(sale.transportadora || 'Interrapidísimo');
     setGuia(sale.guia || '');
   };
 

@@ -96,10 +96,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [cartOpen, setCartOpen] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
-  const [deliveryType, setDeliveryType] = useState<
-    'Envío nacional' | 'Domicilio local' | 'Recoger en tienda física'
-  >('Envío nacional');
-  const [carrier, setCarrier] = useState<string>('Interrapidísimo');
+  const [deliveryType, setDeliveryType] = useState<'Envío a domicilio' | 'Recoger en tienda física'>(
+    'Envío a domicilio'
+  );
   const [deliveryCity, setDeliveryCity] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Wompi');
@@ -258,19 +257,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     if (cart.length === 0) return;
     setSubmitting(true);
     try {
-      const resolvedCarrier =
-        deliveryType === 'Envío nacional'
-          ? carrier
-          : deliveryType === 'Domicilio local'
-          ? 'Domicilio propio'
-          : 'Recoger en tienda';
       const phoneLabel = customerPhone.trim() ? ` · Tel/WA: ${customerPhone.trim()}` : '';
       const deliveryNotes =
         deliveryType === 'Recoger en tienda física'
           ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${phoneLabel}`
-          : deliveryType === 'Envío nacional'
-          ? `Envío nacional (${carrier}): ${[deliveryCity.trim(), deliveryAddress.trim()].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`
-          : `Domicilio local: ${deliveryAddress.trim() || 'Por confirmar'}${phoneLabel}`;
+          : `Envío: ${[deliveryCity.trim(), deliveryAddress.trim()].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`;
 
       await onPlaceOnlineOrder({
         items: cart,
@@ -279,7 +270,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         paymentMethod,
         cashReceived: cartTotal,
         customerNameOverride: customerName.trim() || 'Comprador Tienda Online',
-        transportadora: resolvedCarrier,
+        transportadora: deliveryType === 'Recoger en tienda física' ? 'Recoger en tienda' : undefined,
         deliveryNotes,
       });
       setCart([]);
@@ -773,71 +764,35 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 {/* Omnichannel delivery toggle */}
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
-                    Forma de envío
+                    Forma de entrega
                   </p>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => setDeliveryType('Envío nacional')}
-                      className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 ${
-                        deliveryType === 'Envío nacional'
+                      onClick={() => setDeliveryType('Envío a domicilio')}
+                      className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 ${
+                        deliveryType === 'Envío a domicilio'
                           ? 'border-[#00C8FF] bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
                           : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <Truck className="w-3.5 h-3.5 shrink-0" />
-                      Nacional
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeliveryType('Domicilio local')}
-                      className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 ${
-                        deliveryType === 'Domicilio local'
-                          ? 'border-[#00C8FF] bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
-                          : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
-                      }`}
-                    >
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      Domicilio
+                      Envío nacional / Domicilio
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeliveryType('Recoger en tienda física')}
-                      className={`min-h-[40px] px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 ${
+                      className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 ${
                         deliveryType === 'Recoger en tienda física'
                           ? 'border-[#00E87C] bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C]'
                           : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       <Store className="w-3.5 h-3.5 shrink-0" />
-                      En tienda
+                      Recoger en tienda
                     </button>
                   </div>
                 </div>
-
-                {deliveryType === 'Envío nacional' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={carrier}
-                      onChange={(e) => setCarrier(e.target.value)}
-                      aria-label="Transportadora nacional"
-                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs font-medium text-slate-900 dark:text-white"
-                    >
-                      <option value="Interrapidísimo">Interrapidísimo</option>
-                      <option value="Servientrega">Servientrega</option>
-                      <option value="Coordinadora">Coordinadora</option>
-                      <option value="Envía">Envía</option>
-                    </select>
-                    <input
-                      type="text"
-                      required
-                      value={deliveryCity}
-                      onChange={(e) => setDeliveryCity(e.target.value)}
-                      placeholder="Ciudad / Depto"
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs text-slate-900 dark:text-white"
-                    />
-                  </div>
-                )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
@@ -858,19 +813,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   />
                 </div>
 
-                {deliveryType !== 'Recoger en tienda física' ? (
-                  <input
-                    type="text"
-                    required
-                    value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder={
-                      deliveryType === 'Envío nacional'
-                        ? 'Dirección exacta o oficina de transportadora'
-                        : 'Dirección y barrio de entrega'
-                    }
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
-                  />
+                {deliveryType === 'Envío a domicilio' ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      required
+                      value={deliveryCity}
+                      onChange={(e) => setDeliveryCity(e.target.value)}
+                      placeholder="Ciudad / Departamento"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="Dirección de entrega y referencias"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    />
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                      Despacho nacional asegurado coordinado por la tienda.
+                    </p>
+                  </div>
                 ) : (
                   <p className="text-xs text-emerald-600 dark:text-[#00E87C] px-1">
                     Retiro sin costo en tienda física: {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Sede principal'}.
