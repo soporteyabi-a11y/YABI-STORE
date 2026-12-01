@@ -924,11 +924,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           href={generalWaUrl}
           target="_blank"
           rel="noopener noreferrer"
+          title="Chatear por WhatsApp"
           aria-label="Chatear por WhatsApp con la tienda"
-          className="fixed right-4 bottom-20 lg:bottom-6 z-30 min-h-[48px] px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl shadow-emerald-950/30 flex items-center gap-2 font-semibold text-sm active:scale-95 transition-transform"
+          className="fixed right-3.5 bottom-20 lg:bottom-5 z-30 w-9 h-9 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/30 flex items-center justify-center active:scale-95 transition-transform"
         >
-          <MessageCircle className="w-5 h-5" />
-          <span className="hidden sm:inline">WhatsApp</span>
+          <MessageCircle className="w-4 h-4" />
         </a>
       )}
     </div>
