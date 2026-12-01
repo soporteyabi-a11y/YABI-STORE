@@ -1236,7 +1236,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex yabi-grid-bg text-slate-900 dark:text-slate-100 relative overflow-x-hidden">
+    <div className="min-h-screen flex yabi-grid-bg text-slate-900 dark:text-slate-100 relative overflow-x-clip">
       {/* Subtle decorative concentric orbital rings matching YA'BI Store canvas */}
       <svg
         aria-hidden="true"

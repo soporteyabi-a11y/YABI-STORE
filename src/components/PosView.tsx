@@ -181,9 +181,9 @@ export const PosView: React.FC<PosViewProps> = ({
   };
 
   const renderTicketContent = () => (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
       {/* Customer selector */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+      <div className="shrink-0 px-3.5 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
         <UserCheck className="w-4 h-4 text-slate-400 shrink-0" />
         <select
           value={selectedCustomerId}
@@ -211,14 +211,14 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Cart Items */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5 min-h-[160px] max-h-[340px] lg:max-h-none">
+      <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-1.5 min-h-[120px] max-h-[260px] lg:min-h-[72px] lg:max-h-none">
         {cart.length === 0 ? (
-          <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center px-4">
-            <ShoppingBag className="w-8 h-8 text-slate-300 dark:text-slate-700 mb-2" />
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+          <div className="h-full min-h-[110px] lg:min-h-[68px] flex flex-col items-center justify-center text-center px-3">
+            <ShoppingBag className="w-6 h-6 text-slate-300 dark:text-slate-700 mb-1.5" />
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
               Ticket vacío
             </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
               Toca un producto o busca por SKU para iniciar la venta
             </p>
           </div>
@@ -226,37 +226,37 @@ export const PosView: React.FC<PosViewProps> = ({
           cart.map((item) => (
             <div
               key={item.product.id}
-              className="flex items-center justify-between gap-2.5 py-2 border-b border-slate-100 dark:border-slate-800/80 last:border-0"
+              className="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 dark:border-slate-800/80 last:border-0"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                <p className="text-xs sm:text-sm font-medium text-slate-900 dark:text-white truncate">
                   {item.product.nombre}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                   {formatCOP(item.product.precio)} c/u · {item.product.sku}
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={() => changeQty(item.product.id, -1)}
-                  className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="min-h-[32px] min-w-[32px] rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   aria-label="Disminuir cantidad"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="w-7 text-center text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
+                <span className="w-6 text-center text-xs sm:text-sm font-semibold font-mono tabular-nums text-slate-900 dark:text-white">
                   {item.qty}
                 </span>
                 <button
                   onClick={() => changeQty(item.product.id, 1)}
-                  className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="min-h-[32px] min-w-[32px] rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   aria-label="Aumentar cantidad"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => changeQty(item.product.id, -item.qty)}
-                  className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-slate-400 hover:text-red-500 ml-0.5"
+                  className="min-h-[32px] min-w-[32px] rounded-lg flex items-center justify-center text-slate-400 hover:text-red-500 ml-0.5"
                   aria-label="Quitar producto"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -268,7 +268,7 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Payment & Totals */}
-      <div className="p-4 border-t border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/55 dark:bg-[#070E1A]/45 space-y-3">
+      <div className="shrink-0 p-3 border-t border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/55 dark:bg-[#070E1A]/45 space-y-2">
         {/* Payment Method Segmented Control */}
         <div className="grid grid-cols-4 gap-1.5">
           {PAYMENT_METHODS.map((pm) => {
@@ -279,7 +279,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 key={pm.id}
                 type="button"
                 onClick={() => setPaymentMethod(pm.id)}
-                className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-medium flex flex-col items-center justify-center gap-1 border transition-colors ${
+                className={`min-h-[38px] px-1.5 py-1 rounded-xl text-xs font-medium flex flex-col items-center justify-center gap-0.5 border transition-colors ${
                   active
                     ? 'bg-sky-600 border-sky-600 text-white'
                     : 'bg-white/75 dark:bg-[#0B1525]/55 border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700'
@@ -295,7 +295,7 @@ export const PosView: React.FC<PosViewProps> = ({
         {/* Discount & Cash Quick Controls */}
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">
               Descuento (COP)
             </label>
             <input
@@ -304,12 +304,12 @@ export const PosView: React.FC<PosViewProps> = ({
               value={discountInput}
               onChange={(e) => setDiscountInput(e.target.value)}
               placeholder="0"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
           {paymentMethod === 'Efectivo' ? (
             <div>
-              <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+              <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">
                 Recibido (COP)
               </label>
               <input
@@ -318,15 +318,15 @@ export const PosView: React.FC<PosViewProps> = ({
                 value={cashInput}
                 onChange={(e) => setCashInput(e.target.value)}
                 placeholder={String(total)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-full h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-sm font-mono tabular-nums text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
             </div>
           ) : (
             <div className="flex flex-col justify-end">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">
                 Confirmación digital
               </span>
-              <div className="h-10 px-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 flex items-center text-xs text-slate-600 dark:text-slate-300">
+              <div className="h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 flex items-center text-xs text-slate-600 dark:text-slate-300">
                 Cobro exacto {paymentMethod}
               </div>
             </div>
@@ -335,14 +335,14 @@ export const PosView: React.FC<PosViewProps> = ({
 
         {/* Tactile Numpad & Denominations for Cash */}
         {paymentMethod === 'Efectivo' && (
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <div className="grid grid-cols-4 gap-1.5">
               {[20000, 50000, 100000].map((bill) => (
                 <button
                   key={bill}
                   type="button"
                   onClick={() => setCashInput(String(bill))}
-                  className="min-h-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="min-h-[32px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   ${bill / 1000}k
                 </button>
@@ -350,7 +350,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCashInput(String(total))}
-                className="min-h-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="min-h-[32px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#0B1525]/55 text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 Exacto
               </button>
@@ -361,7 +361,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   key={key}
                   type="button"
                   onClick={() => appendCashDigit(key)}
-                  className="min-h-[40px] rounded-lg bg-white/75 dark:bg-[#0B1525]/55 border border-slate-200/80 dark:border-[#0D1E35] text-sm font-mono font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.97] transition-transform"
+                  className="min-h-[34px] rounded-lg bg-white/75 dark:bg-[#0B1525]/55 border border-slate-200/80 dark:border-[#0D1E35] text-sm font-mono font-semibold text-slate-800 dark:text-slate-100 active:scale-[0.97] transition-transform"
                 >
                   {key}
                 </button>
@@ -370,7 +370,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 onClick={backspaceCash}
                 aria-label="Borrar dígito"
-                className="min-h-[40px] rounded-lg bg-white/75 dark:bg-[#0B1525]/55 border border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-[0.97] transition-transform"
+                className="min-h-[34px] rounded-lg bg-white/75 dark:bg-[#0B1525]/55 border border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-center text-slate-600 dark:text-slate-300 active:scale-[0.97] transition-transform"
               >
                 <Delete className="w-4 h-4" />
               </button>
@@ -379,7 +379,7 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {/* Totals Summary */}
-        <div className="space-y-1 pt-1 text-sm">
+        <div className="space-y-0.5 pt-0.5 text-sm">
           <div className="flex justify-between text-slate-500 dark:text-slate-400 text-xs">
             <span>Subtotal ({totalUnits} ítems)</span>
             <span className="font-mono tabular-nums">{formatCOP(subtotal)}</span>
@@ -413,9 +413,9 @@ export const PosView: React.FC<PosViewProps> = ({
               <span className="font-mono tabular-nums">{formatCOP(change)}</span>
             </div>
           )}
-          <div className="flex justify-between items-baseline pt-1">
-            <span className="font-semibold text-slate-900 dark:text-white">Total a cobrar</span>
-            <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="flex justify-between items-baseline pt-0.5">
+            <span className="text-sm font-semibold text-slate-900 dark:text-white">Total a cobrar</span>
+            <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
               {formatCOP(total)}
             </span>
           </div>
@@ -425,7 +425,7 @@ export const PosView: React.FC<PosViewProps> = ({
           type="button"
           disabled={cart.length === 0 || processing}
           onClick={handleCheckout}
-          className="w-full min-h-[48px] rounded-xl bg-sky-600 hover:bg-sky-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-600 text-white font-semibold text-sm transition-colors active:scale-[0.99]"
+          className="w-full min-h-[44px] rounded-xl bg-sky-600 hover:bg-sky-500 disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-600 text-white font-semibold text-sm transition-colors active:scale-[0.99]"
         >
           {processing ? 'Registrando venta…' : `Cobrar ${formatCOP(total)}`}
         </button>
@@ -556,8 +556,8 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Right Column: Desktop Sticky Ticket */}
-      <div className="hidden lg:block lg:col-span-5 sticky top-20 bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-between">
+      <div className="hidden lg:flex lg:flex-col lg:col-span-5 sticky top-[68px] h-[calc(100dvh-84px)] max-h-[820px] bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+        <div className="shrink-0 px-4 py-2.5 border-b border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
             Ticket de venta
           </h2>
