@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {AlertTriangle, Edit3, Minus, Plus, Search, Trash2, Upload, X} from 'lucide-react';
+import {AlertTriangle, Edit3, Link2, Minus, Plus, Search, Star, Trash2, Upload, X} from 'lucide-react';
 import type {Product} from '../types/yabi';
 import {uploadImageToStorage} from '../services/yabiDb';
 import {formatCOP, genId} from '../utils/format';
@@ -43,30 +43,72 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const [editing, setEditing] = useState<Product | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState<Omit<Product, 'id'>>(EMPTY_FORM);
+  const [imageLinks, setImageLinks] = useState<string[]>(['', '', '']);
   const [saving, setSaving] = useState(false);
-  const [uploadPct, setUploadPct] = useState<number | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const normalizeImageSlots = (p?: Partial<Product>): string[] => {
+    const existing = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(p?.imgs) ? p.imgs : []),
+          ...(p?.img ? [p.img] : []),
+        ]
+          .map((u) => String(u || '').trim())
+          .filter(Boolean)
+      )
+    );
+    while (existing.length < 3) existing.push('');
+    return existing;
+  };
+
+  const handleImageSlotChange = (idx: number, val: string) => {
+    setImageLinks((prev) => prev.map((item, i) => (i === idx ? val : item)));
+  };
+
+  const handleMakePrimarySlot = (idx: number) => {
+    if (idx === 0) return;
+    setImageLinks((prev) => {
+      const next = [...prev];
+      const chosen = next[idx];
+      next[idx] = next[0];
+      next[0] = chosen;
+      return next;
+    });
+  };
+
+  const handleRemoveImageSlot = (idx: number) => {
+    setImageLinks((prev) => {
+      if (prev.length <= 3) {
+        return prev.map((item, i) => (i === idx ? '' : item));
+      }
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const handleImageUploadToSlot = async (
+    slotIdx: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUploadPct(5);
+    setUploadingSlot(slotIdx);
     try {
       if (isCloudConnected) {
-        const url = await uploadImageToStorage(empresaId, 'productos', file, (pct) =>
-          setUploadPct(pct)
-        );
-        setForm((prev) => ({...prev, img: url}));
-        onNotify('Imagen subida a Supabase Storage', 'success');
+        const url = await uploadImageToStorage(empresaId, 'productos', file);
+        handleImageSlotChange(slotIdx, url);
+        onNotify(`Imagen ${slotIdx + 1} subida a Supabase Storage`, 'success');
       } else {
         const reader = new FileReader();
-        reader.onload = () => setForm((prev) => ({...prev, img: String(reader.result || '')}));
+        reader.onload = () => handleImageSlotChange(slotIdx, String(reader.result || ''));
         reader.readAsDataURL(file);
         onNotify('Imagen cargada en modo local', 'info');
       }
     } catch {
       onNotify('Error al subir imagen a Supabase Storage', 'error');
     } finally {
-      setUploadPct(null);
+      setUploadingSlot(null);
+      e.target.value = '';
     }
   };
 
@@ -95,6 +137,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   const openCreate = () => {
     setEditing(null);
     setForm({...EMPTY_FORM, sku: `SKU-${String(products.length + 1).padStart(3, '0')}`});
+    setImageLinks(['', '', '']);
     setIsModalOpen(true);
   };
 
@@ -110,10 +153,12 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       minStock: p.minStock,
       proveedor: p.proveedor || '',
       img: p.img,
+      imgs: p.imgs,
       estado: p.estado,
       desc: p.desc || '',
       destacado: p.destacado || false,
     });
+    setImageLinks(normalizeImageSlots(p));
     setIsModalOpen(true);
   };
 
@@ -122,9 +167,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     if (!form.nombre.trim() || !form.sku.trim()) return;
     setSaving(true);
     try {
+      const cleanImgs = Array.from(
+        new Set(imageLinks.map((u) => u.trim()).filter(Boolean))
+      );
       const payload: Product = {
         ...form,
         id: editing ? editing.id : genId('P'),
+        img: cleanImgs[0] || undefined,
+        imgs: cleanImgs.length > 0 ? cleanImgs : undefined,
         precio: Math.max(0, Number(form.precio) || 0),
         costo: Math.max(0, Number(form.costo) || 0),
         stock: Math.max(0, Number(form.stock) || 0),
@@ -247,7 +297,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <ProductImage
-                            src={p.img}
+                            src={p.imgs?.[0] || p.img}
                             alt={p.nombre}
                             category={p.cat}
                             className="w-10 h-10 rounded-lg shrink-0"
@@ -256,9 +306,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <p className="font-medium text-slate-900 dark:text-white truncate max-w-[260px]">
                               {p.nombre}
                             </p>
-                            {p.proveedor && (
-                              <p className="text-xs text-slate-400 truncate">{p.proveedor}</p>
-                            )}
+                            <p className="text-xs text-slate-400 truncate">
+                              {[
+                                p.proveedor,
+                                p.imgs && p.imgs.length > 1 ? `${p.imgs.length} imágenes` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </p>
                           </div>
                         </div>
                       </td>
@@ -536,34 +591,96 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-sm text-slate-900 dark:text-white"
                   />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                    Foto del producto (Supabase Storage o cámara)
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <ProductImage
-                      src={form.img}
-                      alt={form.nombre || 'Vista previa'}
-                      category={form.cat}
-                      className="w-14 h-14 rounded-xl shrink-0"
-                    />
-                    <label className="flex-1 min-h-[46px] px-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2 cursor-pointer hover:border-sky-500">
-                      <Upload className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                      <span>
-                        {uploadPct !== null
-                          ? `Subiendo ${uploadPct}%…`
-                          : form.img
-                          ? 'Cambiar imagen'
-                          : 'Subir foto o tomar con cámara'}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={handleImageUpload}
-                        className="hidden"
-                      />
-                    </label>
+                <div className="sm:col-span-2 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Imágenes por enlace (URL) · Mínimo 3 recomendadas
+                      </label>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Pega enlaces externos (<span className="font-mono">https://...</span>) para no llenar el almacenamiento de Supabase.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setImageLinks((prev) => [...prev, ''])}
+                      className="min-h-[32px] px-2.5 rounded-lg border border-sky-500/40 bg-sky-500/10 text-[11px] font-semibold text-sky-700 dark:text-[#00C8FF] inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Otro enlace
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {imageLinks.map((url, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60"
+                      >
+                        <ProductImage
+                          src={url.trim() || undefined}
+                          alt={`${form.nombre || 'Producto'} ${idx + 1}`}
+                          category={form.cat}
+                          className="w-11 h-11 rounded-lg shrink-0"
+                        />
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                              {idx === 0 ? 'Imagen 1 · Principal' : `Imagen ${idx + 1}`}
+                            </span>
+                            {idx > 0 && url.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => handleMakePrimarySlot(idx)}
+                                className="text-[10px] font-semibold text-sky-600 dark:text-[#00C8FF] inline-flex items-center gap-1 hover:underline"
+                              >
+                                <Star className="w-3 h-3" />
+                                Hacer principal
+                              </button>
+                            )}
+                          </div>
+                          <div className="relative flex items-center">
+                            <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+                            <input
+                              type="text"
+                              value={url}
+                              onChange={(e) => handleImageSlotChange(idx, e.target.value)}
+                              placeholder={`https://... enlace de imagen ${idx + 1}`}
+                              className="w-full h-9 pl-8 pr-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                            />
+                          </div>
+                        </div>
+
+                        <label
+                          title="Opcional: subir archivo a Supabase Storage"
+                          className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-500 hover:text-sky-600 dark:hover:text-[#00C8FF] cursor-pointer shrink-0"
+                        >
+                          {uploadingSlot === idx ? (
+                            <span className="text-[10px] font-mono">…</span>
+                          ) : (
+                            <Upload className="w-3.5 h-3.5" />
+                          )}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            onChange={(e) => handleImageUploadToSlot(idx, e)}
+                            className="hidden"
+                          />
+                        </label>
+
+                        {(url.trim() || imageLinks.length > 3) && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImageSlot(idx)}
+                            aria-label={`Limpiar imagen ${idx + 1}`}
+                            className="min-h-[36px] min-w-[36px] rounded-lg flex items-center justify-center text-slate-400 hover:text-red-500 shrink-0"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>

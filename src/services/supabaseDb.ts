@@ -42,6 +42,18 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
 }
 
 function mapProduct(row: Record<string, unknown>): Product {
+  const rawImgs = Array.isArray(row.imgs)
+    ? row.imgs.map((v) => String(v || '').trim()).filter(Boolean)
+    : [];
+  const primaryRowImg = row.img ? String(row.img).trim() : '';
+  const mergedImgs = Array.from(
+    new Set([...(primaryRowImg ? [primaryRowImg] : []), ...rawImgs].filter(Boolean))
+  );
+  // Preserve gallery order when row.imgs already has items
+  const orderedImgs =
+    rawImgs.length > 0
+      ? Array.from(new Set([...rawImgs, ...(primaryRowImg ? [primaryRowImg] : [])]))
+      : mergedImgs;
   return {
     id: String(row.id),
     nombre: String(row.nombre || ''),
@@ -52,7 +64,8 @@ function mapProduct(row: Record<string, unknown>): Product {
     stock: Number(row.stock || 0),
     minStock: Number(row.min_stock ?? 5),
     proveedor: row.proveedor ? String(row.proveedor) : undefined,
-    img: row.img ? String(row.img) : undefined,
+    img: orderedImgs[0] || undefined,
+    imgs: orderedImgs.length > 0 ? orderedImgs : undefined,
     estado: (row.estado as Product['estado']) || 'Activo',
     desc: row.descripcion ? String(row.descripcion) : undefined,
     destacado: Boolean(row.destacado),
@@ -683,7 +696,17 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
 
 export async function saveProductSupabase(empresaId: string, product: Product): Promise<void> {
   const sb = getClient();
-  const {error} = await sb.from('productos').upsert({
+  const cleanImgs = Array.from(
+    new Set(
+      [
+        ...(Array.isArray(product.imgs) ? product.imgs : []),
+        ...(product.img ? [product.img] : []),
+      ]
+        .map((u) => String(u || '').trim())
+        .filter(Boolean)
+    )
+  );
+  const baseRow = {
     id: product.id,
     empresa_id: empresaId,
     nombre: product.nombre,
@@ -694,12 +717,23 @@ export async function saveProductSupabase(empresaId: string, product: Product): 
     stock: product.stock,
     min_stock: product.minStock,
     proveedor: product.proveedor || null,
-    img: product.img || null,
+    img: cleanImgs[0] || null,
     estado: product.estado,
     descripcion: product.desc || null,
     destacado: Boolean(product.destacado),
+  };
+  const {error} = await sb.from('productos').upsert({
+    ...baseRow,
+    imgs: cleanImgs,
   });
-  if (error) throw error;
+  if (error) {
+    if (/imgs/i.test(error.message || '')) {
+      const {error: fallbackErr} = await sb.from('productos').upsert(baseRow);
+      if (fallbackErr) throw fallbackErr;
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function deleteProductSupabase(empresaId: string, productId: string): Promise<void> {

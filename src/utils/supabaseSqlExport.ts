@@ -59,6 +59,17 @@ function sqlImg(val: string | undefined | null): string {
   return sqlStr(trimmed);
 }
 
+function sqlImgs(imgs: string[] | undefined, primary?: string): string {
+  const list = Array.from(
+    new Set(
+      [...(Array.isArray(imgs) ? imgs : []), ...(primary ? [primary] : [])]
+        .map((u) => String(u || '').trim())
+        .filter((u) => Boolean(u) && !(u.startsWith('data:') && u.length > 2000))
+    )
+  );
+  return sqlJsonb(list);
+}
+
 export const SUPABASE_SCHEMA_SQL = schemaSql;
 
 export function buildFullSupabaseSql(params: {
@@ -118,7 +129,7 @@ export function buildFullSupabaseSql(params: {
     for (const p of products) {
       const estado = p.estado === 'Inactivo' ? 'Inactivo' : 'Activo';
       lines.push(
-        `INSERT INTO public.productos (id, empresa_id, nombre, sku, cat, precio, costo, stock, min_stock, proveedor, img, estado, descripcion, destacado) VALUES (${sqlStrReq(p.id)}, ${sqlStrReq(empresaId)}, ${sqlStrReq(p.nombre, 'Producto')}, ${sqlStrReq(p.sku, p.id)}, ${sqlStrReq(p.cat, 'General')}, ${sqlNum(p.precio, 0)}, ${sqlNum(p.costo, 0)}, ${sqlInt(p.stock, 0)}, ${sqlInt(p.minStock, 5)}, ${sqlStr(p.proveedor)}, ${sqlImg(p.img)}, ${sqlStrReq(estado)}, ${sqlStr(p.desc)}, ${sqlBool(p.destacado)}) ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, sku = EXCLUDED.sku, cat = EXCLUDED.cat, precio = EXCLUDED.precio, costo = EXCLUDED.costo, stock = EXCLUDED.stock, min_stock = EXCLUDED.min_stock, proveedor = EXCLUDED.proveedor, img = COALESCE(EXCLUDED.img, public.productos.img), estado = EXCLUDED.estado, descripcion = EXCLUDED.descripcion, destacado = EXCLUDED.destacado;`
+        `INSERT INTO public.productos (id, empresa_id, nombre, sku, cat, precio, costo, stock, min_stock, proveedor, img, imgs, estado, descripcion, destacado) VALUES (${sqlStrReq(p.id)}, ${sqlStrReq(empresaId)}, ${sqlStrReq(p.nombre, 'Producto')}, ${sqlStrReq(p.sku, p.id)}, ${sqlStrReq(p.cat, 'General')}, ${sqlNum(p.precio, 0)}, ${sqlNum(p.costo, 0)}, ${sqlInt(p.stock, 0)}, ${sqlInt(p.minStock, 5)}, ${sqlStr(p.proveedor)}, ${sqlImg(p.img)}, ${sqlImgs(p.imgs, p.img)}, ${sqlStrReq(estado)}, ${sqlStr(p.desc)}, ${sqlBool(p.destacado)}) ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, sku = EXCLUDED.sku, cat = EXCLUDED.cat, precio = EXCLUDED.precio, costo = EXCLUDED.costo, stock = EXCLUDED.stock, min_stock = EXCLUDED.min_stock, proveedor = EXCLUDED.proveedor, img = COALESCE(EXCLUDED.img, public.productos.img), imgs = COALESCE(NULLIF(EXCLUDED.imgs, '[]'::jsonb), public.productos.imgs), estado = EXCLUDED.estado, descripcion = EXCLUDED.descripcion, destacado = EXCLUDED.destacado;`
       );
     }
     lines.push('');

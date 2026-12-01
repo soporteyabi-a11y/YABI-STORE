@@ -28,6 +28,7 @@ export interface Product {
   minStock: number;
   proveedor?: string;
   img?: string;
+  imgs?: string[];
   estado: 'Activo' | 'Inactivo';
   desc?: string;
   destacado?: boolean;

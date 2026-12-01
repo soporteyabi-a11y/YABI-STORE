@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Coffee, Footprints, Home, Package, Shirt, Watch} from 'lucide-react';
 
 interface ProductImageProps {
@@ -21,6 +21,10 @@ function getCategoryIcon(category: string) {
 export const ProductImage: React.FC<ProductImageProps> = ({src, alt, category, className = ''}) => {
   const [failed, setFailed] = useState(false);
   const Icon = getCategoryIcon(category);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

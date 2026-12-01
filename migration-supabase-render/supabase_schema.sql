@@ -45,11 +45,14 @@ CREATE TABLE IF NOT EXISTS public.productos (
   min_stock INTEGER NOT NULL DEFAULT 5,
   proveedor TEXT,
   img TEXT,
+  imgs JSONB NOT NULL DEFAULT '[]'::jsonb,
   estado TEXT NOT NULL DEFAULT 'Activo' CHECK (estado IN ('Activo', 'Inactivo')),
   descripcion TEXT,
   destacado BOOLEAN NOT NULL DEFAULT false,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.productos ADD COLUMN IF NOT EXISTS imgs JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- 4. Clientes
 CREATE TABLE IF NOT EXISTS public.clientes (

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Eye, EyeOff, Image as ImageIcon, Plus, Trash2, Upload} from 'lucide-react';
+import {Eye, EyeOff, Image as ImageIcon, Link2, Plus, Trash2, Upload} from 'lucide-react';
 import {uploadImageToStorage} from '../services/yabiDb';
 import type {StoreBanner} from '../types/yabi';
 import {genId} from '../utils/format';
@@ -88,7 +88,7 @@ export const BannersView: React.FC<BannersViewProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <input
             required
             value={titulo}
@@ -108,10 +108,20 @@ export const BannersView: React.FC<BannersViewProps> = ({
             placeholder="Texto del botón"
             className="h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
           />
-          <div className="flex gap-2">
-            <label className="flex-1 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer">
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Link2 className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={img}
+                onChange={(e) => setImg(e.target.value)}
+                placeholder="Enlace de imagen (https://...) para no usar almacenamiento"
+                className="w-full h-11 pl-9 pr-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              />
+            </div>
+            <label className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
               <Upload className="w-4 h-4 text-[#00C8FF]" />
-              <span>{uploading ? 'Subiendo…' : img ? 'Lista' : 'Imagen'}</span>
+              <span>{uploading ? 'Subiendo…' : 'O subir archivo'}</span>
               <input type="file" accept="image/*" onChange={handleUploadFile} className="hidden" />
             </label>
             <button

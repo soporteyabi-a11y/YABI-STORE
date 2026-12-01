@@ -1,5 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Heart,
   MapPin,
   Minus,
@@ -61,7 +63,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Wompi');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
+  const [detailImgIdx, setDetailImgIdx] = useState(0);
+  const [cardImgIdx, setCardImgIdx] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
+
+  const getProductGallery = (p: Product): string[] =>
+    Array.from(
+      new Set(
+        [
+          ...(Array.isArray(p.imgs) ? p.imgs : []),
+          ...(p.img ? [p.img] : []),
+        ]
+          .map((u) => String(u || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+  const openDetailModal = (product: Product) => {
+    setDetailImgIdx(cardImgIdx[product.id] || 0);
+    setDetailProduct(product);
+  };
 
   const activeBanner = banners.find((b) => b.estado === 'Activo');
 
@@ -226,32 +247,80 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {visibleProducts.map((product) => {
           const isFav = wishlist.includes(product.id);
+          const gallery = getProductGallery(product);
+          const activeIdx = Math.min(cardImgIdx[product.id] || 0, Math.max(0, gallery.length - 1));
+          const currentSrc = gallery[activeIdx];
+          const cartQty = cart.find((i) => i.product.id === product.id)?.qty || 0;
           return (
             <div
               key={product.id}
               className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden flex flex-col"
             >
-              <div className="relative aspect-[4/3] bg-slate-100 dark:bg-[#070E1A] overflow-hidden">
+              <div className="relative aspect-[4/3] bg-slate-100 dark:bg-[#070E1A] overflow-hidden group">
                 <button
                   type="button"
-                  onClick={() => setDetailProduct(product)}
+                  onClick={() => openDetailModal(product)}
                   className="w-full h-full block text-left"
                 >
                   <ProductImage
-                    src={product.img}
+                    src={currentSrc}
                     alt={product.nombre}
                     category={product.cat}
-                    className="w-full h-full hover:scale-[1.03] transition-transform duration-200"
+                    className="w-full h-full group-hover:scale-[1.03] transition-transform duration-200"
                   />
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleWishlist(product.id)}
                   aria-label="Guardar en favoritos"
-                  className="absolute top-2.5 right-2.5 min-h-[40px] min-w-[40px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 backdrop-blur-sm flex items-center justify-center text-slate-600 dark:text-slate-300"
+                  className="absolute top-2.5 right-2.5 min-h-[38px] min-w-[38px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 backdrop-blur-sm flex items-center justify-center text-slate-600 dark:text-slate-300"
                 >
                   <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                 </button>
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCardImgIdx((prev) => ({
+                          ...prev,
+                          [product.id]: (activeIdx - 1 + gallery.length) % gallery.length,
+                        }));
+                      }}
+                      aria-label="Imagen anterior"
+                      className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-950/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCardImgIdx((prev) => ({
+                          ...prev,
+                          [product.id]: (activeIdx + 1) % gallery.length,
+                        }));
+                      }}
+                      aria-label="Siguiente imagen"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-950/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                    <div className="absolute bottom-2 inset-x-0 flex items-center justify-center gap-1 pointer-events-none">
+                      {gallery.map((_, idx) => (
+                        <span
+                          key={idx}
+                          className={`h-1.5 rounded-full transition-all ${
+                            idx === activeIdx
+                              ? 'w-4 bg-[#00C8FF]'
+                              : 'w-1.5 bg-white/60'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
               <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div>
@@ -266,14 +335,41 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <span className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     {formatCOP(product.precio)}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => addToCart(product)}
-                    disabled={product.stock <= 0}
-                    className="min-h-[40px] px-3.5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] disabled:bg-slate-200 disabled:text-slate-400 text-white dark:text-[#050A14] text-xs font-bold whitespace-nowrap"
-                  >
-                    Agregar
-                  </button>
+                  {cartQty > 0 ? (
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-sky-500/40 bg-sky-500/10 dark:bg-[#00C8FF]/15 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => changeQty(product.id, -1)}
+                        aria-label="Quitar una unidad"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/15"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="w-5 text-center text-xs font-mono font-bold text-slate-900 dark:text-white">
+                        {cartQty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => addToCart(product)}
+                        disabled={cartQty >= product.stock}
+                        aria-label="Agregar otra unidad"
+                        className="w-8 h-8 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] flex items-center justify-center disabled:opacity-40"
+                      >
+                        <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => addToCart(product)}
+                      disabled={product.stock <= 0}
+                      aria-label={`Añadir ${product.nombre} al carrito`}
+                      title="Añadir al carrito"
+                      className="min-h-[40px] min-w-[44px] px-3 rounded-xl bg-sky-600 hover:bg-sky-500 dark:bg-[#00C8FF] dark:hover:bg-[#33D4FF] disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-800 dark:disabled:text-slate-600 text-white dark:text-[#050A14] flex items-center justify-center active:scale-95 transition-transform"
+                    >
+                      <Plus className="w-5 h-5 stroke-[2.5]" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -282,57 +378,111 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       </div>
 
       {/* Product Detail Modal */}
-      {detailProduct && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
-            <div className="relative aspect-[16/10] bg-slate-100 dark:bg-[#070E1A]">
-              <ProductImage
-                src={detailProduct.img}
-                alt={detailProduct.nombre}
-                category={detailProduct.cat}
-                className="w-full h-full"
-              />
-              <button
-                type="button"
-                onClick={() => setDetailProduct(null)}
-                className="absolute top-3 right-3 min-h-[44px] min-w-[44px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 flex items-center justify-center text-slate-700 dark:text-slate-200"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-5 space-y-4 pb-safe">
-              <div>
-                <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                  {detailProduct.sku} · {detailProduct.cat}
-                </p>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  {detailProduct.nombre}
-                </h3>
-                <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">
-                  {detailProduct.desc ||
-                    'Disponible para compra en línea o recogida inmediata en tienda física.'}
-                </p>
-              </div>
-              <div className="flex items-center justify-between pt-2">
-                <span className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                  {formatCOP(detailProduct.precio)}
-                </span>
+      {detailProduct && (() => {
+        const gallery = getProductGallery(detailProduct);
+        const safeIdx = Math.min(detailImgIdx, Math.max(0, gallery.length - 1));
+        const activeSrc = gallery[safeIdx];
+        return (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4">
+            <div className="w-full sm:max-w-lg bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+              <div className="relative aspect-[16/10] bg-slate-100 dark:bg-[#070E1A]">
+                <ProductImage
+                  src={activeSrc}
+                  alt={detailProduct.nombre}
+                  category={detailProduct.cat}
+                  className="w-full h-full"
+                />
                 <button
                   type="button"
-                  disabled={detailProduct.stock <= 0}
-                  onClick={() => {
-                    addToCart(detailProduct);
-                    setDetailProduct(null);
-                  }}
-                  className="min-h-[46px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold"
+                  onClick={() => setDetailProduct(null)}
+                  className="absolute top-3 right-3 min-h-[44px] min-w-[44px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
-                  Agregar al carrito
+                  <X className="w-5 h-5" />
                 </button>
+                {gallery.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDetailImgIdx((safeIdx - 1 + gallery.length) % gallery.length)}
+                      aria-label="Imagen anterior"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-950/60 text-white flex items-center justify-center hover:bg-slate-950/80"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailImgIdx((safeIdx + 1) % gallery.length)}
+                      aria-label="Siguiente imagen"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-950/60 text-white flex items-center justify-center hover:bg-slate-950/80"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                    <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-slate-950/70 text-[11px] font-mono text-white">
+                      {safeIdx + 1} / {gallery.length}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {gallery.length > 1 && (
+                <div className="px-5 pt-3 flex items-center gap-2 overflow-x-auto">
+                  {gallery.map((url, idx) => (
+                    <button
+                      key={url + idx}
+                      type="button"
+                      onClick={() => setDetailImgIdx(idx)}
+                      className={`w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                        idx === safeIdx
+                          ? 'border-[#00C8FF] ring-2 ring-[#00C8FF]/30'
+                          : 'border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <ProductImage
+                        src={url}
+                        alt={`${detailProduct.nombre} vista ${idx + 1}`}
+                        category={detailProduct.cat}
+                        className="w-full h-full"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-5 space-y-4 pb-safe">
+                <div>
+                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                    {detailProduct.sku} · {detailProduct.cat}
+                  </p>
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                    {detailProduct.nombre}
+                  </h3>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">
+                    {detailProduct.desc ||
+                      'Disponible para compra en línea o recogida inmediata en tienda física.'}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {formatCOP(detailProduct.precio)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={detailProduct.stock <= 0}
+                    onClick={() => {
+                      addToCart(detailProduct);
+                      setDetailProduct(null);
+                    }}
+                    className="min-h-[46px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    Añadir al carrito
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Online Store Cart Drawer */}
       {cartOpen && (
