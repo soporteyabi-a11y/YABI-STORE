@@ -34,6 +34,9 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
     direccion: row.direccion ? String(row.direccion) : undefined,
     ciudad: row.ciudad ? String(row.ciudad) : undefined,
     telefono: row.telefono ? String(row.telefono) : undefined,
+    whatsapp: row.whatsapp ? String(row.whatsapp) : undefined,
+    instagram: row.instagram ? String(row.instagram) : undefined,
+    facebook: row.facebook ? String(row.facebook) : undefined,
     iva: row.iva !== null && row.iva !== undefined ? Number(row.iva) : 0,
     plan: (row.plan as EmpresaConfig['plan']) || 'Pro',
     color: row.color ? String(row.color) : '#00C8FF',
@@ -596,6 +599,24 @@ export function subscribeEmpresaRealtimeSupabase(
   };
 }
 
+export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
+  empresa: EmpresaConfig | null;
+  products: Product[];
+  banners: StoreBanner[];
+}> {
+  const sb = getClient();
+  const [empRes, prodRes, banRes] = await Promise.all([
+    sb.from('empresas').select('*').eq('id', empresaId).eq('activa', true).maybeSingle(),
+    sb.from('productos').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
+    sb.from('banners').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
+  ]);
+  return {
+    empresa: empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null,
+    products: (prodRes.data || []).map((r) => mapProduct(r as Record<string, unknown>)),
+    banners: (banRes.data || []).map((r) => mapBanner(r as Record<string, unknown>)),
+  };
+}
+
 export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<void> {
   const sb = getClient();
   const {error} = await sb.from('ventas').upsert({
@@ -679,7 +700,7 @@ export async function saveTicketSupabase(ticket: SupportTicket): Promise<void> {
 
 export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise<void> {
   const sb = getClient();
-  const {error} = await sb.from('empresas').upsert({
+  const baseRow = {
     id: empresa.id,
     nombre: empresa.nombre,
     nit: empresa.nit || null,
@@ -690,8 +711,21 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     plan: empresa.plan || 'Pro',
     color: empresa.color || '#00C8FF',
     activa: empresa.activa !== false,
+  };
+  const {error} = await sb.from('empresas').upsert({
+    ...baseRow,
+    whatsapp: empresa.whatsapp || null,
+    instagram: empresa.instagram || null,
+    facebook: empresa.facebook || null,
   });
-  if (error) throw error;
+  if (error) {
+    if (/whatsapp|instagram|facebook/i.test(error.message || '')) {
+      const {error: fallbackErr} = await sb.from('empresas').upsert(baseRow);
+      if (fallbackErr) throw fallbackErr;
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function saveProductSupabase(empresaId: string, product: Product): Promise<void> {

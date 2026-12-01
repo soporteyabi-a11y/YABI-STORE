@@ -4,10 +4,12 @@ import {
   Copy,
   Database,
   Download,
+  Globe,
   LogIn,
   LogOut,
   Monitor,
   Moon,
+  Share2,
   Smartphone,
   Sun,
 } from 'lucide-react';
@@ -443,6 +445,39 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              WhatsApp de ventas / soporte
+            </label>
+            <input
+              value={empForm.whatsapp || ''}
+              onChange={(e) => setEmpForm({...empForm, whatsapp: e.target.value})}
+              placeholder="Ej: +57 316 862 6565"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Instagram (@usuario o link)
+            </label>
+            <input
+              value={empForm.instagram || ''}
+              onChange={(e) => setEmpForm({...empForm, instagram: e.target.value})}
+              placeholder="Ej: @digitalyabi o https://instagram.com/..."
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+              Facebook (página o link)
+            </label>
+            <input
+              value={empForm.facebook || ''}
+              onChange={(e) => setEmpForm({...empForm, facebook: e.target.value})}
+              placeholder="Ej: https://facebook.com/tu-tienda"
+              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
               Régimen fiscal (IVA)
             </label>
             <div className="flex gap-2">
@@ -484,6 +519,97 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           </div>
         </div>
       </form>
+
+      {/* Social Media Links & Published SEO Hub */}
+      {(() => {
+        const origin =
+          typeof window !== 'undefined' && window.location?.origin
+            ? window.location.origin
+            : 'https://yabi-store-web.onrender.com';
+        const baseStoreUrl = `${origin}/?vista=tienda&empresa=${encodeURIComponent(empresa.id)}`;
+        const igLink = `${baseStoreUrl}&utm_source=instagram&utm_medium=social`;
+        const fbLink = `${baseStoreUrl}&utm_source=facebook&utm_medium=social`;
+        const waLink = `${baseStoreUrl}&utm_source=whatsapp&utm_medium=social`;
+        const socialPostCopy = `✨ ¡Visita nuestra tienda online ${empresa.nombre}! Compra directo con stock en tiempo real, envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'}. 👉 ${igLink}`;
+        return (
+          <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+                <Share2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Vínculos para Facebook, Instagram y SEO en Google
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Estos enlaces llevan a tus clientes directo al <strong>catálogo público sin pedirles iniciar sesión</strong> y cargan los productos en vivo desde Supabase.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {[
+                {id: 'ig-link', title: 'Instagram (Bio / Historias)', url: igLink},
+                {id: 'fb-link', title: 'Facebook (Posts / Marketplace)', url: fbLink},
+                {id: 'wa-link', title: 'WhatsApp (Catálogo / Estados)', url: waLink},
+              ].map((item) => (
+                <div
+                  key={item.id}
+                  className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] space-y-2"
+                >
+                  <p className="text-xs font-semibold text-slate-800 dark:text-white">{item.title}</p>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                    {item.url}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(item.id, item.url)}
+                    className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-sky-600 dark:text-[#00C8FF] inline-flex items-center justify-center gap-1.5"
+                  >
+                    {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === item.id ? 'Copiado' : 'Copiar vínculo'}
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-800 dark:text-white">
+                  Texto listo para publicar en Facebook / Instagram
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{socialPostCopy}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCopy('post-copy', socialPostCopy)}
+                className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+              >
+                {copiedId === 'post-copy' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                Copiar publicación
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-1.5">
+              <p className="font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5">
+                <Globe className="w-4 h-4" />
+                ¿Ya la tenías publicada? Qué hacer ahora para actualizar SEO en Google y Redes
+              </p>
+              <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-300">
+                <li>
+                  <strong>Google Search Console:</strong> agrega o abre tu dominio publicado, envía <span className="font-mono">/sitemap.xml</span> y pulsa <em>Solicitar indexación</em> para que Google lea el nuevo título, descripción y datos Schema.org.
+                </li>
+                <li>
+                  <strong>Facebook / Instagram / WhatsApp:</strong> entra a <span className="font-mono">developers.facebook.com/tools/debug/</span>, pega tu URL y pulsa <strong>Scrape Again</strong> para limpiar la vista previa antigua en caché.
+                </li>
+                <li>
+                  <strong>Render Static Site → Redirects/Rewrites:</strong> verifica tener una regla <span className="font-mono">/* → /index.html (Rewrite)</span> y comparte en redes la URL con <span className="font-mono">?vista=tienda</span>.
+                </li>
+              </ul>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Appearance & PWA Install Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

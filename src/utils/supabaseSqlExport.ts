@@ -117,9 +117,9 @@ export function buildFullSupabaseSql(params: {
   for (const empRow of allEmpresasMap.values()) {
     const eid = empRow.id || 'EMP001';
     lines.push(
-      `INSERT INTO public.empresas (id, nombre, nit, direccion, ciudad, telefono, iva, plan, color, activa)`,
-      `VALUES (${sqlStrReq(eid, 'EMP001')}, ${sqlStrReq(empRow.nombre, "YA'BI Store")}, ${sqlStr(empRow.nit)}, ${sqlStr(empRow.direccion)}, ${sqlStr(empRow.ciudad)}, ${sqlStr(empRow.telefono)}, ${sqlNum(empRow.iva, 0)}, ${sqlStrReq(empRow.plan, 'Pro')}, ${sqlStrReq(empRow.color, '#00C8FF')}, ${sqlBool(empRow.activa !== false)})`,
-      `ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, nit = EXCLUDED.nit, direccion = EXCLUDED.direccion, ciudad = EXCLUDED.ciudad, telefono = EXCLUDED.telefono, iva = EXCLUDED.iva, plan = EXCLUDED.plan, color = EXCLUDED.color, activa = EXCLUDED.activa;`
+      `INSERT INTO public.empresas (id, nombre, nit, direccion, ciudad, telefono, whatsapp, instagram, facebook, iva, plan, color, activa)`,
+      `VALUES (${sqlStrReq(eid, 'EMP001')}, ${sqlStrReq(empRow.nombre, "YA'BI Store")}, ${sqlStr(empRow.nit)}, ${sqlStr(empRow.direccion)}, ${sqlStr(empRow.ciudad)}, ${sqlStr(empRow.telefono)}, ${sqlStr(empRow.whatsapp)}, ${sqlStr(empRow.instagram)}, ${sqlStr(empRow.facebook)}, ${sqlNum(empRow.iva, 0)}, ${sqlStrReq(empRow.plan, 'Pro')}, ${sqlStrReq(empRow.color, '#00C8FF')}, ${sqlBool(empRow.activa !== false)})`,
+      `ON CONFLICT (id) DO UPDATE SET nombre = EXCLUDED.nombre, nit = EXCLUDED.nit, direccion = EXCLUDED.direccion, ciudad = EXCLUDED.ciudad, telefono = EXCLUDED.telefono, whatsapp = COALESCE(EXCLUDED.whatsapp, public.empresas.whatsapp), instagram = COALESCE(EXCLUDED.instagram, public.empresas.instagram), facebook = COALESCE(EXCLUDED.facebook, public.empresas.facebook), iva = EXCLUDED.iva, plan = EXCLUDED.plan, color = EXCLUDED.color, activa = EXCLUDED.activa;`
     );
   }
   lines.push('');

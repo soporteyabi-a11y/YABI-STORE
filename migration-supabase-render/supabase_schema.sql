@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS public.empresas (
   direccion TEXT,
   ciudad TEXT,
   telefono TEXT,
+  whatsapp TEXT,
+  instagram TEXT,
+  facebook TEXT,
   iva NUMERIC(5,2) NOT NULL DEFAULT 0,
   plan TEXT NOT NULL DEFAULT 'Pro',
   color TEXT DEFAULT '#00C8FF',
@@ -21,6 +24,9 @@ CREATE TABLE IF NOT EXISTS public.empresas (
 );
 
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS direccion TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS whatsapp TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS instagram TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS facebook TEXT;
 
 -- 2. Usuarios / Empleados (vinculado a auth.users de Supabase)
 CREATE TABLE IF NOT EXISTS public.usuarios (
@@ -445,6 +451,7 @@ GRANT EXECUTE ON FUNCTION public.registrar_suscriptor_yabi(TEXT, TEXT, TEXT, TEX
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.empresas, public.productos, public.banners TO anon, authenticated;
+GRANT INSERT ON public.soporte TO anon;
 GRANT ALL ON public.empresas, public.usuarios, public.productos, public.clientes, public.proveedores, public.compras, public.banners, public.ventas, public.soporte TO authenticated;
 
 ALTER TABLE public.empresas ENABLE ROW LEVEL SECURITY;
@@ -514,6 +521,10 @@ DROP POLICY IF EXISTS "Gestion soporte empresa" ON public.soporte;
 CREATE POLICY "Gestion soporte empresa" ON public.soporte
   FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
   WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+
+DROP POLICY IF EXISTS "Envio consulta publica tienda" ON public.soporte;
+CREATE POLICY "Envio consulta publica tienda" ON public.soporte
+  FOR INSERT WITH CHECK (estado = 'Abierto');
 
 -- ============================================================================
 -- Storage Bucket para Productos y Banners (yabi-media) - Seguro ante permisos

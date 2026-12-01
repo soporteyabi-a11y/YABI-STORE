@@ -155,6 +155,9 @@ export interface EmpresaConfig {
   direccion?: string;
   ciudad?: string;
   telefono?: string;
+  whatsapp?: string;
+  instagram?: string;
+  facebook?: string;
   iva?: number;
   plan?: 'Básico' | 'Plata' | 'Pro' | 'Oro';
   color?: string;

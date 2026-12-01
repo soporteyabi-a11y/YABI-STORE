@@ -60,6 +60,7 @@ import {
   hydrateEmpresaFromIndexedDb,
   initOfflinePersistence,
   isSupabaseConfigured,
+  loadPublicStorefrontCloud,
   loadUserContext,
   localStore,
   receivePurchaseCloud,
@@ -120,8 +121,35 @@ const SIDEBAR_ITEMS: NavEntry[] = [
 
 const SIDEBAR_GROUPS: NavEntry['group'][] = ['PRINCIPAL', 'GESTIÓN', 'COMERCIAL', 'OPERACIÓN'];
 
+function readInitialUrlIntent() {
+  if (typeof window === 'undefined') {
+    return {
+      isStorefront: false,
+      empresaParam: null as string | null,
+      productParam: null as string | null,
+      categoryParam: null as string | null,
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const vista = (params.get('vista') || '').toLowerCase();
+  const isStorefront =
+    vista === 'tienda' ||
+    vista === 'store' ||
+    params.has('tienda') ||
+    params.has('producto') ||
+    params.has('utm_source');
+  const empresaParam = params.get('empresa')?.trim().toUpperCase() || null;
+  const productParam = params.get('producto')?.trim() || null;
+  const categoryParam = params.get('cat')?.trim() || null;
+  return {isStorefront, empresaParam, productParam, categoryParam};
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('dashboard');
+  const [urlIntent] = useState(() => readInitialUrlIntent());
+  const [activeTab, setActiveTab] = useState<AppTab>(() =>
+    urlIntent.isStorefront ? 'storefront' : 'dashboard'
+  );
+  const [publicStoreMode, setPublicStoreMode] = useState<boolean>(() => urlIntent.isStorefront);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('yabi_theme');
@@ -133,10 +161,12 @@ export default function App() {
   });
 
   const [empresas, setEmpresas] = useState<EmpresaConfig[]>(() => localStore.getEmpresas());
-  const [activeEmpresaId, setActiveEmpresaId] = useState<string>(() =>
-    localStore.getActiveEmpresaId()
+  const [activeEmpresaId, setActiveEmpresaId] = useState<string>(
+    () => urlIntent.empresaParam || localStore.getActiveEmpresaId()
   );
-  const [empresa, setEmpresa] = useState<EmpresaConfig>(() => localStore.getEmpresa());
+  const [empresa, setEmpresa] = useState<EmpresaConfig>(() =>
+    localStore.getEmpresa(urlIntent.empresaParam || localStore.getActiveEmpresaId())
+  );
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [unlinkedAccount, setUnlinkedAccount] = useState(false);
   const [dataSource, setDataSource] = useState<'cloud' | 'local'>('local');
@@ -194,6 +224,44 @@ export default function App() {
       }
     }
   }, [darkMode]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const isStoreView = activeTab === 'storefront';
+    const nextTitle = isStoreView
+      ? `${empresa.nombre} – Tienda Online y Catálogo en Vivo`
+      : `${empresa.nombre} · YA'BI Store – POS y Tienda`;
+    const nextDesc = isStoreView
+      ? `Compra en línea en ${empresa.nombre}. Envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'} y atención directa por WhatsApp.`
+      : `Plataforma POS, inventario en tiempo real y tienda online de ${empresa.nombre} con YA'BI Store.`;
+    document.title = nextTitle;
+    const canonicalHref = `${window.location.origin}${window.location.pathname}`;
+    const setMeta = (selector: string, attr: 'content' | 'href', val: string) => {
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute(attr, val);
+    };
+    let canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute('href', canonicalHref);
+
+    let ogUrlEl = document.querySelector('meta[property="og:url"]');
+    if (!ogUrlEl) {
+      ogUrlEl = document.createElement('meta');
+      ogUrlEl.setAttribute('property', 'og:url');
+      document.head.appendChild(ogUrlEl);
+    }
+    ogUrlEl.setAttribute('content', canonicalHref);
+
+    setMeta('meta[name="description"]', 'content', nextDesc);
+    setMeta('meta[property="og:title"]', 'content', nextTitle);
+    setMeta('meta[property="og:description"]', 'content', nextDesc);
+    setMeta('meta[name="twitter:title"]', 'content', nextTitle);
+    setMeta('meta[name="twitter:description"]', 'content', nextDesc);
+  }, [activeTab, empresa]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -262,8 +330,10 @@ export default function App() {
           setUserProfile(null);
           setUnlinkedAccount(false);
           const localList = localStore.getEmpresas();
-          const storedId = localStore.getActiveEmpresaId();
-          const validId = localList.some((e) => e.id === storedId)
+          const storedId = urlIntent.empresaParam || localStore.getActiveEmpresaId();
+          const validId = urlIntent.empresaParam
+            ? urlIntent.empresaParam
+            : localList.some((e) => e.id === storedId)
             ? storedId
             : localList[0]?.id || 'EMP001';
           localStore.saveActiveEmpresaId(validId);
@@ -323,6 +393,30 @@ export default function App() {
     })();
 
     if (!userProfile || !isSupabaseConfigured) {
+      if (!userProfile && isSupabaseConfigured && isOnline) {
+        loadPublicStorefrontCloud(activeEmpresaId)
+          .then((pub) => {
+            if (disposed) return;
+            if (pub.empresa) {
+              setEmpresa(pub.empresa);
+              localStore.saveEmpresa(pub.empresa);
+            }
+            if (pub.products.length > 0) {
+              setProducts(pub.products);
+              localStore.saveProducts(pub.products, activeEmpresaId);
+            }
+            if (pub.banners.length > 0) {
+              setBanners(pub.banners);
+              localStore.saveBanners(pub.banners, activeEmpresaId);
+            }
+            if (pub.empresa || pub.products.length > 0) {
+              setDataSource('cloud');
+            }
+          })
+          .catch(() => {
+            // keep local cached catalog
+          });
+      }
       setDataSource('local');
       setLoading(false);
       return () => {
@@ -1113,11 +1207,11 @@ export default function App() {
     const next = [ticket, ...tickets];
     setTickets(next);
     localStore.saveTickets(next, empresa.id);
-    if (userProfile) {
-      if (isOnline) {
-        try {
-          await saveTicketCloud(ticket);
-        } catch {
+    if (isSupabaseConfigured && isOnline) {
+      try {
+        await saveTicketCloud(ticket);
+      } catch {
+        if (userProfile) {
           const queue = localStore.enqueueOfflineOp({
             id: genId('OP'),
             empresaId: empresa.id,
@@ -1126,22 +1220,22 @@ export default function App() {
           });
           setPendingSyncCount(queue.length);
         }
-      } else {
-        const queue = localStore.enqueueOfflineOp({
-          id: genId('OP'),
-          empresaId: empresa.id,
-          type: 'saveTicket',
-          ticket,
-        });
-        setPendingSyncCount(queue.length);
       }
+    } else if (userProfile) {
+      const queue = localStore.enqueueOfflineOp({
+        id: genId('OP'),
+        empresaId: empresa.id,
+        type: 'saveTicket',
+        ticket,
+      });
+      setPendingSyncCount(queue.length);
     }
     appendEmailLog({
       para: 'soporteyabi@gmail.com',
       asunto: `Ticket ${ticket.id}: ${ticket.asunto}`,
       tipo: 'Soporte',
     });
-    notify(`Ticket ${ticket.id} enviado a soporte`, 'success');
+    notify(`Mensaje ${ticket.id} enviado a ${empresa.nombre}`, 'success');
   };
 
   const handleToggleWishlist = (productId: string) => {
@@ -1235,6 +1329,8 @@ export default function App() {
     {id: 'storefront', label: 'Ver Tienda', icon: ShoppingBag},
   ];
 
+  const isPublicCustomerView = publicStoreMode && !userProfile && activeTab === 'storefront';
+
   return (
     <div className="min-h-screen flex yabi-grid-bg text-slate-900 dark:text-slate-100 relative overflow-x-clip">
       {/* Subtle decorative concentric orbital rings matching YA'BI Store canvas */}
@@ -1250,6 +1346,7 @@ export default function App() {
         <circle cx="206" cy="214" r="3" fill="currentColor" fillOpacity="0.8" />
       </svg>
       {/* Desktop Left Sidebar (240px) */}
+      {!isPublicCustomerView && (
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60">
         {/* Brand Header & Multi-Empresa Switcher */}
         <div className="px-4 py-4 border-b border-slate-200 dark:border-[#0D1E35] relative">
@@ -1442,38 +1539,43 @@ export default function App() {
           )}
         </div>
       </aside>
+      )}
 
       {/* Main Content Shell */}
-      <div className="flex-1 lg:ml-60 flex flex-col min-w-0 relative z-10">
+      <div className={`flex-1 ${isPublicCustomerView ? '' : 'lg:ml-60'} flex flex-col min-w-0 relative z-10`}>
         {/* Top Bar */}
         <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Abrir menú de módulos"
-              className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-700 dark:text-slate-200"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-            <span className="lg:hidden font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0">
+            {!isPublicCustomerView && (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Abrir menú de módulos"
+                className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-700 dark:text-slate-200"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            )}
+            <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0`}>
               <span className="text-slate-900 dark:text-white">YA&apos;BI </span>
               <span className="text-sky-600 dark:text-[#00C8FF]">STORE</span>
             </span>
-            <span className="lg:hidden text-slate-300 dark:text-slate-700">/</span>
+            <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} text-slate-300 dark:text-slate-700`}>/</span>
             <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-              {activeTitle}
+              {isPublicCustomerView ? empresa.nombre : activeTitle}
             </h1>
-            <button
-              type="button"
-              onClick={() => setActiveTab('empresas')}
-              title="Ver o cambiar empresa activa"
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 hover:border-[#00C8FF] text-[11px] font-semibold text-slate-700 dark:text-slate-200 max-w-[180px]"
-            >
-              <Building2 className="w-3.5 h-3.5 text-[#00C8FF] shrink-0" />
-              <span className="font-mono text-sky-600 dark:text-[#00C8FF] shrink-0">{empresa.id}</span>
-              <span className="truncate">{empresa.nombre}</span>
-            </button>
+            {!isPublicCustomerView && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('empresas')}
+                title="Ver o cambiar empresa activa"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 hover:border-[#00C8FF] text-[11px] font-semibold text-slate-700 dark:text-slate-200 max-w-[180px]"
+              >
+                <Building2 className="w-3.5 h-3.5 text-[#00C8FF] shrink-0" />
+                <span className="font-mono text-sky-600 dark:text-[#00C8FF] shrink-0">{empresa.id}</span>
+                <span className="truncate">{empresa.nombre}</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -1484,32 +1586,36 @@ export default function App() {
               </span>
             )}
 
-            <button
-              type="button"
-              onClick={() => setScannerOpen(true)}
-              className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
-            >
-              <Camera className="w-3.5 h-3.5 text-[#00C8FF]" />
-              <span className="hidden sm:inline">Escáner</span>
-            </button>
+            {!isPublicCustomerView && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  <span className="hidden sm:inline">Escáner</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => setEmailsOpen(true)}
-              className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
-            >
-              <Mail className="w-3.5 h-3.5 text-[#00C8FF]" />
-              <span className="hidden sm:inline">Emails</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setEmailsOpen(true)}
+                  className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  <span className="hidden sm:inline">Emails</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={handleExportActiveCSV}
-              className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
-            >
-              <Download className="w-3.5 h-3.5 text-[#00C8FF]" />
-              <span className="hidden sm:inline">CSV</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={handleExportActiveCSV}
+                  className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  <span className="hidden sm:inline">CSV</span>
+                </button>
+              </>
+            )}
 
             {isInstallable && !isInstalled && (
               <button
@@ -1531,6 +1637,20 @@ export default function App() {
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
+            {isPublicCustomerView && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPublicStoreMode(false);
+                  setActiveTab('dashboard');
+                }}
+                className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
+              >
+                <LayoutDashboard className="w-3.5 h-3.5 text-[#00C8FF]" />
+                Panel
+              </button>
+            )}
+
             {userProfile ? (
               <button
                 type="button"
@@ -1550,7 +1670,7 @@ export default function App() {
                 className="inline-flex min-h-[36px] px-3 sm:px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
               >
                 <LogIn className="w-3.5 h-3.5" />
-                <span>Iniciar sesión</span>
+                <span>{isPublicCustomerView ? 'Acceso equipo' : 'Iniciar sesión'}</span>
               </button>
             )}
           </div>
@@ -1727,6 +1847,7 @@ export default function App() {
               {activeTab === 'support' && (
                 <SupportView
                   empresaId={empresa.id}
+                  empresa={empresa}
                   userProfile={userProfile}
                   tickets={tickets}
                   onCreateTicket={handleCreateTicket}
@@ -1738,10 +1859,24 @@ export default function App() {
                   products={products}
                   banners={banners}
                   wishlist={wishlist}
+                  initialProductKey={urlIntent.productParam}
+                  initialCategory={urlIntent.categoryParam}
                   onToggleWishlist={handleToggleWishlist}
                   onPlaceOnlineOrder={(p) =>
                     handleCompleteSale({...p, origen: 'Tienda Online'})
                   }
+                  onSendCustomerSupport={async ({nombre, contacto, asunto, mensaje}) => {
+                    await handleCreateTicket({
+                      id: genId('TK'),
+                      empresaId: empresa.id,
+                      asunto: `[Tienda Online] ${asunto}`,
+                      mensaje: `${mensaje}\n\nCliente: ${nombre} · Contacto: ${contacto}`,
+                      prioridad: 'Media',
+                      estado: 'Abierto',
+                      fecha: todayISO(),
+                      creadoPor: `${nombre} (${contacto})`,
+                    });
+                  }}
                   onNotify={notify}
                 />
               )}
@@ -1751,6 +1886,7 @@ export default function App() {
       </div>
 
       {/* Mobile Fixed Bottom Tab Bar (5 tabs, <= 64px) */}
+      {!isPublicCustomerView && (
       <nav
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/80 dark:bg-[#070E1A]/75 border-t border-slate-200/80 dark:border-[#0D1E35] pb-safe"
         aria-label="Navegación móvil"
@@ -1795,6 +1931,7 @@ export default function App() {
           </button>
         </div>
       </nav>
+      )}
 
       {/* Mobile "Más" Bottom Sheet */}
       {mobileMenuOpen && (

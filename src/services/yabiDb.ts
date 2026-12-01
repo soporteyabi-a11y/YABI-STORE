@@ -18,6 +18,7 @@ import {
   deleteBannerSupabase,
   deleteEmployeeSupabase,
   deleteProductSupabase,
+  loadPublicStorefrontSupabase,
   loadUserContextSupabase,
   receivePurchaseSupabase,
   saveBannerSupabase,
@@ -694,4 +695,9 @@ export function uploadImageToStorage(
 ): Promise<string> {
   assertSupabaseConfigured();
   return uploadImageToSupabaseStorage(empresaId, folder, file, onProgress);
+}
+
+export async function loadPublicStorefrontCloud(empresaId: string) {
+  assertSupabaseConfigured();
+  return loadPublicStorefrontSupabase(empresaId);
 }

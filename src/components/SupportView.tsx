@@ -1,10 +1,11 @@
 import React, {useState} from 'react';
-import {Headphones, Mail, MessageSquare, Send} from 'lucide-react';
-import type {SupportTicket, UserProfile} from '../types/yabi';
+import {ExternalLink, Headphones, Mail, MessageSquare, Send} from 'lucide-react';
+import type {EmpresaConfig, SupportTicket, UserProfile} from '../types/yabi';
 import {genId, todayISO} from '../utils/format';
 
 interface SupportViewProps {
   empresaId: string;
+  empresa?: EmpresaConfig;
   userProfile: UserProfile | null;
   tickets: SupportTicket[];
   onCreateTicket: (ticket: SupportTicket) => Promise<void>;
@@ -12,6 +13,7 @@ interface SupportViewProps {
 
 export const SupportView: React.FC<SupportViewProps> = ({
   empresaId,
+  empresa,
   userProfile,
   tickets,
   onCreateTicket,
@@ -43,37 +45,58 @@ export const SupportView: React.FC<SupportViewProps> = ({
     }
   };
 
+  const rawPhone = empresa?.whatsapp || empresa?.telefono || '+57 300 412 8890';
+  const waDigits = (() => {
+    const d = rawPhone.replace(/\D/g, '');
+    if (!d) return '573004128890';
+    return d.length === 10 && d.startsWith('3') ? `57${d}` : d;
+  })();
+
   return (
     <div className="space-y-6 pb-24 lg:pb-8 max-w-5xl">
       {/* Direct Channels */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-[#00E87C] flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
+        <a
+          href={`https://wa.me/${waDigits}?text=${encodeURIComponent(`Hola, necesito soporte con ${empresa?.nombre || 'YA’BI Store'} (${empresaId}).`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] hover:border-emerald-500/50 p-5 flex items-center justify-between gap-4 transition-colors"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                WhatsApp directo de atención
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                {rawPhone} · Abrir chat en WhatsApp
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">
-              Mesa de ayuda WhatsApp
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              +57 300 412 8890 · Lunes a sábado 8:00 a 19:00
-            </p>
-          </div>
-        </div>
+          <ExternalLink className="w-4 h-4 text-emerald-500 shrink-0" />
+        </a>
 
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
-            <Mail className="w-5 h-5" />
+        <a
+          href="mailto:soporteyabi@gmail.com?subject=Soporte%20YA%27BI%20Store"
+          className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] hover:border-[#00C8FF]/50 p-5 flex items-center justify-between gap-4 transition-colors"
+        >
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                Correo de soporte técnico
+              </p>
+              <p className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                soporteyabi@gmail.com
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-slate-900 dark:text-white">
-              Correo de soporte técnico
-            </p>
-            <p className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
-              soporteyabi@gmail.com
-            </p>
-          </div>
-        </div>
+          <ExternalLink className="w-4 h-4 text-[#00C8FF] shrink-0" />
+        </a>
       </div>
 
       {/* New Ticket Form */}

@@ -1,13 +1,18 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
+  Headphones,
   Heart,
   MapPin,
+  MessageCircle,
   Minus,
   Phone,
   Plus,
   Search,
+  Send,
+  Share2,
   ShoppingCart,
   Store,
   Truck,
@@ -29,6 +34,8 @@ interface StorefrontViewProps {
   products: Product[];
   banners: StoreBanner[];
   wishlist: string[];
+  initialProductKey?: string | null;
+  initialCategory?: string | null;
   onToggleWishlist: (productId: string) => void;
   onPlaceOnlineOrder: (payload: {
     items: CartItem[];
@@ -39,7 +46,34 @@ interface StorefrontViewProps {
     customerNameOverride?: string;
     deliveryNotes?: string;
   }) => Promise<void>;
+  onSendCustomerSupport?: (payload: {
+    nombre: string;
+    contacto: string;
+    asunto: string;
+    mensaje: string;
+  }) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
+}
+
+function normalizeWaDigits(raw?: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10 && digits.startsWith('3')) return `57${digits}`;
+  return digits;
+}
+
+function buildWhatsAppUrl(phone: string | undefined, text: string): string | null {
+  const digits = normalizeWaDigits(phone);
+  if (!digits) return null;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+function normalizeSocialUrl(raw: string | undefined, kind: 'instagram' | 'facebook'): string | null {
+  const val = (raw || '').trim();
+  if (!val) return null;
+  if (/^https?:\/\//i.test(val)) return val;
+  const handle = val.replace(/^@+/, '').replace(/^\/+/, '');
+  return kind === 'instagram' ? `https://instagram.com/${handle}` : `https://facebook.com/${handle}`;
 }
 
 export const StorefrontView: React.FC<StorefrontViewProps> = ({
@@ -47,12 +81,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   products,
   banners,
   wishlist,
+  initialProductKey,
+  initialCategory,
   onToggleWishlist,
   onPlaceOnlineOrder,
+  onSendCustomerSupport,
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('Todas');
+  const [category, setCategory] = useState(initialCategory || 'Todas');
   const [onlyWishlist, setOnlyWishlist] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -66,6 +103,87 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [detailImgIdx, setDetailImgIdx] = useState(0);
   const [cardImgIdx, setCardImgIdx] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supName, setSupName] = useState('');
+  const [supContact, setSupContact] = useState('');
+  const [supSubject, setSupSubject] = useState('');
+  const [supMsg, setSupMsg] = useState('');
+  const [sendingSupport, setSendingSupport] = useState(false);
+
+  const waPhone = empresa.whatsapp || empresa.telefono || '';
+  const generalWaUrl = buildWhatsAppUrl(
+    waPhone,
+    `Hola ${empresa.nombre}, estoy viendo su tienda online y me gustaría recibir asesoría.`
+  );
+  const instagramUrl = normalizeSocialUrl(empresa.instagram, 'instagram');
+  const facebookUrl = normalizeSocialUrl(empresa.facebook, 'facebook');
+
+  const getStoreShareUrl = (productId?: string) => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+    const params = new URLSearchParams();
+    params.set('vista', 'tienda');
+    params.set('empresa', empresa.id || 'EMP001');
+    if (productId) params.set('producto', productId);
+    return `${origin}/?${params.toString()}`;
+  };
+
+  const handleCopyShareLink = async (product?: Product) => {
+    const url = getStoreShareUrl(product?.id);
+    const caption = product
+      ? `${product.nombre} · ${formatCOP(product.precio)} — Cómpralo aquí: ${url}`
+      : url;
+    try {
+      await navigator.clipboard.writeText(caption);
+      onNotify(
+        product
+          ? 'Enlace y texto del producto copiado para Facebook / Instagram'
+          : 'Enlace directo de tu tienda copiado para Facebook / Instagram',
+        'success'
+      );
+    } catch {
+      onNotify('Copia el enlace desde la barra del navegador', 'info');
+    }
+  };
+
+  useEffect(() => {
+    if (!initialProductKey || products.length === 0) return;
+    const key = initialProductKey.trim().toLowerCase();
+    const match = products.find(
+      (p) => p.id.toLowerCase() === key || p.sku.toLowerCase() === key
+    );
+    if (match) {
+      setDetailImgIdx(0);
+      setDetailProduct(match);
+    }
+  }, [initialProductKey, products]);
+
+  useEffect(() => {
+    if (initialCategory) {
+      setCategory(initialCategory);
+    }
+  }, [initialCategory]);
+
+  const handleSupportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supName.trim() || !supMsg.trim() || !onSendCustomerSupport) return;
+    setSendingSupport(true);
+    try {
+      await onSendCustomerSupport({
+        nombre: supName.trim(),
+        contacto: supContact.trim() || 'Sin contacto especificado',
+        asunto: supSubject.trim() || 'Consulta desde Tienda Online',
+        mensaje: supMsg.trim(),
+      });
+      setSupName('');
+      setSupContact('');
+      setSupSubject('');
+      setSupMsg('');
+      setSupportOpen(false);
+    } finally {
+      setSendingSupport(false);
+    }
+  };
 
   const getProductGallery = (p: Product): string[] =>
     Array.from(
@@ -175,17 +293,75 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               ? activeBanner.subtitulo
               : 'Compra en línea con envío nacional o recoge hoy mismo en nuestra tienda física.'}
           </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#00C8FF]" />
               Sede física: {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Colombia'}
             </span>
             {empresa.telefono && (
-              <span className="inline-flex items-center gap-1.5 font-mono">
+              <a
+                href={`tel:${empresa.telefono.replace(/\s+/g, '')}`}
+                className="inline-flex items-center gap-1.5 font-mono hover:text-[#00E87C] transition-colors"
+              >
                 <Phone className="w-3.5 h-3.5 text-[#00E87C]" />
                 {empresa.telefono}
-              </span>
+              </a>
             )}
+          </div>
+
+          {/* Customer Communication & Social Channels */}
+          <div className="flex flex-wrap items-center gap-2 pt-2">
+            {generalWaUrl && (
+              <a
+                href={generalWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[36px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-[#00E87C] text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                WhatsApp Directo
+              </a>
+            )}
+            {onSendCustomerSupport && (
+              <button
+                type="button"
+                onClick={() => setSupportOpen(true)}
+                className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <Headphones className="w-3.5 h-3.5 text-[#00C8FF]" />
+                Atención al Cliente / Soporte
+              </button>
+            )}
+            {instagramUrl && (
+              <a
+                href={instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[36px] px-3 rounded-xl border border-pink-500/30 bg-pink-500/10 text-pink-600 dark:text-pink-300 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Instagram
+              </a>
+            )}
+            {facebookUrl && (
+              <a
+                href={facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[36px] px-3 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300 text-xs font-semibold inline-flex items-center gap-1.5"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Facebook
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => handleCopyShareLink()}
+              className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-600 dark:text-slate-300 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <Share2 className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF]" />
+              Copiar link tienda
+            </button>
           </div>
         </div>
 
@@ -461,22 +637,52 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       'Disponible para compra en línea o recogida inmediata en tienda física.'}
                   </p>
                 </div>
-                <div className="flex items-center justify-between pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                   <span className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
                     {formatCOP(detailProduct.precio)}
                   </span>
-                  <button
-                    type="button"
-                    disabled={detailProduct.stock <= 0}
-                    onClick={() => {
-                      addToCart(detailProduct);
-                      setDetailProduct(null);
-                    }}
-                    className="min-h-[46px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                    Añadir al carrito
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyShareLink(detailProduct)}
+                      title="Copiar enlace para Facebook o Instagram"
+                      className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                      <Share2 className="w-4 h-4 text-[#00C8FF]" />
+                      Compartir
+                    </button>
+                    {buildWhatsAppUrl(
+                      waPhone,
+                      `Hola ${empresa.nombre}, me interesa "${detailProduct.nombre}" (${detailProduct.sku}) por ${formatCOP(detailProduct.precio)}. Link: ${getStoreShareUrl(detailProduct.id)}`
+                    ) && (
+                      <a
+                        href={
+                          buildWhatsAppUrl(
+                            waPhone,
+                            `Hola ${empresa.nombre}, me interesa "${detailProduct.nombre}" (${detailProduct.sku}) por ${formatCOP(detailProduct.precio)}. Link: ${getStoreShareUrl(detailProduct.id)}`
+                          )!
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[44px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        WhatsApp
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      disabled={detailProduct.stock <= 0}
+                      onClick={() => {
+                        addToCart(detailProduct);
+                        setDetailProduct(null);
+                      }}
+                      className="min-h-[44px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold inline-flex items-center gap-1.5"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                      Añadir
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -630,6 +836,100 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {/* Customer Support Modal */}
+      {supportOpen && onSendCustomerSupport && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Headphones className="w-4 h-4 text-[#00C8FF]" />
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Atención al Cliente · {empresa.nombre}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSupportOpen(false)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSupportSubmit} className="p-5 space-y-3 pb-safe">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Envíanos dudas sobre tallas, envíos, garantías o pedidos. También puedes escribirnos directo por WhatsApp.
+              </p>
+              <input
+                required
+                type="text"
+                value={supName}
+                onChange={(e) => setSupName(e.target.value)}
+                placeholder="Tu nombre completo"
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+              />
+              <input
+                required
+                type="text"
+                value={supContact}
+                onChange={(e) => setSupContact(e.target.value)}
+                placeholder="Tu WhatsApp o correo electrónico"
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+              />
+              <input
+                type="text"
+                value={supSubject}
+                onChange={(e) => setSupSubject(e.target.value)}
+                placeholder="Asunto (ej. Consulta de envío o producto)"
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+              />
+              <textarea
+                required
+                rows={3}
+                value={supMsg}
+                onChange={(e) => setSupMsg(e.target.value)}
+                placeholder="Escribe tu mensaje aquí…"
+                className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white resize-none"
+              />
+              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                {generalWaUrl && (
+                  <a
+                    href={generalWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[46px] px-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Ir a WhatsApp
+                  </a>
+                )}
+                <button
+                  type="submit"
+                  disabled={sendingSupport}
+                  className="flex-1 min-h-[46px] rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold flex items-center justify-center gap-2"
+                >
+                  <Send className="w-4 h-4" />
+                  {sendingSupport ? 'Enviando…' : 'Enviar consulta'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Floating WhatsApp Button for Storefront Visitors */}
+      {generalWaUrl && (
+        <a
+          href={generalWaUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Chatear por WhatsApp con la tienda"
+          className="fixed right-4 bottom-20 lg:bottom-6 z-30 min-h-[48px] px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl shadow-emerald-950/30 flex items-center gap-2 font-semibold text-sm active:scale-95 transition-transform"
+        >
+          <MessageCircle className="w-5 h-5" />
+          <span className="hidden sm:inline">WhatsApp</span>
+        </a>
       )}
     </div>
   );
