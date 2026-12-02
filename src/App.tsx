@@ -131,14 +131,18 @@ function readInitialUrlIntent() {
     };
   }
   const params = new URLSearchParams(window.location.search);
+  const pathMatch = /^\/tienda\/([A-Za-z0-9_-]+)/i.exec(window.location.pathname || '');
   const vista = (params.get('vista') || '').toLowerCase();
   const isStorefront =
+    Boolean(pathMatch) ||
     vista === 'tienda' ||
     vista === 'store' ||
     params.has('tienda') ||
     params.has('producto') ||
     params.has('utm_source');
-  const empresaParam = params.get('empresa')?.trim().toUpperCase() || null;
+  const empresaParam =
+    params.get('empresa')?.trim().toUpperCase() ||
+    (pathMatch ? pathMatch[1].toUpperCase() : null);
   const productParam = params.get('producto')?.trim() || null;
   const categoryParam = params.get('cat')?.trim() || null;
   return {isStorefront, empresaParam, productParam, categoryParam};
@@ -235,7 +239,9 @@ export default function App() {
       ? `Compra en línea en ${empresa.nombre}. Envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'} y atención directa por WhatsApp.`
       : `Plataforma POS, inventario en tiempo real y tienda online de ${empresa.nombre} con YA'BI Store.`;
     document.title = nextTitle;
-    const canonicalHref = `${window.location.origin}${window.location.pathname}`;
+    const canonicalHref = isStoreView
+      ? `${window.location.origin}/?vista=tienda&empresa=${encodeURIComponent(empresa.id || 'EMP001')}`
+      : `${window.location.origin}${window.location.pathname}`;
     const setMeta = (selector: string, attr: 'content' | 'href', val: string) => {
       const el = document.querySelector(selector);
       if (el) el.setAttribute(attr, val);
@@ -561,6 +567,13 @@ export default function App() {
     origen?: 'POS' | 'Tienda Online';
     deliveryNotes?: string;
     transportadora?: string;
+    customerInfo?: {
+      nombre: string;
+      tel: string;
+      email?: string;
+      ciudad?: string;
+      dir?: string;
+    };
   }) => {
     const subtotal = payload.items.reduce((sum, i) => sum + i.product.precio * i.qty, 0);
     const total = Math.max(0, subtotal - payload.discount);
@@ -569,13 +582,65 @@ export default function App() {
     const orderNum = `#${1005 + sales.length}`;
     const isOnlineOrder = payload.origen === 'Tienda Online';
 
+    let resolvedCustomer: Customer | null = payload.customer;
+    if (!resolvedCustomer && payload.customerInfo && (payload.customerInfo.tel || payload.customerInfo.email)) {
+      const incomingDigits = payload.customerInfo.tel.replace(/\D/g, '');
+      const incomingEmail = (payload.customerInfo.email || '').trim().toLowerCase();
+      const existing = customers.find((c) => {
+        const cDigits = (c.tel || '').replace(/\D/g, '');
+        if (incomingDigits.length >= 7 && cDigits === incomingDigits) return true;
+        if (incomingEmail && (c.email || '').trim().toLowerCase() === incomingEmail) return true;
+        return false;
+      });
+
+      resolvedCustomer = {
+        id: existing?.id || genId('C'),
+        nombre: payload.customerInfo.nombre.trim() || existing?.nombre || 'Comprador Tienda Online',
+        tel: payload.customerInfo.tel.trim() || existing?.tel || '',
+        email: payload.customerInfo.email?.trim() || existing?.email || '',
+        ciudad: payload.customerInfo.ciudad?.trim() || existing?.ciudad || '',
+        dir: payload.customerInfo.dir?.trim() || existing?.dir || '',
+        estado: 'Activo',
+      };
+
+      const nextCustomers = existing
+        ? customers.map((c) => (c.id === resolvedCustomer!.id ? resolvedCustomer! : c))
+        : [resolvedCustomer, ...customers];
+      setCustomers(nextCustomers);
+      localStore.saveCustomers(nextCustomers, empresa.id);
+
+      if (userProfile && isSupabaseConfigured) {
+        if (isOnline) {
+          try {
+            await saveCustomerCloud(empresa.id, resolvedCustomer);
+          } catch {
+            const q = localStore.enqueueOfflineOp({
+              id: genId('OP'),
+              empresaId: empresa.id,
+              type: 'saveCustomer',
+              customer: resolvedCustomer,
+            });
+            setPendingSyncCount(q.length);
+          }
+        } else {
+          const q = localStore.enqueueOfflineOp({
+            id: genId('OP'),
+            empresaId: empresa.id,
+            type: 'saveCustomer',
+            customer: resolvedCustomer,
+          });
+          setPendingSyncCount(q.length);
+        }
+      }
+    }
+
     const sale: Sale = {
       id: genId('V'),
       orden: orderNum,
-      clienteId: payload.customer?.id || 'C005',
+      clienteId: resolvedCustomer?.id || 'C005',
       cliente:
         payload.customerNameOverride ||
-        payload.customer?.nombre ||
+        resolvedCustomer?.nombre ||
         'Mostrador / Cliente General',
       productoId: payload.items[0].product.id,
       producto:
@@ -614,6 +679,15 @@ export default function App() {
       return {...p, stock: nextStock};
     });
 
+    const cloudCustomerInfo = payload.customerInfo
+      ? {
+          tel: payload.customerInfo.tel,
+          email: payload.customerInfo.email,
+          ciudad: payload.customerInfo.ciudad,
+          dir: payload.customerInfo.dir,
+        }
+      : undefined;
+
     if ((userProfile || isOnlineOrder) && isOnline && isSupabaseConfigured) {
       if (!userProfile || dataSource !== 'cloud') {
         const nextSales = [sale, ...sales];
@@ -623,7 +697,7 @@ export default function App() {
         localStore.saveSales(nextSales, empresa.id);
       }
       try {
-        await commitSaleCloud(empresa.id, sale, updatedStocks);
+        await commitSaleCloud(empresa.id, sale, updatedStocks, cloudCustomerInfo);
       } catch {
         const offlineSale: Sale = {...sale, pendingSync: true};
         const nextSales = [offlineSale, ...sales];
@@ -637,6 +711,7 @@ export default function App() {
           type: 'saveSaleCommit',
           sale: offlineSale,
           updatedStocks,
+          customerInfo: cloudCustomerInfo,
         });
         setPendingSyncCount(queue.length);
         notify('Venta guardada en caché local; se sincronizará con Supabase al reconectar', 'info');
@@ -654,6 +729,7 @@ export default function App() {
         type: 'saveSaleCommit',
         sale: offlineSale,
         updatedStocks,
+        customerInfo: cloudCustomerInfo,
       });
       setPendingSyncCount(queue.length);
       notify('Sin internet: venta guardada en cola offline para Supabase', 'info');
@@ -665,9 +741,9 @@ export default function App() {
       localStore.saveSales(nextSales, empresa.id);
     }
 
-    if (payload.customer?.email) {
+    if (resolvedCustomer?.email) {
       appendEmailLog({
-        para: payload.customer.email,
+        para: resolvedCustomer.email,
         asunto: `Recibo de compra ${orderNum} — ${empresa.nombre}`,
         tipo: 'Recibo',
       });

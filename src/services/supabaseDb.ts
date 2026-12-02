@@ -649,7 +649,8 @@ export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<v
 export async function commitSaleSupabase(
   empresaId: string,
   sale: Sale,
-  updatedStocks: {id: string; stock: number}[]
+  updatedStocks: {id: string; stock: number}[],
+  customerInfo?: {tel?: string; email?: string; ciudad?: string; dir?: string}
 ): Promise<void> {
   const sb = getClient();
   const {error} = await sb.rpc('registrar_venta_pos', {
@@ -659,6 +660,10 @@ export async function commitSaleSupabase(
       orden: sale.orden,
       cliente_id: sale.clienteId || null,
       cliente: sale.cliente,
+      cliente_tel: customerInfo?.tel || null,
+      cliente_email: customerInfo?.email || null,
+      cliente_ciudad: customerInfo?.ciudad || null,
+      cliente_dir: customerInfo?.dir || null,
       producto_id: sale.productoId || null,
       producto: sale.producto,
       items: sale.items || [],

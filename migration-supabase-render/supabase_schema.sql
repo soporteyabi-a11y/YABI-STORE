@@ -207,6 +207,14 @@ AS $$
 DECLARE
   v_empresa_id TEXT := p_venta->>'empresa_id';
   v_origen TEXT := COALESCE(p_venta->>'origen', 'POS');
+  v_cliente_id TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_id', '')), '');
+  v_cliente_nombre TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente', '')), '');
+  v_cliente_tel TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_tel', '')), '');
+  v_cliente_email TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_email', '')), '');
+  v_cliente_ciudad TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_ciudad', '')), '');
+  v_cliente_dir TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_dir', '')), '');
+  v_tel_digits TEXT := regexp_replace(COALESCE(p_venta->>'cliente_tel', ''), '\D', '', 'g');
+  v_existing_cliente_id TEXT;
   item JSONB;
 BEGIN
   IF v_empresa_id IS NULL OR length(trim(v_empresa_id)) = 0 THEN
@@ -222,6 +230,59 @@ BEGIN
     RAISE EXCEPTION 'Autenticación requerida para ventas POS';
   END IF;
 
+  -- Auto-registrar / actualizar cliente cuando ingresa sus datos en el carrito
+  IF v_cliente_nombre IS NOT NULL AND (v_cliente_tel IS NOT NULL OR v_cliente_email IS NOT NULL) THEN
+    IF length(v_tel_digits) >= 7 THEN
+      SELECT id INTO v_existing_cliente_id
+      FROM public.clientes
+      WHERE empresa_id = v_empresa_id
+        AND regexp_replace(COALESCE(tel, ''), '\D', '', 'g') = v_tel_digits
+      LIMIT 1;
+    END IF;
+
+    IF v_existing_cliente_id IS NULL AND v_cliente_email IS NOT NULL THEN
+      SELECT id INTO v_existing_cliente_id
+      FROM public.clientes
+      WHERE empresa_id = v_empresa_id
+        AND lower(trim(COALESCE(email, ''))) = lower(v_cliente_email)
+      LIMIT 1;
+    END IF;
+
+    IF v_existing_cliente_id IS NOT NULL THEN
+      v_cliente_id := v_existing_cliente_id;
+      UPDATE public.clientes
+      SET nombre = COALESCE(v_cliente_nombre, nombre),
+          email = COALESCE(v_cliente_email, email),
+          tel = COALESCE(v_cliente_tel, tel),
+          ciudad = COALESCE(v_cliente_ciudad, ciudad),
+          dir = COALESCE(v_cliente_dir, dir),
+          estado = 'Activo'
+      WHERE id = v_existing_cliente_id AND empresa_id = v_empresa_id;
+    ELSE
+      IF v_cliente_id IS NULL OR v_cliente_id = 'C005' THEN
+        v_cliente_id := 'C-' || substr(md5(v_empresa_id || '-' || COALESCE(NULLIF(v_tel_digits, ''), v_cliente_email, v_cliente_nombre) || '-' || clock_timestamp()::text), 1, 8);
+      END IF;
+      INSERT INTO public.clientes (id, empresa_id, nombre, email, tel, ciudad, dir, estado)
+      VALUES (
+        v_cliente_id,
+        v_empresa_id,
+        v_cliente_nombre,
+        v_cliente_email,
+        v_cliente_tel,
+        v_cliente_ciudad,
+        v_cliente_dir,
+        'Activo'
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        nombre = EXCLUDED.nombre,
+        email = COALESCE(EXCLUDED.email, public.clientes.email),
+        tel = COALESCE(EXCLUDED.tel, public.clientes.tel),
+        ciudad = COALESCE(EXCLUDED.ciudad, public.clientes.ciudad),
+        dir = COALESCE(EXCLUDED.dir, public.clientes.dir),
+        estado = 'Activo';
+    END IF;
+  END IF;
+
   INSERT INTO public.ventas (
     id, empresa_id, orden, cliente_id, cliente, producto_id, producto,
     items, precio, qty, descuento, total, costo_total, pago, fecha, hora,
@@ -230,7 +291,7 @@ BEGIN
     p_venta->>'id',
     v_empresa_id,
     p_venta->>'orden',
-    p_venta->>'cliente_id',
+    v_cliente_id,
     p_venta->>'cliente',
     p_venta->>'producto_id',
     p_venta->>'producto',

@@ -2,7 +2,9 @@ import React, {useMemo, useState} from 'react';
 import {
   ArrowRightLeft,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   Edit3,
   ExternalLink,
   Layers,
@@ -135,6 +137,7 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
   const [editingIsNew, setEditingIsNew] = useState(false);
   const [cloneTemplate, setCloneTemplate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [form, setForm] = useState<EmpresaConfig>({
     id: 'EMP002',
     nombre: '',
@@ -299,6 +302,21 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
   const handleToggleActive = async (emp: EmpresaConfig) => {
     const nextActive = emp.activa === false;
     await onSaveEmpresa({...emp, activa: nextActive}, {isNew: false});
+  };
+
+  const handleCopyStoreLink = async (empId: string) => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : '';
+    const url = `${origin}/?vista=tienda&empresa=${encodeURIComponent(empId)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // ignore
+    }
+    setCopiedId(empId);
+    setTimeout(() => setCopiedId((prev) => (prev === empId ? null : prev)), 2000);
   };
 
   const activePreset = getPreset(activeEmpresa.color);
@@ -602,6 +620,20 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                         </button>
                       )
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopyStoreLink(emp.id)}
+                      title={`Copiar enlace exclusivo de ${emp.nombre}`}
+                      className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs font-semibold text-emerald-600 dark:text-[#00E87C] hover:border-emerald-500/50 flex items-center gap-1.5"
+                    >
+                      {copiedId === emp.id ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      {copiedId === emp.id ? 'Copiado' : 'Link'}
+                    </button>
 
                     {canEdit && (
                       <button

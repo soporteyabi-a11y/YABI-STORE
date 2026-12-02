@@ -527,6 +527,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             ? window.location.origin
             : 'https://yabi-store-web.onrender.com';
         const baseStoreUrl = `${origin}/?vista=tienda&empresa=${encodeURIComponent(empresa.id)}`;
+        const cleanStoreUrl = `${origin}/tienda/${encodeURIComponent(empresa.id)}`;
         const igLink = `${baseStoreUrl}&utm_source=instagram&utm_medium=social`;
         const fbLink = `${baseStoreUrl}&utm_source=facebook&utm_medium=social`;
         const waLink = `${baseStoreUrl}&utm_source=whatsapp&utm_medium=social`;
@@ -539,11 +540,46 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               </div>
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Vínculos para Facebook, Instagram y SEO en Google
+                  Link exclusivo de tu tienda ({empresa.id}) · Facebook, Instagram y SEO
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Estos enlaces llevan a tus clientes directo al <strong>catálogo público sin pedirles iniciar sesión</strong> y cargan los productos en vivo desde Supabase.
+                  Cada suscriptor recibe su propio enlace único ligado a su código (<span className="font-mono text-[#00C8FF]">{empresa.id}</span>). Lleva directo al <strong>catálogo público sin pedir inicio de sesión</strong>.
                 </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 space-y-2">
+                <p className="text-xs font-semibold text-sky-700 dark:text-[#00C8FF]">
+                  Link exclusivo principal (funciona siempre)
+                </p>
+                <p className="text-[11px] font-mono text-slate-700 dark:text-slate-200 truncate">
+                  {baseStoreUrl}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('exclusive-base', baseStoreUrl)}
+                  className="w-full min-h-[36px] px-3 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                >
+                  {copiedId === 'exclusive-base' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId === 'exclusive-base' ? 'Link exclusivo copiado' : 'Copiar link exclusivo'}
+                </button>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] space-y-2">
+                <p className="text-xs font-semibold text-slate-800 dark:text-white">
+                  Link corto limpio (requiere Rewrite /* en Render)
+                </p>
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  {cleanStoreUrl}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('exclusive-clean', cleanStoreUrl)}
+                  className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"
+                >
+                  {copiedId === 'exclusive-clean' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedId === 'exclusive-clean' ? 'Copiado' : 'Copiar link corto'}
+                </button>
               </div>
             </div>
 

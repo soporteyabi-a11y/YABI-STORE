@@ -46,6 +46,13 @@ interface StorefrontViewProps {
     customerNameOverride?: string;
     deliveryNotes?: string;
     transportadora?: string;
+    customerInfo?: {
+      nombre: string;
+      tel: string;
+      email?: string;
+      ciudad?: string;
+      dir?: string;
+    };
   }) => Promise<void>;
   onSendCustomerSupport?: (payload: {
     nombre: string;
@@ -96,6 +103,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [cartOpen, setCartOpen] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
   const [deliveryType, setDeliveryType] = useState<'Envío a domicilio' | 'Recoger en tienda física'>(
     'Envío a domicilio'
   );
@@ -257,11 +265,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     if (cart.length === 0) return;
     setSubmitting(true);
     try {
-      const phoneLabel = customerPhone.trim() ? ` · Tel/WA: ${customerPhone.trim()}` : '';
+      const cleanName = customerName.trim() || 'Comprador Tienda Online';
+      const cleanPhone = customerPhone.trim();
+      const cleanEmail = customerEmail.trim();
+      const cleanCity =
+        deliveryType === 'Recoger en tienda física'
+          ? (empresa.ciudad || '').trim()
+          : deliveryCity.trim();
+      const cleanDir =
+        deliveryType === 'Recoger en tienda física'
+          ? `Recoger en tienda (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})`
+          : deliveryAddress.trim();
+
+      const phoneLabel = cleanPhone ? ` · Cel: ${cleanPhone}` : '';
       const deliveryNotes =
         deliveryType === 'Recoger en tienda física'
           ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${phoneLabel}`
-          : `Envío: ${[deliveryCity.trim(), deliveryAddress.trim()].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`;
+          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`;
 
       await onPlaceOnlineOrder({
         items: cart,
@@ -269,13 +289,21 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         discount: 0,
         paymentMethod,
         cashReceived: cartTotal,
-        customerNameOverride: customerName.trim() || 'Comprador Tienda Online',
+        customerNameOverride: cleanName,
         transportadora: deliveryType === 'Recoger en tienda física' ? 'Recoger en tienda' : undefined,
         deliveryNotes,
+        customerInfo: {
+          nombre: cleanName,
+          tel: cleanPhone,
+          email: cleanEmail || undefined,
+          ciudad: cleanCity || undefined,
+          dir: cleanDir || undefined,
+        },
       });
       setCart([]);
       setCustomerName('');
       setCustomerPhone('');
+      setCustomerEmail('');
       setDeliveryCity('');
       setDeliveryAddress('');
       setCartOpen(false);
@@ -808,10 +836,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     required
                     value={customerPhone}
                     onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="WhatsApp / Teléfono"
+                    placeholder="Número de celular / WhatsApp"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                   />
                 </div>
+                <input
+                  type="email"
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  placeholder="Correo electrónico (opcional)"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                />
 
                 {deliveryType === 'Envío a domicilio' ? (
                   <div className="space-y-2">

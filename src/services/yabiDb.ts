@@ -237,7 +237,14 @@ export interface LocalEmpresaSnapshot {
 }
 
 export type OfflineQueueItem =
-  | {id: string; empresaId: string; type: 'saveSaleCommit'; sale: Sale; updatedStocks: {id: string; stock: number}[]}
+  | {
+      id: string;
+      empresaId: string;
+      type: 'saveSaleCommit';
+      sale: Sale;
+      updatedStocks: {id: string; stock: number}[];
+      customerInfo?: {tel?: string; email?: string; ciudad?: string; dir?: string};
+    }
   | {id: string; empresaId: string; type: 'saveSale'; sale: Sale}
   | {id: string; empresaId: string; type: 'saveProduct'; product: Product}
   | {id: string; empresaId: string; type: 'deleteProduct'; productId: string}
@@ -530,7 +537,12 @@ export async function flushOfflineQueueCloud(): Promise<number> {
   for (const op of queue) {
     try {
       if (op.type === 'saveSaleCommit') {
-        await commitSaleSupabase(op.empresaId, {...op.sale, pendingSync: false}, op.updatedStocks);
+        await commitSaleSupabase(
+          op.empresaId,
+          {...op.sale, pendingSync: false},
+          op.updatedStocks,
+          op.customerInfo
+        );
       } else if (op.type === 'saveSale') {
         await saveSaleSupabase(op.empresaId, {...op.sale, pendingSync: false});
       } else if (op.type === 'saveProduct') {
@@ -665,10 +677,11 @@ export async function deleteBannerCloud(empresaId: string, bannerId: string): Pr
 export async function commitSaleCloud(
   empresaId: string,
   sale: Sale,
-  updatedStocks: {id: string; stock: number}[]
+  updatedStocks: {id: string; stock: number}[],
+  customerInfo?: {tel?: string; email?: string; ciudad?: string; dir?: string}
 ): Promise<void> {
   assertSupabaseConfigured();
-  return commitSaleSupabase(empresaId, sale, updatedStocks);
+  return commitSaleSupabase(empresaId, sale, updatedStocks, customerInfo);
 }
 
 export async function createEmployeeCloud(payload: {
