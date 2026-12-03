@@ -603,17 +603,32 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   empresa: EmpresaConfig | null;
   products: Product[];
   banners: StoreBanner[];
+  hasCloudProducts: boolean;
+  hasCloudBanners: boolean;
 }> {
   const sb = getClient();
   const [empRes, prodRes, banRes] = await Promise.all([
-    sb.from('empresas').select('*').eq('id', empresaId).eq('activa', true).maybeSingle(),
+    sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
     sb.from('productos').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
     sb.from('banners').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
   ]);
+  if (empRes.error) throw empRes.error;
+  const loadedEmpresa = empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null;
+  if (loadedEmpresa && loadedEmpresa.activa === false) {
+    return {
+      empresa: null,
+      products: [],
+      banners: [],
+      hasCloudProducts: false,
+      hasCloudBanners: false,
+    };
+  }
   return {
-    empresa: empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null,
-    products: (prodRes.data || []).map((r) => mapProduct(r as Record<string, unknown>)),
-    banners: (banRes.data || []).map((r) => mapBanner(r as Record<string, unknown>)),
+    empresa: loadedEmpresa,
+    products: !prodRes.error && prodRes.data ? prodRes.data.map((r) => mapProduct(r as Record<string, unknown>)) : [],
+    banners: !banRes.error && banRes.data ? banRes.data.map((r) => mapBanner(r as Record<string, unknown>)) : [],
+    hasCloudProducts: !prodRes.error,
+    hasCloudBanners: !banRes.error,
   };
 }
 

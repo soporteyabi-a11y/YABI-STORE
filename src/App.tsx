@@ -131,10 +131,13 @@ function readInitialUrlIntent() {
     };
   }
   const params = new URLSearchParams(window.location.search);
+  const hashStr = (window.location.hash || '').replace(/^#/, '');
+  const hashMatch = /^tienda=([A-Za-z0-9_-]+)/i.exec(hashStr);
   const pathMatch = /^\/tienda\/([A-Za-z0-9_-]+)/i.exec(window.location.pathname || '');
   const vista = (params.get('vista') || '').toLowerCase();
   const isStorefront =
     Boolean(pathMatch) ||
+    Boolean(hashMatch) ||
     vista === 'tienda' ||
     vista === 'store' ||
     params.has('tienda') ||
@@ -142,14 +145,15 @@ function readInitialUrlIntent() {
     params.has('utm_source');
   const empresaParam =
     params.get('empresa')?.trim().toUpperCase() ||
-    (pathMatch ? pathMatch[1].toUpperCase() : null);
+    (pathMatch ? pathMatch[1].toUpperCase() : null) ||
+    (hashMatch ? hashMatch[1].toUpperCase() : null);
   const productParam = params.get('producto')?.trim() || null;
   const categoryParam = params.get('cat')?.trim() || null;
   return {isStorefront, empresaParam, productParam, categoryParam};
 }
 
 export default function App() {
-  const [urlIntent] = useState(() => readInitialUrlIntent());
+  const [urlIntent, setUrlIntent] = useState(() => readInitialUrlIntent());
   const [activeTab, setActiveTab] = useState<AppTab>(() =>
     urlIntent.isStorefront ? 'storefront' : 'dashboard'
   );
@@ -267,7 +271,57 @@ export default function App() {
     setMeta('meta[property="og:description"]', 'content', nextDesc);
     setMeta('meta[name="twitter:title"]', 'content', nextTitle);
     setMeta('meta[name="twitter:description"]', 'content', nextDesc);
+
+    let ldJsonEl = document.getElementById('yabi-dynamic-ldjson');
+    if (!ldJsonEl) {
+      ldJsonEl = document.createElement('script');
+      ldJsonEl.id = 'yabi-dynamic-ldjson';
+      ldJsonEl.setAttribute('type', 'application/ld+json');
+      document.head.appendChild(ldJsonEl);
+    }
+    const sameAs = [empresa.instagram, empresa.facebook]
+      .map((s) => (s || '').trim())
+      .filter((s) => /^https?:\/\//i.test(s));
+    ldJsonEl.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Store',
+      name: empresa.nombre,
+      url: canonicalHref,
+      description: nextDesc,
+      telephone: empresa.whatsapp || empresa.telefono || undefined,
+      address:
+        empresa.direccion || empresa.ciudad
+          ? {
+              '@type': 'PostalAddress',
+              streetAddress: empresa.direccion || undefined,
+              addressLocality: empresa.ciudad || undefined,
+              addressCountry: 'CO',
+            }
+          : undefined,
+      ...(sameAs.length > 0 ? {sameAs} : {}),
+    });
   }, [activeTab, empresa]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopOrHash = () => {
+      const nextIntent = readInitialUrlIntent();
+      setUrlIntent(nextIntent);
+      if (nextIntent.isStorefront) {
+        setPublicStoreMode(true);
+        setActiveTab('storefront');
+        if (nextIntent.empresaParam) {
+          setActiveEmpresaId(nextIntent.empresaParam);
+        }
+      }
+    };
+    window.addEventListener('popstate', onPopOrHash);
+    window.addEventListener('hashchange', onPopOrHash);
+    return () => {
+      window.removeEventListener('popstate', onPopOrHash);
+      window.removeEventListener('hashchange', onPopOrHash);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -308,9 +362,12 @@ export default function App() {
               empresaId: ctx.empresa.id,
             };
             const isSuper = resolvedProfile.rol === 'superadmin';
-            const preferredId = isSuper
-              ? localStore.getActiveEmpresaId() || ctx.empresa.id
-              : ctx.empresa.id;
+            const preferredId =
+              urlIntent.isStorefront && urlIntent.empresaParam && isSuper
+                ? urlIntent.empresaParam
+                : isSuper
+                ? localStore.getActiveEmpresaId() || ctx.empresa.id
+                : ctx.empresa.id;
 
             setUserProfile(resolvedProfile);
             setActiveEmpresaId(preferredId);
@@ -400,31 +457,39 @@ export default function App() {
 
     if (!userProfile || !isSupabaseConfigured) {
       if (!userProfile && isSupabaseConfigured && isOnline) {
+        setDataSource('local');
+        setLoading(false);
         loadPublicStorefrontCloud(activeEmpresaId)
           .then((pub) => {
             if (disposed) return;
             if (pub.empresa) {
               setEmpresa(pub.empresa);
               localStore.saveEmpresa(pub.empresa);
-            }
-            if (pub.products.length > 0) {
-              setProducts(pub.products);
-              localStore.saveProducts(pub.products, activeEmpresaId);
-            }
-            if (pub.banners.length > 0) {
-              setBanners(pub.banners);
-              localStore.saveBanners(pub.banners, activeEmpresaId);
-            }
-            if (pub.empresa || pub.products.length > 0) {
+              if (pub.hasCloudProducts) {
+                setProducts(pub.products);
+                localStore.saveProducts(pub.products, activeEmpresaId);
+              }
+              if (pub.hasCloudBanners) {
+                setBanners(pub.banners);
+                localStore.saveBanners(pub.banners, activeEmpresaId);
+              }
               setDataSource('cloud');
             }
           })
-          .catch(() => {
-            // keep local cached catalog
+          .catch((err: unknown) => {
+            if (disposed) return;
+            const msg = String((err as {message?: string})?.message || '');
+            if (/permission denied|rls|policy/i.test(msg)) {
+              notify(
+                'Ejecuta el SQL actualizado (Copiar Solo Tablas) en Supabase para habilitar la lectura pública de la tienda.',
+                'info'
+              );
+            }
           });
+      } else {
+        setDataSource('local');
+        setLoading(false);
       }
-      setDataSource('local');
-      setLoading(false);
       return () => {
         disposed = true;
       };
@@ -1095,6 +1160,26 @@ export default function App() {
     notify(`Operando en ${target?.nombre || targetId}`, 'success');
   };
 
+  const handleOpenExclusiveStore = (targetEmpresaId?: string) => {
+    const targetId = (targetEmpresaId || empresa.id || 'EMP001').trim().toUpperCase();
+    const targetObj = empresas.find((e) => e.id === targetId);
+    if (targetObj) setEmpresa(targetObj);
+    localStore.saveActiveEmpresaId(targetId);
+    setActiveEmpresaId(targetId);
+    setUrlIntent({
+      isStorefront: true,
+      empresaParam: targetId,
+      productParam: null,
+      categoryParam: null,
+    });
+    setPublicStoreMode(true);
+    setActiveTab('storefront');
+    if (typeof window !== 'undefined') {
+      const nextUrl = `/?vista=tienda&empresa=${encodeURIComponent(targetId)}`;
+      window.history.pushState({}, '', nextUrl);
+    }
+  };
+
   const handleSaveEmpresa = async (
     updated: EmpresaConfig,
     options?: {isNew?: boolean; cloneFromCurrent?: boolean}
@@ -1716,13 +1801,10 @@ export default function App() {
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {isPublicCustomerView && (
+            {!isPublicCustomerView && activeTab === 'storefront' && (
               <button
                 type="button"
-                onClick={() => {
-                  setPublicStoreMode(false);
-                  setActiveTab('dashboard');
-                }}
+                onClick={() => setActiveTab('dashboard')}
                 className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
               >
                 <LayoutDashboard className="w-3.5 h-3.5 text-[#00C8FF]" />
@@ -1916,6 +1998,7 @@ export default function App() {
                   onSaveEmpresa={handleSaveEmpresa}
                   onClaimOwner={handleClaimOwner}
                   onOpenAuth={() => setAuthModalOpen(true)}
+                  onOpenPublicStore={handleOpenExclusiveStore}
                   onLogout={async () => {
                     await yabiAuth.logout();
                     notify('Sesión cerrada. Operando en almacenamiento local.', 'info');

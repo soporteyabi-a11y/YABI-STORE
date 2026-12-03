@@ -4,6 +4,7 @@ import {
   Copy,
   Database,
   Download,
+  ExternalLink,
   Globe,
   LogIn,
   LogOut,
@@ -51,6 +52,7 @@ interface MobileNativeHubViewProps {
   onSaveEmpresa: (empresa: EmpresaConfig) => Promise<void>;
   onClaimOwner?: () => Promise<void>;
   onOpenAuth: () => void;
+  onOpenPublicStore?: (empresaId?: string) => void;
   onLogout: () => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
@@ -104,6 +106,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   onSaveEmpresa,
   onClaimOwner,
   onOpenAuth,
+  onOpenPublicStore,
   onLogout,
   onNotify,
 }) => {
@@ -203,6 +206,34 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     onNotify('Archivo .SQL completo descargado para Supabase SQL Editor', 'success');
+  };
+
+  const handleDownloadSitemap = () => {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://yabi-store-web.onrender.com';
+    const activeStores = (empresas.length > 0 ? empresas : [empresa]).filter(
+      (e) => e.activa !== false
+    );
+    const urls = [
+      `  <url>\n    <loc>${origin}/</loc>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+      ...activeStores.map(
+        (e) =>
+          `  <url>\n    <loc>${origin}/?vista=tienda&amp;empresa=${encodeURIComponent(e.id)}</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.9</priority>\n  </url>`
+      ),
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+    const blob = new Blob([xml], {type: 'application/xml;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sitemap.xml';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    onNotify('sitemap.xml descargado con las tiendas activas', 'success');
   };
 
   return (
@@ -548,38 +579,45 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 space-y-2">
+            <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="min-w-0 space-y-1">
                 <p className="text-xs font-semibold text-sky-700 dark:text-[#00C8FF]">
-                  Link exclusivo principal (funciona siempre)
+                  Link exclusivo de {empresa.nombre} ({empresa.id})
                 </p>
-                <p className="text-[11px] font-mono text-slate-700 dark:text-slate-200 truncate">
+                <p className="text-xs font-mono text-slate-800 dark:text-slate-100 break-all">
                   {baseStoreUrl}
                 </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Usa este enlace en redes y Google: siempre abre la tienda pública sin requerir reglas extra ni inicio de sesión.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleCopy('exclusive-base', baseStoreUrl)}
-                  className="w-full min-h-[36px] px-3 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                  className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center gap-1.5"
                 >
                   {copiedId === 'exclusive-base' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedId === 'exclusive-base' ? 'Link exclusivo copiado' : 'Copiar link exclusivo'}
+                  {copiedId === 'exclusive-base' ? 'Link copiado' : 'Copiar link'}
                 </button>
-              </div>
-              <div className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] space-y-2">
-                <p className="text-xs font-semibold text-slate-800 dark:text-white">
-                  Link corto limpio (requiere Rewrite /* en Render)
-                </p>
-                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                  {cleanStoreUrl}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('exclusive-clean', cleanStoreUrl)}
-                  className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"
+                <a
+                  href={baseStoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
                 >
-                  {copiedId === 'exclusive-clean' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedId === 'exclusive-clean' ? 'Copiado' : 'Copiar link corto'}
-                </button>
+                  <ExternalLink className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  Abrir pestaña
+                </a>
+                {onOpenPublicStore && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenPublicStore(empresa.id)}
+                    className="min-h-[38px] px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5"
+                  >
+                    Ver aquí
+                  </button>
+                )}
               </div>
             </div>
 
@@ -626,20 +664,33 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-1.5">
-              <p className="font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5">
-                <Globe className="w-4 h-4" />
-                ¿Ya la tenías publicada? Qué hacer ahora para actualizar SEO en Google y Redes
-              </p>
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p className="font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5">
+                  <Globe className="w-4 h-4" />
+                  Cómo hacer que encuentren tu tienda en Google
+                </p>
+                <button
+                  type="button"
+                  onClick={handleDownloadSitemap}
+                  className="min-h-[34px] px-3 rounded-lg border border-emerald-500/35 bg-white/80 dark:bg-[#0B1525] text-emerald-700 dark:text-[#00E87C] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Descargar sitemap.xml
+                </button>
+              </div>
               <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-300">
                 <li>
-                  <strong>Google Search Console:</strong> agrega o abre tu dominio publicado, envía <span className="font-mono">/sitemap.xml</span> y pulsa <em>Solicitar indexación</em> para que Google lea el nuevo título, descripción y datos Schema.org.
+                  <strong>Google Search Console:</strong> registra tu URL pública (la de Render o tu dominio propio), verifica propiedad, envía <span className="font-mono">/sitemap.xml</span> y pulsa <em>Solicitar indexación</em> para que Google muestre el nombre <span className="font-semibold">{empresa.nombre}</span> y tus productos.
                 </li>
                 <li>
-                  <strong>Facebook / Instagram / WhatsApp:</strong> entra a <span className="font-mono">developers.facebook.com/tools/debug/</span>, pega tu URL y pulsa <strong>Scrape Again</strong> para limpiar la vista previa antigua en caché.
+                  <strong>Perfil de Negocio en Google (Google Maps):</strong> crea gratis tu ficha con el nombre <span className="font-semibold">{empresa.nombre}</span> y coloca el link exclusivo arriba en el campo <em>Sitio web</em> para salir primero en búsquedas locales.
                 </li>
                 <li>
-                  <strong>Render Static Site → Redirects/Rewrites:</strong> verifica tener una regla <span className="font-mono">/* → /index.html (Rewrite)</span> y comparte en redes la URL con <span className="font-mono">?vista=tienda</span>.
+                  <strong>Facebook / Instagram / WhatsApp:</strong> entra a <span className="font-mono">developers.facebook.com/tools/debug/</span>, pega el link exclusivo y pulsa <strong>Scrape Again</strong> para actualizar la vista previa.
+                </li>
+                <li>
+                  <strong>Nota sobre link corto (<span className="font-mono">{cleanStoreUrl}</span>):</strong> solo úsalo si ya configuraste la regla Rewrite <span className="font-mono">/* → /index.html</span> en Render; de lo contrario usa siempre el link exclusivo principal.
                 </li>
               </ul>
             </div>
