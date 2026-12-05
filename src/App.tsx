@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {Suspense, lazy, useCallback, useEffect, useState} from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -30,24 +30,58 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import {AuthModal} from './components/AuthModal';
-import {BannersView} from './components/BannersView';
-import {CustomersView} from './components/CustomersView';
-import {DashboardView} from './components/DashboardView';
-import {EmpresasView} from './components/EmpresasView';
-import {EmailsModal, ScannerModal} from './components/HeaderToolsModals';
-import {InventoryView} from './components/InventoryView';
-import {MobileNativeHubView} from './components/MobileNativeHubView';
-import {PosView} from './components/PosView';
-import {PurchasesView} from './components/PurchasesView';
-import {ReceiptModal} from './components/ReceiptModal';
-import {ReportsView} from './components/ReportsView';
-import {SalesView} from './components/SalesView';
 import {StorefrontView} from './components/StorefrontView';
-import {SubscriptionView} from './components/SubscriptionView';
-import {SupportView} from './components/SupportView';
-import {TeamView} from './components/TeamView';
 import {useOnlineStatus, usePWAInstall} from './hooks/usePWAInstall';
+
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({default: m.AuthModal}))
+);
+const BannersView = lazy(() =>
+  import('./components/BannersView').then((m) => ({default: m.BannersView}))
+);
+const CustomersView = lazy(() =>
+  import('./components/CustomersView').then((m) => ({default: m.CustomersView}))
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({default: m.DashboardView}))
+);
+const EmpresasView = lazy(() =>
+  import('./components/EmpresasView').then((m) => ({default: m.EmpresasView}))
+);
+const EmailsModal = lazy(() =>
+  import('./components/HeaderToolsModals').then((m) => ({default: m.EmailsModal}))
+);
+const ScannerModal = lazy(() =>
+  import('./components/HeaderToolsModals').then((m) => ({default: m.ScannerModal}))
+);
+const InventoryView = lazy(() =>
+  import('./components/InventoryView').then((m) => ({default: m.InventoryView}))
+);
+const MobileNativeHubView = lazy(() =>
+  import('./components/MobileNativeHubView').then((m) => ({default: m.MobileNativeHubView}))
+);
+const PosView = lazy(() => import('./components/PosView').then((m) => ({default: m.PosView})));
+const PurchasesView = lazy(() =>
+  import('./components/PurchasesView').then((m) => ({default: m.PurchasesView}))
+);
+const ReceiptModal = lazy(() =>
+  import('./components/ReceiptModal').then((m) => ({default: m.ReceiptModal}))
+);
+const ReportsView = lazy(() =>
+  import('./components/ReportsView').then((m) => ({default: m.ReportsView}))
+);
+const SalesView = lazy(() =>
+  import('./components/SalesView').then((m) => ({default: m.SalesView}))
+);
+const SubscriptionView = lazy(() =>
+  import('./components/SubscriptionView').then((m) => ({default: m.SubscriptionView}))
+);
+const SupportView = lazy(() =>
+  import('./components/SupportView').then((m) => ({default: m.SupportView}))
+);
+const TeamView = lazy(() =>
+  import('./components/TeamView').then((m) => ({default: m.TeamView}))
+);
 import {checkWompiTransactionStatus} from './services/wompiCheckout';
 import {
   cloneEmpresaStarterCloud,
@@ -384,7 +418,9 @@ export default function App() {
           unsubEmpresas = null;
         }
         if (fbUser) {
-          setLoading(true);
+          if (localStore.getProducts(activeEmpresaId).length === 0) {
+            setLoading(true);
+          }
           try {
             const ctx = await loadUserContext(fbUser.uid);
             if (ctx.setupWarning) {
@@ -534,8 +570,8 @@ export default function App() {
       };
     }
 
-    if (!isOnline) {
-      setDataSource('local');
+    if (!isOnline || localStore.getProducts(activeEmpresaId).length > 0) {
+      if (!isOnline) setDataSource('local');
       setLoading(false);
     } else {
       setLoading(true);
@@ -1879,7 +1915,7 @@ export default function App() {
 
         {/* Active Viewport */}
         <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1440px] w-full mx-auto">
-          {loading ? (
+          {loading && activeTab !== 'storefront' && products.length === 0 ? (
             <div className="space-y-4 py-6">
               <div className="h-11 rounded-xl bg-slate-200/50 dark:bg-[#0B1525]/45" />
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -1892,7 +1928,13 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <>
+            <Suspense
+              fallback={
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Cargando módulo…
+                </div>
+              }
+            >
               {activeTab === 'dashboard' && (
                 <DashboardView
                   sales={sales}
@@ -2084,7 +2126,7 @@ export default function App() {
                   onNotify={notify}
                 />
               )}
-            </>
+            </Suspense>
           )}
         </main>
       </div>
@@ -2196,43 +2238,53 @@ export default function App() {
       )}
 
       {/* Modals */}
-      <AuthModal
-        open={authModalOpen}
-        defaultEmpresa={empresa}
-        currentUser={userProfile}
-        onLogout={async () => {
-          await yabiAuth.logout();
-          notify('Sesión cerrada. Operando en almacenamiento local.', 'info');
-        }}
-        onSaveLocalEmpresa={handleSaveEmpresa}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={() => {}}
-        onNotify={notify}
-      />
+      <Suspense fallback={null}>
+        {authModalOpen && (
+          <AuthModal
+            open={authModalOpen}
+            defaultEmpresa={empresa}
+            currentUser={userProfile}
+            onLogout={async () => {
+              await yabiAuth.logout();
+              notify('Sesión cerrada. Operando en almacenamiento local.', 'info');
+            }}
+            onSaveLocalEmpresa={handleSaveEmpresa}
+            onClose={() => setAuthModalOpen(false)}
+            onSuccess={() => {}}
+            onNotify={notify}
+          />
+        )}
 
-      <ScannerModal
-        open={scannerOpen}
-        products={products}
-        onClose={() => setScannerOpen(false)}
-        onSelectProductToPos={(prod) => {
-          setActiveTab('pos');
-          notify(`Producto ${prod.sku} listo en Punto de Venta`, 'info');
-        }}
-      />
+        {scannerOpen && (
+          <ScannerModal
+            open={scannerOpen}
+            products={products}
+            onClose={() => setScannerOpen(false)}
+            onSelectProductToPos={(prod) => {
+              setActiveTab('pos');
+              notify(`Producto ${prod.sku} listo en Punto de Venta`, 'info');
+            }}
+          />
+        )}
 
-      <EmailsModal
-        open={emailsOpen}
-        emails={emails}
-        onClose={() => setEmailsOpen(false)}
-      />
+        {emailsOpen && (
+          <EmailsModal
+            open={emailsOpen}
+            emails={emails}
+            onClose={() => setEmailsOpen(false)}
+          />
+        )}
 
-      <ReceiptModal
-        sale={receiptSale}
-        empresa={empresa}
-        cashReceived={receiptCash}
-        onClose={() => setReceiptSale(null)}
-        onNotify={(msg) => notify(msg, 'success')}
-      />
+        {receiptSale && (
+          <ReceiptModal
+            sale={receiptSale}
+            empresa={empresa}
+            cashReceived={receiptCash}
+            onClose={() => setReceiptSale(null)}
+            onNotify={(msg) => notify(msg, 'success')}
+          />
+        )}
+      </Suspense>
 
       {/* Toast Stack */}
       {toasts.length > 0 && (

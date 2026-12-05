@@ -507,23 +507,15 @@ export function subscribeEmpresaRealtimeSupabase(
 
   const hydrate = async () => {
     try {
-      const [
-        empRes,
-        prodRes,
-        custRes,
-        supRes,
-        purRes,
-        banRes,
-        saleRes,
-        empUsersRes,
-        tktRes,
-      ] = await Promise.all([
+      const corePromise = Promise.all([
         sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
         sb.from('productos').select('*').eq('empresa_id', empresaId),
+        sb.from('banners').select('*').eq('empresa_id', empresaId),
+      ]);
+      const adminPromise = Promise.all([
         sb.from('clientes').select('*').eq('empresa_id', empresaId),
         sb.from('proveedores').select('*').eq('empresa_id', empresaId),
         sb.from('compras').select('*').eq('empresa_id', empresaId).order('fecha', {ascending: false}),
-        sb.from('banners').select('*').eq('empresa_id', empresaId),
         sb.from('ventas').select('*').eq('empresa_id', empresaId).order('fecha', {ascending: false}),
         isSuperAdmin
           ? sb.from('usuarios').select('*')
@@ -533,13 +525,20 @@ export function subscribeEmpresaRealtimeSupabase(
           : sb.from('soporte').select('*').eq('empresa_id', empresaId).order('fecha', {ascending: false}),
       ]);
 
+      const [empRes, prodRes, banRes] = await corePromise;
       if (disposed) return;
       if (empRes.data) callbacks.onEmpresa(mapEmpresa(empRes.data));
       if (prodRes.data) callbacks.onProducts(prodRes.data.map(mapProduct));
+      if (banRes.data) callbacks.onBanners(banRes.data.map(mapBanner));
+      if (!empRes.error && !prodRes.error) {
+        callbacks.onSyncStatus(true);
+      }
+
+      const [custRes, supRes, purRes, saleRes, empUsersRes, tktRes] = await adminPromise;
+      if (disposed) return;
       if (custRes.data) callbacks.onCustomers(custRes.data.map(mapCustomer));
       if (supRes.data) callbacks.onSuppliers(supRes.data.map(mapSupplier));
       if (purRes.data) callbacks.onPurchases(purRes.data.map(mapPurchase));
-      if (banRes.data) callbacks.onBanners(banRes.data.map(mapBanner));
       if (saleRes.data) callbacks.onSales(saleRes.data.map(mapSale));
       if (empUsersRes.data) callbacks.onEmployees(empUsersRes.data.map(mapEmployee));
       if (tktRes.data) callbacks.onTickets(tktRes.data.map(mapTicket));

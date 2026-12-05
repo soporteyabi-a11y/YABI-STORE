@@ -45,6 +45,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({src, alt, category, c
       onError={() => setFailed(true)}
       className={`object-cover ${className}`}
       loading="lazy"
+      decoding="async"
     />
   );
 };
