@@ -15,7 +15,16 @@ export type AppTab =
   | 'support'
   | 'storefront';
 
-export type PaymentMethod = 'Efectivo' | 'Nequi' | 'Tarjeta' | 'Wompi' | 'PSE';
+export type PaymentMethod =
+  | 'Efectivo'
+  | 'Nequi'
+  | 'Daviplata'
+  | 'Transferencia'
+  | 'Tarjeta'
+  | 'Bold'
+  | 'MercadoPago'
+  | 'Wompi'
+  | 'PSE';
 
 export interface Product {
   id: string;
@@ -161,6 +170,7 @@ export interface EmpresaConfig {
   wompiPublicKey?: string;
   wompiLink?: string;
   nequiNumero?: string;
+  llaveBreB?: string;
   bancoInfo?: string;
   pagoContraEntrega?: boolean;
   iva?: number;

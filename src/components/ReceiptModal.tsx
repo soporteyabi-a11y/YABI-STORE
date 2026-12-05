@@ -62,8 +62,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         `Hola ${empresa.nombre}, adjunto confirmación de mi pedido:\n\n${receiptText}`
       )}`
     : null;
-  const safeWompiLink =
+  const safePayLink =
     sale.estado === 'Pendiente' ? sanitizePaymentUrl(empresa.wompiLink) : null;
+  const payLinkLabel = safePayLink
+    ? /bold\.co/i.test(safePayLink)
+      ? 'Pagar en línea con Bold'
+      : /mercadopago|mpago/i.test(safePayLink)
+      ? 'Pagar en línea con Mercado Pago'
+      : /wompi/i.test(safePayLink)
+      ? 'Pagar ahora por Wompi'
+      : 'Pagar en línea ahora'
+    : 'Pagar en línea ahora';
 
   const handleCopyText = async () => {
     try {
@@ -223,30 +232,83 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           </div>
 
           {sale.estado === 'Pendiente' &&
-            (empresa.nequiNumero || empresa.bancoInfo || safeWompiLink) && (
+            (empresa.nequiNumero || empresa.llaveBreB || empresa.bancoInfo || safePayLink) && (
               <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 space-y-2 text-xs">
                 <p className="font-semibold text-sky-700 dark:text-[#00C8FF]">
                   Datos para completar tu pago ({formatCOP(sale.total)})
                 </p>
                 {empresa.nequiNumero && (
-                  <p className="text-slate-700 dark:text-slate-200">
-                    <strong>Nequi / Llave:</strong> {empresa.nequiNumero}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200">
+                    <span>
+                      <strong>Nequi:</strong> {empresa.nequiNumero}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(empresa.nequiNumero || '');
+                          onNotify('Nequi copiado');
+                        } catch {
+                          onNotify(empresa.nequiNumero || '');
+                        }
+                      }}
+                      className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                    >
+                      Copiar
+                    </button>
+                  </div>
+                )}
+                {empresa.llaveBreB && (
+                  <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200">
+                    <span>
+                      <strong>Llave Nequi / Bre-B:</strong> {empresa.llaveBreB}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(empresa.llaveBreB || '');
+                          onNotify('Llave copiada');
+                        } catch {
+                          onNotify(empresa.llaveBreB || '');
+                        }
+                      }}
+                      className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                    >
+                      Copiar
+                    </button>
+                  </div>
                 )}
                 {empresa.bancoInfo && (
-                  <p className="text-slate-700 dark:text-slate-200">
-                    <strong>Cuenta:</strong> {empresa.bancoInfo}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200">
+                    <span>
+                      <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(empresa.bancoInfo || '');
+                          onNotify('Cuenta copiada');
+                        } catch {
+                          onNotify(empresa.bancoInfo || '');
+                        }
+                      }}
+                      className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                    >
+                      Copiar
+                    </button>
+                  </div>
                 )}
-                {safeWompiLink && (
+                {safePayLink && (
                   <a
-                    href={safeWompiLink}
+                    href={safePayLink}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full min-h-[42px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-bold flex items-center justify-center gap-2 transition-colors"
                   >
                     <ExternalLink className="w-4 h-4" />
-                    Pagar ahora por Wompi
+                    {payLinkLabel}
                   </a>
                 )}
               </div>

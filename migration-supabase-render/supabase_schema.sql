@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.empresas (
   wompi_public_key TEXT,
   wompi_link TEXT,
   nequi_numero TEXT,
+  llave_breb TEXT,
   banco_info TEXT,
   pago_contra_entrega BOOLEAN NOT NULL DEFAULT true,
   iva NUMERIC(5,2) NOT NULL DEFAULT 0,
@@ -35,6 +36,7 @@ ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS facebook TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS wompi_public_key TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS wompi_link TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS nequi_numero TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS llave_breb TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS banco_info TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS pago_contra_entrega BOOLEAN NOT NULL DEFAULT true;
 

@@ -541,23 +541,45 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           </div>
           <div className="sm:col-span-2 lg:col-span-3 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
             <p className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF] mb-2">
-              Pagos de la tienda online (Wompi, Nequi y Transferencia)
+              Pagos de la tienda online (Nequi, Llave Bre-B, Bancolombia y Link Wompi)
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Llave pública Wompi (opcional)
+                  Número Nequi
                 </label>
                 <input
-                  value={empForm.wompiPublicKey || ''}
-                  onChange={(e) => setEmpForm({...empForm, wompiPublicKey: e.target.value})}
-                  placeholder="Ej: pub_prod_xxxxxxxx"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-xs text-slate-900 dark:text-white"
+                  value={empForm.nequiNumero || ''}
+                  onChange={(e) => setEmpForm({...empForm, nequiNumero: e.target.value})}
+                  placeholder="Ej: 316 862 6565"
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Link de pago Wompi (monto abierto)
+                  Llave Nequi / Bre-B / Daviplata
+                </label>
+                <input
+                  value={empForm.llaveBreB || ''}
+                  onChange={(e) => setEmpForm({...empForm, llaveBreB: e.target.value})}
+                  placeholder="Ej: @digitalyabi o 0090123456"
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Cuenta Bancolombia / Banco
+                </label>
+                <input
+                  value={empForm.bancoInfo || ''}
+                  onChange={(e) => setEmpForm({...empForm, bancoInfo: e.target.value})}
+                  placeholder="Ej: Bancolombia Ahorros 123-456789-00"
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                  Link de pago (App Wompi / Bold / Mercado Pago)
                 </label>
                 <input
                   type="url"
@@ -569,24 +591,13 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Nequi / Daviplata / Llave Bre-B
+                  Llave pública Wompi (API Web Checkout)
                 </label>
                 <input
-                  value={empForm.nequiNumero || ''}
-                  onChange={(e) => setEmpForm({...empForm, nequiNumero: e.target.value})}
-                  placeholder="Ej: Nequi 316 862 6565"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Cuenta bancaria / Titular (para transferencias)
-                </label>
-                <input
-                  value={empForm.bancoInfo || ''}
-                  onChange={(e) => setEmpForm({...empForm, bancoInfo: e.target.value})}
-                  placeholder="Ej: Bancolombia Ahorros 123-456789-00 · Titular DIGITAL YA'BI"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+                  value={empForm.wompiPublicKey || ''}
+                  onChange={(e) => setEmpForm({...empForm, wompiPublicKey: e.target.value})}
+                  placeholder="Opcional: pub_prod_xxxxxxxx"
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-xs text-slate-900 dark:text-white"
                 />
               </div>
               <div className="flex items-end">
@@ -604,7 +615,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               </div>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-              La llave pública (<span className="font-mono">pub_prod_...</span>) conecta con tu API en Render (<span className="font-mono">WOMPI_INTEGRITY_SECRET</span>) para cobro automático; si aún no usas servidor API, pega tu <strong>Link de pago Wompi</strong> y tu Nequi para que el cliente pague al instante.
+              Cada dato configurado (<strong>Nequi</strong>, <strong>Llave Bre-B</strong> y <strong>Bancolombia</strong>) sale en el carrito y recibo con su botón propio de <strong>Copiar</strong>. Si tu app de Wompi en el celular te deja generar un <strong>Link de pago</strong>, pégalo arriba para activar tarjetas y PSE.
             </p>
           </div>
           <div className="flex items-end sm:col-span-2 lg:col-span-3">

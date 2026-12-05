@@ -40,6 +40,7 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
     wompiPublicKey: row.wompi_public_key ? String(row.wompi_public_key) : undefined,
     wompiLink: row.wompi_link ? String(row.wompi_link) : undefined,
     nequiNumero: row.nequi_numero ? String(row.nequi_numero) : undefined,
+    llaveBreB: row.llave_breb ? String(row.llave_breb) : undefined,
     bancoInfo: row.banco_info ? String(row.banco_info) : undefined,
     pagoContraEntrega: row.pago_contra_entrega !== false,
     iva: row.iva !== null && row.iva !== undefined ? Number(row.iva) : 0,
@@ -745,12 +746,13 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     wompi_public_key: empresa.wompiPublicKey || null,
     wompi_link: empresa.wompiLink || null,
     nequi_numero: empresa.nequiNumero || null,
+    llave_breb: empresa.llaveBreB || null,
     banco_info: empresa.bancoInfo || null,
     pago_contra_entrega: empresa.pagoContraEntrega !== false,
   });
   if (error) {
     if (
-      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|banco_info|pago_contra_entrega/i.test(
+      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|llave_breb|banco_info|pago_contra_entrega/i.test(
         error.message || ''
       )
     ) {

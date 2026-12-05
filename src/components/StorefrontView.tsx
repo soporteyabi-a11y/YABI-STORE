@@ -112,7 +112,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   );
   const [deliveryCity, setDeliveryCity] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Wompi');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Nequi');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [detailImgIdx, setDetailImgIdx] = useState(0);
   const [cardImgIdx, setCardImgIdx] = useState<Record<string, number>>({});
@@ -125,10 +125,42 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [sendingSupport, setSendingSupport] = useState(false);
 
   const waPhone = empresa.whatsapp || empresa.telefono || '';
-  const contraEntregaDisabled =
-    deliveryType === 'Envío a domicilio' && empresa.pagoContraEntrega === false;
-  const effectivePaymentMethod: PaymentMethod =
-    contraEntregaDisabled && paymentMethod === 'Efectivo' ? 'Wompi' : paymentMethod;
+  const hasWompiCheckout = isValidWompiPublicKey(empresa.wompiPublicKey) && Boolean(renderApiUrl);
+  const safePayLink = sanitizePaymentUrl(empresa.wompiLink);
+  const onlineLinkOption: {value: PaymentMethod; label: string} | null = safePayLink
+    ? /bold\.co/i.test(safePayLink)
+      ? {value: 'Bold', label: 'Bold (Tarjeta / PSE / Nequi)'}
+      : /mercadopago|mpago/i.test(safePayLink)
+      ? {value: 'MercadoPago', label: 'Mercado Pago (Tarjeta / PSE / Efecty)'}
+      : /wompi/i.test(safePayLink)
+      ? {value: 'Wompi', label: 'Wompi (Tarjeta / Nequi / PSE)'}
+      : {value: 'Tarjeta', label: 'Pago en línea (Tarjeta / PSE)'}
+    : hasWompiCheckout
+    ? {value: 'Wompi', label: 'Wompi (Tarjeta / Nequi / PSE)'}
+    : null;
+  const allowContraEntrega =
+    deliveryType === 'Recoger en tienda física' || empresa.pagoContraEntrega !== false;
+  const availablePaymentOptions: {value: PaymentMethod; label: string}[] = [
+    ...(onlineLinkOption ? [onlineLinkOption] : []),
+    {value: 'Nequi', label: 'Nequi / Daviplata / Llave Bre-B'},
+    {value: 'Transferencia', label: 'Transferencia bancaria'},
+    ...(allowContraEntrega
+      ? [
+          {
+            value: 'Efectivo' as PaymentMethod,
+            label:
+              deliveryType === 'Recoger en tienda física'
+                ? 'Pagar al recoger en tienda física'
+                : 'Pago contra entrega (Efectivo)',
+          },
+        ]
+      : []),
+  ];
+  const effectivePaymentMethod: PaymentMethod = availablePaymentOptions.some(
+    (o) => o.value === paymentMethod
+  )
+    ? paymentMethod
+    : availablePaymentOptions[0].value;
   const generalWaUrl = buildWhatsAppUrl(
     waPhone,
     `Hola ${empresa.nombre}, estoy viendo su tienda online y me gustaría recibir asesoría.`
@@ -918,42 +950,123 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                   >
-                    <option value="Wompi">Wompi (Tarjeta / Nequi / PSE)</option>
-                    <option value="Nequi">Nequi directo</option>
-                    <option value="PSE">Transferencia PSE</option>
-                    <option value="Tarjeta">Tarjeta débito / crédito</option>
-                    {(deliveryType === 'Recoger en tienda física' ||
-                      empresa.pagoContraEntrega !== false) && (
-                      <option value="Efectivo">
-                        {deliveryType === 'Recoger en tienda física'
-                          ? 'Pagar al recoger en tienda física'
-                          : 'Pago contra entrega (Efectivo)'}
+                    {availablePaymentOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
                       </option>
-                    )}
+                    ))}
                   </select>
-                  {effectivePaymentMethod === 'Nequi' && empresa.nequiNumero && (
-                    <div className="mt-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-200">
-                      Transfiere a <strong>{empresa.nequiNumero}</strong> y envía tu soporte por WhatsApp al finalizar.
-                    </div>
-                  )}
-                  {(effectivePaymentMethod === 'Wompi' ||
-                    effectivePaymentMethod === 'PSE' ||
+                  {effectivePaymentMethod === 'Nequi' &&
+                    (empresa.nequiNumero || empresa.llaveBreB) && (
+                      <div className="mt-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2.5 text-[11px] text-slate-700 dark:text-slate-200 space-y-1.5">
+                        {empresa.nequiNumero && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              <strong>Nequi:</strong> {empresa.nequiNumero}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(empresa.nequiNumero || '');
+                                  onNotify('Nequi copiado', 'success');
+                                } catch {
+                                  onNotify(empresa.nequiNumero || '', 'info');
+                                }
+                              }}
+                              className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        )}
+                        {empresa.llaveBreB && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              <strong>Llave Nequi / Bre-B:</strong> {empresa.llaveBreB}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(empresa.llaveBreB || '');
+                                  onNotify('Llave copiada', 'success');
+                                } catch {
+                                  onNotify(empresa.llaveBreB || '', 'info');
+                                }
+                              }}
+                              className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        )}
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Al confirmar podrás enviar tu soporte directo por WhatsApp.
+                        </p>
+                      </div>
+                    )}
+                  {effectivePaymentMethod === 'Transferencia' &&
+                    (empresa.bancoInfo || empresa.llaveBreB) && (
+                      <div className="mt-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2.5 text-[11px] text-slate-700 dark:text-slate-200 space-y-1.5">
+                        {empresa.bancoInfo && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(empresa.bancoInfo || '');
+                                  onNotify('Cuenta copiada', 'success');
+                                } catch {
+                                  onNotify(empresa.bancoInfo || '', 'info');
+                                }
+                              }}
+                              className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        )}
+                        {empresa.llaveBreB && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span>
+                              <strong>Llave Bre-B:</strong> {empresa.llaveBreB}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(empresa.llaveBreB || '');
+                                  onNotify('Llave Bre-B copiada', 'success');
+                                } catch {
+                                  onNotify(empresa.llaveBreB || '', 'info');
+                                }
+                              }}
+                              className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                            >
+                              Copiar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  {(effectivePaymentMethod === 'Bold' ||
+                    effectivePaymentMethod === 'MercadoPago' ||
+                    effectivePaymentMethod === 'Wompi' ||
                     effectivePaymentMethod === 'Tarjeta') && (
                     <div className="mt-1.5 space-y-1">
-                      {isValidWompiPublicKey(empresa.wompiPublicKey) && renderApiUrl ? (
+                      {hasWompiCheckout && effectivePaymentMethod === 'Wompi' ? (
                         <p className="text-[11px] text-emerald-600 dark:text-[#00E87C] px-1">
                           Pago en línea seguro habilitado con Wompi.
                         </p>
-                      ) : sanitizePaymentUrl(empresa.wompiLink) ? (
+                      ) : safePayLink ? (
                         <p className="text-[11px] text-sky-600 dark:text-[#00C8FF] px-1">
-                          Al confirmar verás tu comprobante con el botón directo de pago en Wompi.
+                          Al confirmar verás tu comprobante con el botón directo para pagar en línea.
                         </p>
                       ) : null}
-                      {empresa.bancoInfo && (
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 px-1">
-                          Transferencia directa: {empresa.bancoInfo}
-                        </p>
-                      )}
                     </div>
                   )}
                 </div>

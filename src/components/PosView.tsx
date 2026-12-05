@@ -37,7 +37,7 @@ const PAYMENT_METHODS: {id: PaymentMethod; label: string; icon: React.ComponentT
   {id: 'Efectivo', label: 'Efectivo', icon: Banknote},
   {id: 'Nequi', label: 'Nequi', icon: Smartphone},
   {id: 'Tarjeta', label: 'Tarjeta', icon: CreditCard},
-  {id: 'Wompi', label: 'Wompi', icon: QrCode},
+  {id: 'Transferencia', label: 'Transfer.', icon: QrCode},
 ];
 
 export const PosView: React.FC<PosViewProps> = ({
