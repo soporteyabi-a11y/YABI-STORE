@@ -13,6 +13,7 @@ import {
   Share2,
   Smartphone,
   Sun,
+  Trash2,
 } from 'lucide-react';
 import {isSupabaseConfigured} from '../services/yabiDb';
 import {renderApiUrl} from '../services/supabaseClient';
@@ -54,6 +55,8 @@ interface MobileNativeHubViewProps {
   onOpenAuth: () => void;
   onOpenPublicStore?: (empresaId?: string) => void;
   onLogout: () => Promise<void>;
+  onPurgeDemoData?: () => Promise<void>;
+  onWipeCompanyData?: () => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -108,12 +111,17 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   onOpenAuth,
   onOpenPublicStore,
   onLogout,
+  onPurgeDemoData,
+  onWipeCompanyData,
   onNotify,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [empForm, setEmpForm] = useState<EmpresaConfig>(empresa);
   const [savingEmp, setSavingEmp] = useState(false);
   const [claimingOwner, setClaimingOwner] = useState(false);
+  const [purgingDemo, setPurgingDemo] = useState(false);
+  const [confirmWipe, setConfirmWipe] = useState(false);
+  const [wipingAll, setWipingAll] = useState(false);
 
   useEffect(() => {
     setEmpForm(empresa);
@@ -629,6 +637,85 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           </div>
         </div>
       </form>
+
+      {/* Clean Demo / Test Data Card */}
+      {(onPurgeDemoData || onWipeCompanyData) && (
+        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                Limpiar datos de demostración y pruebas ({empresa.id})
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Elimina los productos, banners y pedidos de ejemplo (como gorras, café o morral) tanto de Supabase como de este dispositivo sin borrar los datos de tu empresa ni tu sesión.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onPurgeDemoData && (
+              <button
+                type="button"
+                disabled={purgingDemo || wipingAll}
+                onClick={async () => {
+                  setPurgingDemo(true);
+                  try {
+                    await onPurgeDemoData();
+                  } finally {
+                    setPurgingDemo(false);
+                  }
+                }}
+                className="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <Trash2 className="w-4 h-4" />
+                {purgingDemo ? 'Limpiando…' : 'Limpiar datos demo'}
+              </button>
+            )}
+
+            {onWipeCompanyData &&
+              (confirmWipe ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={wipingAll}
+                    onClick={async () => {
+                      setWipingAll(true);
+                      try {
+                        await onWipeCompanyData();
+                        setConfirmWipe(false);
+                      } finally {
+                        setWipingAll(false);
+                      }
+                    }}
+                    className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs sm:text-sm font-bold whitespace-nowrap"
+                  >
+                    {wipingAll ? 'Vaciando…' : 'Confirmar reinicio en blanco'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={wipingAll}
+                    onClick={() => setConfirmWipe(false)}
+                    className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-600 dark:text-slate-300"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={purgingDemo || wipingAll}
+                  onClick={() => setConfirmWipe(true)}
+                  className="min-h-[44px] px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                >
+                  Vaciar todo (empezar en 0)
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
 
       {/* Social Media Links & Published SEO Hub */}
       {(() => {

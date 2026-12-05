@@ -20,6 +20,7 @@ import {
   deleteProductSupabase,
   loadPublicStorefrontSupabase,
   loadUserContextSupabase,
+  purgeDemoRecordsSupabase,
   receivePurchaseSupabase,
   saveBannerSupabase,
   saveCustomerSupabase,
@@ -33,19 +34,22 @@ import {
   subscribeEmpresasListSupabase,
   supabaseAuth,
   uploadImageToSupabaseStorage,
+  wipeCompanyOperationsSupabase,
   type AuthSessionUser,
 } from './supabaseDb';
 import {
-  DEMO_BANNERS,
-  DEMO_CUSTOMERS,
-  DEMO_EMAIL_LOGS,
-  DEMO_EMPLOYEES,
+  DEMO_BANNER_IDS,
+  DEMO_BANNER_TITLES,
+  DEMO_CUSTOMER_IDS,
+  DEMO_EMAIL_IDS,
+  DEMO_EMPLOYEE_IDS,
   DEMO_EMPRESA,
-  DEMO_PRODUCTS,
-  DEMO_PURCHASES,
-  DEMO_SALES,
-  DEMO_SUPPLIERS,
-  DEMO_TICKETS,
+  DEMO_PRODUCT_IDS,
+  DEMO_PRODUCT_NAMES,
+  DEMO_PURCHASE_IDS,
+  DEMO_SALE_IDS,
+  DEMO_SUPPLIER_IDS,
+  DEMO_TICKET_IDS,
 } from '../data/demoSeed';
 
 export const activeBackend = 'supabase' as const;
@@ -257,10 +261,6 @@ export type OfflineQueueItem =
   | {id: string; empresaId: string; type: 'saveTicket'; ticket: SupportTicket}
   | {id: string; empresaId: string; type: 'saveEmpresa'; empresa: EmpresaConfig};
 
-function defaultForEmpresa<T>(empId: string, emp001Fallback: T, emptyFallback: T): T {
-  return empId === 'EMP001' ? emp001Fallback : emptyFallback;
-}
-
 export async function initOfflinePersistence(): Promise<void> {
   await idbStore.migrateFromLocalStorage();
 }
@@ -340,7 +340,7 @@ export const localStore = {
   },
   getProducts: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<Product[]>(scopedKey('products', id), defaultForEmpresa(id, DEMO_PRODUCTS, []));
+    return readLocal<Product[]>(scopedKey('products', id), []);
   },
   saveProducts: (data: Product[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -349,7 +349,7 @@ export const localStore = {
   },
   getCustomers: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<Customer[]>(scopedKey('customers', id), defaultForEmpresa(id, DEMO_CUSTOMERS, []));
+    return readLocal<Customer[]>(scopedKey('customers', id), []);
   },
   saveCustomers: (data: Customer[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -358,7 +358,7 @@ export const localStore = {
   },
   getSuppliers: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<Supplier[]>(scopedKey('suppliers', id), defaultForEmpresa(id, DEMO_SUPPLIERS, []));
+    return readLocal<Supplier[]>(scopedKey('suppliers', id), []);
   },
   saveSuppliers: (data: Supplier[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -367,7 +367,7 @@ export const localStore = {
   },
   getPurchases: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<Purchase[]>(scopedKey('purchases', id), defaultForEmpresa(id, DEMO_PURCHASES, []));
+    return readLocal<Purchase[]>(scopedKey('purchases', id), []);
   },
   savePurchases: (data: Purchase[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -376,7 +376,7 @@ export const localStore = {
   },
   getBanners: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<StoreBanner[]>(scopedKey('banners', id), defaultForEmpresa(id, DEMO_BANNERS, []));
+    return readLocal<StoreBanner[]>(scopedKey('banners', id), []);
   },
   saveBanners: (data: StoreBanner[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -385,7 +385,7 @@ export const localStore = {
   },
   getEmployees: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<UserProfile[]>(scopedKey('employees', id), defaultForEmpresa(id, DEMO_EMPLOYEES, []));
+    return readLocal<UserProfile[]>(scopedKey('employees', id), []);
   },
   saveEmployees: (data: UserProfile[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -394,7 +394,7 @@ export const localStore = {
   },
   getSales: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<Sale[]>(scopedKey('sales', id), defaultForEmpresa(id, DEMO_SALES, []));
+    return readLocal<Sale[]>(scopedKey('sales', id), []);
   },
   saveSales: (data: Sale[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -403,7 +403,7 @@ export const localStore = {
   },
   getTickets: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<SupportTicket[]>(scopedKey('tickets', id), defaultForEmpresa(id, DEMO_TICKETS, []));
+    return readLocal<SupportTicket[]>(scopedKey('tickets', id), []);
   },
   saveTickets: (data: SupportTicket[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -412,7 +412,7 @@ export const localStore = {
   },
   getEmails: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<EmailLog[]>(scopedKey('emails', id), defaultForEmpresa(id, DEMO_EMAIL_LOGS, []));
+    return readLocal<EmailLog[]>(scopedKey('emails', id), []);
   },
   saveEmails: (data: EmailLog[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -421,7 +421,7 @@ export const localStore = {
   },
   getWishlist: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    return readLocal<string[]>(scopedKey('wishlist', id), defaultForEmpresa(id, ['P001', 'P003'], []));
+    return readLocal<string[]>(scopedKey('wishlist', id), []);
   },
   saveWishlist: (data: string[], empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -502,15 +502,15 @@ export const localStore = {
     localStore.saveOfflineQueue([]);
     void idbStore.clearOfflineQueue();
     writeLocal(LOCAL_KEYS.empresa, DEMO_EMPRESA);
-    writeLocal(LOCAL_KEYS.products, DEMO_PRODUCTS);
-    writeLocal(LOCAL_KEYS.customers, DEMO_CUSTOMERS);
-    writeLocal(LOCAL_KEYS.suppliers, DEMO_SUPPLIERS);
-    writeLocal(LOCAL_KEYS.purchases, DEMO_PURCHASES);
-    writeLocal(LOCAL_KEYS.banners, DEMO_BANNERS);
-    writeLocal(LOCAL_KEYS.employees, DEMO_EMPLOYEES);
-    writeLocal(LOCAL_KEYS.sales, DEMO_SALES);
-    writeLocal(LOCAL_KEYS.tickets, DEMO_TICKETS);
-    writeLocal(LOCAL_KEYS.emails, DEMO_EMAIL_LOGS);
+    writeLocal(LOCAL_KEYS.products, []);
+    writeLocal(LOCAL_KEYS.customers, []);
+    writeLocal(LOCAL_KEYS.suppliers, []);
+    writeLocal(LOCAL_KEYS.purchases, []);
+    writeLocal(LOCAL_KEYS.banners, []);
+    writeLocal(LOCAL_KEYS.employees, []);
+    writeLocal(LOCAL_KEYS.sales, []);
+    writeLocal(LOCAL_KEYS.tickets, []);
+    writeLocal(LOCAL_KEYS.emails, []);
   },
   clearSensitiveLocalData: async (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
@@ -536,6 +536,80 @@ export const localStore = {
       // ignore
     }
     await idbStore.clearSensitiveCollections(id);
+  },
+  purgeDemoLocalData: (empresaId?: string) => {
+    const id = empresaId || localStore.getActiveEmpresaId();
+    const cleanProducts = localStore
+      .getProducts(id)
+      .filter((p) => !DEMO_PRODUCT_IDS.includes(p.id) && !DEMO_PRODUCT_NAMES.includes(p.nombre));
+    const cleanBanners = localStore
+      .getBanners(id)
+      .filter((b) => !DEMO_BANNER_IDS.includes(b.id) && !DEMO_BANNER_TITLES.includes(b.titulo));
+    const cleanCustomers = localStore
+      .getCustomers(id)
+      .filter((c) => !DEMO_CUSTOMER_IDS.includes(c.id));
+    const cleanSuppliers = localStore
+      .getSuppliers(id)
+      .filter((s) => !DEMO_SUPPLIER_IDS.includes(s.id));
+    const cleanPurchases = localStore
+      .getPurchases(id)
+      .filter((p) => !DEMO_PURCHASE_IDS.includes(p.id));
+    const cleanEmployees = localStore
+      .getEmployees(id)
+      .filter((e) => !DEMO_EMPLOYEE_IDS.includes(e.uid));
+    const cleanSales = localStore.getSales(id).filter((s) => !DEMO_SALE_IDS.includes(s.id));
+    const cleanTickets = localStore.getTickets(id).filter((t) => !DEMO_TICKET_IDS.includes(t.id));
+    const cleanEmails = localStore.getEmails(id).filter((m) => !DEMO_EMAIL_IDS.includes(m.id));
+    const cleanWishlist = localStore
+      .getWishlist(id)
+      .filter((pid) => !DEMO_PRODUCT_IDS.includes(pid));
+
+    localStore.saveProducts(cleanProducts, id);
+    localStore.saveBanners(cleanBanners, id);
+    localStore.saveCustomers(cleanCustomers, id);
+    localStore.saveSuppliers(cleanSuppliers, id);
+    localStore.savePurchases(cleanPurchases, id);
+    localStore.saveEmployees(cleanEmployees, id);
+    localStore.saveSales(cleanSales, id);
+    localStore.saveTickets(cleanTickets, id);
+    localStore.saveEmails(cleanEmails, id);
+    localStore.saveWishlist(cleanWishlist, id);
+
+    const curEmp = localStore.getEmpresa(id);
+    if (curEmp.nit === '901.482.310-4' || curEmp.direccion === 'Calle 10 # 43A-20') {
+      localStore.saveEmpresa({
+        ...curEmp,
+        nit: curEmp.nit === '901.482.310-4' ? undefined : curEmp.nit,
+        direccion: curEmp.direccion === 'Calle 10 # 43A-20' ? undefined : curEmp.direccion,
+        ciudad: curEmp.ciudad === 'Medellín, Antioquia' ? undefined : curEmp.ciudad,
+        telefono: curEmp.telefono === '+57 300 412 8890' ? undefined : curEmp.telefono,
+      });
+    }
+
+    return {
+      products: cleanProducts,
+      banners: cleanBanners,
+      customers: cleanCustomers,
+      suppliers: cleanSuppliers,
+      purchases: cleanPurchases,
+      employees: cleanEmployees,
+      sales: cleanSales,
+      tickets: cleanTickets,
+      emails: cleanEmails,
+      wishlist: cleanWishlist,
+    };
+  },
+  wipeCompanyLocalData: (empresaId?: string) => {
+    const id = empresaId || localStore.getActiveEmpresaId();
+    localStore.saveProducts([], id);
+    localStore.saveBanners([], id);
+    localStore.saveCustomers([], id);
+    localStore.saveSuppliers([], id);
+    localStore.savePurchases([], id);
+    localStore.saveSales([], id);
+    localStore.saveTickets([], id);
+    localStore.saveEmails([], id);
+    localStore.saveWishlist([], id);
   },
 };
 
@@ -738,4 +812,14 @@ export function uploadImageToStorage(
 export async function loadPublicStorefrontCloud(empresaId: string) {
   assertSupabaseConfigured();
   return loadPublicStorefrontSupabase(empresaId);
+}
+
+export async function purgeDemoDataCloud(empresaId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return purgeDemoRecordsSupabase(empresaId);
+}
+
+export async function wipeCompanyOperationsCloud(empresaId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return wipeCompanyOperationsSupabase(empresaId);
 }

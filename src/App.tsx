@@ -98,6 +98,7 @@ import {
   loadPublicStorefrontCloud,
   loadUserContext,
   localStore,
+  purgeDemoDataCloud,
   receivePurchaseCloud,
   saveBannerCloud,
   saveCustomerCloud,
@@ -109,6 +110,7 @@ import {
   saveTicketCloud,
   subscribeEmpresaRealtime,
   subscribeEmpresasListCloud,
+  wipeCompanyOperationsCloud,
   yabiAuth,
 } from './services/yabiDb';
 import type {
@@ -522,6 +524,16 @@ export default function App() {
     let disposed = false;
 
     const hideSensitiveLocalCache = !userProfile && (publicStoreMode || isSupabaseConfigured);
+
+    try {
+      const purgeFlagKey = `yabi_demo_purged_v1_${activeEmpresaId}`;
+      if (!localStorage.getItem(purgeFlagKey)) {
+        localStore.purgeDemoLocalData(activeEmpresaId);
+        localStorage.setItem(purgeFlagKey, '1');
+      }
+    } catch {
+      // ignore
+    }
 
     // Hydrate synchronous fallback first, then upgrade from IndexedDB (supports >5MB catalogs & offline queue)
     setEmpresa(localStore.getEmpresa(activeEmpresaId));
@@ -1259,6 +1271,51 @@ export default function App() {
     setEmployees(next);
     localStore.saveEmployees(next, empresa.id);
     notify('Empleado eliminado del almacenamiento local', 'info');
+  };
+
+  const handlePurgeDemoData = async () => {
+    try {
+      if (userProfile && isOnline && isSupabaseConfigured) {
+        await purgeDemoDataCloud(empresa.id);
+      }
+      const cleaned = localStore.purgeDemoLocalData(empresa.id);
+      setProducts(cleaned.products);
+      setBanners(cleaned.banners);
+      setCustomers(cleaned.customers);
+      setSuppliers(cleaned.suppliers);
+      setPurchases(cleaned.purchases);
+      setEmployees(cleaned.employees);
+      setSales(cleaned.sales);
+      setTickets(cleaned.tickets);
+      setEmails(cleaned.emails);
+      setWishlist(cleaned.wishlist);
+      notify('Datos de demostración eliminados. Tu catálogo quedó limpio.', 'success');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudieron limpiar los datos demo';
+      notify(msg, 'error');
+    }
+  };
+
+  const handleWipeCompanyData = async () => {
+    try {
+      if (userProfile && isOnline && isSupabaseConfigured) {
+        await wipeCompanyOperationsCloud(empresa.id);
+      }
+      localStore.wipeCompanyLocalData(empresa.id);
+      setProducts([]);
+      setBanners([]);
+      setCustomers([]);
+      setSuppliers([]);
+      setPurchases([]);
+      setSales([]);
+      setTickets([]);
+      setEmails([]);
+      setWishlist([]);
+      notify(`Catálogo, ventas y registros de ${empresa.nombre} reiniciados en cero.`, 'success');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error al vaciar los registros';
+      notify(msg, 'error');
+    }
   };
 
   const handleSwitchEmpresa = (targetId: string) => {
@@ -2127,6 +2184,8 @@ export default function App() {
                   onOpenAuth={() => setAuthModalOpen(true)}
                   onOpenPublicStore={handleOpenExclusiveStore}
                   onLogout={handleLogout}
+                  onPurgeDemoData={handlePurgeDemoData}
+                  onWipeCompanyData={handleWipeCompanyData}
                   onNotify={notify}
                 />
               )}

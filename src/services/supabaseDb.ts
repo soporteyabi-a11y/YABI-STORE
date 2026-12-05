@@ -1,4 +1,15 @@
-import {DEMO_EMPRESA} from '../data/demoSeed';
+import {
+  DEMO_BANNER_IDS,
+  DEMO_BANNER_TITLES,
+  DEMO_CUSTOMER_IDS,
+  DEMO_EMPRESA,
+  DEMO_PRODUCT_IDS,
+  DEMO_PRODUCT_NAMES,
+  DEMO_PURCHASE_IDS,
+  DEMO_SALE_IDS,
+  DEMO_SUPPLIER_IDS,
+  DEMO_TICKET_IDS,
+} from '../data/demoSeed';
 import type {
   Customer,
   EmpresaConfig,
@@ -990,4 +1001,28 @@ export async function uploadImageToSupabaseStorage(
   if (onProgress) onProgress(100);
   const {data} = sb.storage.from('yabi-media').getPublicUrl(filePath);
   return data.publicUrl;
+}
+
+export async function purgeDemoRecordsSupabase(empresaId: string): Promise<void> {
+  const sb = getClient();
+  await Promise.all([
+    sb.from('productos').delete().eq('empresa_id', empresaId).in('id', DEMO_PRODUCT_IDS),
+    sb.from('productos').delete().eq('empresa_id', empresaId).in('nombre', DEMO_PRODUCT_NAMES),
+    sb.from('banners').delete().eq('empresa_id', empresaId).in('id', DEMO_BANNER_IDS),
+    sb.from('banners').delete().eq('empresa_id', empresaId).in('titulo', DEMO_BANNER_TITLES),
+    sb.from('clientes').delete().eq('empresa_id', empresaId).in('id', DEMO_CUSTOMER_IDS),
+    sb.from('proveedores').delete().eq('empresa_id', empresaId).in('id', DEMO_SUPPLIER_IDS),
+    sb.from('compras').delete().eq('empresa_id', empresaId).in('id', DEMO_PURCHASE_IDS),
+    sb.from('ventas').delete().eq('empresa_id', empresaId).in('id', DEMO_SALE_IDS),
+    sb.from('soporte').delete().eq('empresa_id', empresaId).in('id', DEMO_TICKET_IDS),
+  ]);
+}
+
+export async function wipeCompanyOperationsSupabase(empresaId: string): Promise<void> {
+  const sb = getClient();
+  const tables = ['ventas', 'compras', 'productos', 'clientes', 'proveedores', 'banners', 'soporte'];
+  for (const tbl of tables) {
+    const {error} = await sb.from(tbl).delete().eq('empresa_id', empresaId);
+    if (error) throw error;
+  }
 }

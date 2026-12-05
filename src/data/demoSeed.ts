@@ -10,313 +10,43 @@ import type {
   SupportTicket,
   UserProfile,
 } from '../types/yabi';
-import {todayISO} from '../utils/format';
 
 export const DEMO_EMPRESA: EmpresaConfig = {
   id: 'EMP001',
   nombre: "DIGITAL YA'BI",
-  nit: '901.482.310-4',
-  direccion: 'Calle 10 # 43A-20',
-  ciudad: 'Medellín, Antioquia',
-  telefono: '+57 300 412 8890',
   iva: 0,
   plan: 'Oro',
   color: '#00C8FF',
   activa: true,
+  pagoContraEntrega: true,
 };
 
-export const DEMO_PRODUCTS: Product[] = [
-  {
-    id: 'P001',
-    nombre: 'Camiseta Básica Algodón 240g',
-    sku: 'ROP-001',
-    cat: 'Ropa',
-    precio: 58000,
-    costo: 26000,
-    stock: 42,
-    minStock: 10,
-    proveedor: 'Textiles Aburrá SAS',
-    img: '/src/assets/images/product_cotton_tee_1795380205824.jpg',
-    estado: 'Activo',
-    desc: 'Camiseta 100% algodón peinado de alto gramaje, corte regular unisex.',
-    destacado: true,
-  },
-  {
-    id: 'P002',
-    nombre: 'Tenis Running Urban Stride',
-    sku: 'CAL-002',
-    cat: 'Calzado',
-    precio: 189000,
-    costo: 98000,
-    stock: 16,
-    minStock: 5,
-    proveedor: 'Calzado Andino Ltda',
-    img: '/src/assets/images/product_running_sneakers_1795380206507.jpg',
-    estado: 'Activo',
-    desc: 'Suela EVA de alta amortiguación y malla transpirable para uso diario.',
-    destacado: true,
-  },
-  {
-    id: 'P003',
-    nombre: 'Café Especial Huila 250g',
-    sku: 'ALI-003',
-    cat: 'Alimentos',
-    precio: 34000,
-    costo: 16500,
-    stock: 54,
-    minStock: 12,
-    proveedor: 'Tostadores del Sur',
-    img: '/src/assets/images/product_colombian_coffee_1795380206384.jpg',
-    estado: 'Activo',
-    desc: 'Grano de origen único Huila, tueste medio con notas a cacao y caramelo.',
-    destacado: true,
-  },
-  {
-    id: 'P004',
-    nombre: 'Morral Ejecutivo Impermeable',
-    sku: 'ACC-004',
-    cat: 'Accesorios',
-    precio: 145000,
-    costo: 72000,
-    stock: 4,
-    minStock: 8,
-    proveedor: 'Marroquinería Bogotá',
-    img: '/src/assets/images/product_urban_backpack_1795380206532.jpg',
-    estado: 'Activo',
-    desc: 'Compartimento acolchado para portátil 16", lona repelente al agua.',
-    destacado: true,
-  },
-  {
-    id: 'P005',
-    nombre: 'Gorra Drill Minimalista',
-    sku: 'ACC-005',
-    cat: 'Accesorios',
-    precio: 42000,
-    costo: 18000,
-    stock: 4,
-    minStock: 8,
-    proveedor: 'Textiles Aburrá SAS',
-    estado: 'Activo',
-    desc: 'Visera curva en drill algodón con ajuste metálico trasero.',
-  },
-  {
-    id: 'P006',
-    nombre: 'Termo Acero Térmico 500ml',
-    sku: 'HOG-006',
-    cat: 'Hogar',
-    precio: 64000,
-    costo: 31000,
-    stock: 28,
-    minStock: 6,
-    proveedor: 'Importadora Pacífico',
-    estado: 'Activo',
-    desc: 'Doble pared al vacío, conserva bebidas frías 24h o calientes 12h.',
-  },
+export const DEMO_PRODUCT_IDS = ['P001', 'P002', 'P003', 'P004', 'P005', 'P006'];
+export const DEMO_PRODUCT_NAMES = [
+  'Camiseta Básica Algodón 240g',
+  'Tenis Running Urban Stride',
+  'Café Especial Huila 250g',
+  'Morral Ejecutivo Impermeable',
+  'Gorra Drill Minimalista',
+  'Termo Acero Térmico 500ml',
+  'Kit Molino Manual + Café 250g',
 ];
+export const DEMO_CUSTOMER_IDS = ['C001', 'C002', 'C003'];
+export const DEMO_SUPPLIER_IDS = ['PR01', 'PR02'];
+export const DEMO_PURCHASE_IDS = ['OC-201'];
+export const DEMO_BANNER_IDS = ['B001'];
+export const DEMO_BANNER_TITLES = ['Nueva Colección Urbana & Café de Origen'];
+export const DEMO_EMPLOYEE_IDS = ['demo-admin', 'demo-vendedor'];
+export const DEMO_SALE_IDS = ['V-1001', 'V-1002'];
+export const DEMO_TICKET_IDS = ['TK-001'];
+export const DEMO_EMAIL_IDS = ['EM-01', 'EM-02'];
 
-export const DEMO_CUSTOMERS: Customer[] = [
-  {
-    id: 'C001',
-    nombre: 'Alejandra López',
-    email: 'alejandra.lopez@correo.co',
-    tel: '310 452 8910',
-    ciudad: 'Medellín',
-    dir: 'Cra 43A #18-45, El Poblado',
-    estado: 'Activo',
-  },
-  {
-    id: 'C002',
-    nombre: 'Martín Restrepo',
-    email: 'martin.restrepo@empresa.co',
-    tel: '315 882 1409',
-    ciudad: 'Bogotá',
-    dir: 'Calle 93 #14-20, Chapinero',
-    estado: 'Activo',
-  },
-  {
-    id: 'C003',
-    nombre: 'Valentina Arias',
-    email: 'vale.arias@gmail.com',
-    tel: '301 774 3302',
-    ciudad: 'Cali',
-    dir: 'Av 6N #23-10, Granada',
-    estado: 'Activo',
-  },
-];
-
-export const DEMO_SUPPLIERS: Supplier[] = [
-  {
-    id: 'PR01',
-    empresa: 'Textiles Aburrá SAS',
-    nit: '900.412.880-1',
-    contacto: 'Roberto Díaz',
-    email: 'ventas@textilesaburra.co',
-    tel: '604 312 4400',
-    cat: 'Ropa',
-    plazo: '30 días',
-    saldo: 0,
-    estado: 'Activo',
-  },
-  {
-    id: 'PR02',
-    empresa: 'Calzado Andino Ltda',
-    nit: '811.092.334-2',
-    contacto: 'Sandra Ortiz',
-    email: 's.ortiz@calzadoandino.co',
-    tel: '601 777 0022',
-    cat: 'Calzado',
-    plazo: '15 días',
-    saldo: 420000,
-    estado: 'Activo',
-  },
-];
-
-const today = todayISO();
-
-export const DEMO_PURCHASES: Purchase[] = [
-  {
-    id: 'OC-201',
-    orden: 'OC-201',
-    proveedor: 'Textiles Aburrá SAS',
-    productoId: 'P005',
-    producto: 'Gorra Drill Minimalista',
-    qty: 20,
-    costo: 18000,
-    total: 360000,
-    fecha: today,
-    estado: 'Pendiente',
-    notas: 'Reposición por stock bajo',
-  },
-];
-
-export const DEMO_BANNERS: StoreBanner[] = [
-  {
-    id: 'B001',
-    titulo: 'Nueva Colección Urbana & Café de Origen',
-    subtitulo: 'Envíos en 24h en Medellín, Bogotá y Cali. Paga con Nequi, PSE o Tarjeta.',
-    img: '/src/assets/images/product_running_sneakers_1795380206507.jpg',
-    cta: 'Explorar catálogo',
-    estado: 'Activo',
-  },
-];
-
-export const DEMO_EMPLOYEES: UserProfile[] = [
-  {
-    uid: 'demo-admin',
-    nombre: 'Carlos Restrepo',
-    email: 'admin@yabistore.co',
-    rol: 'admin',
-    empresaId: 'EMP001',
-  },
-  {
-    uid: 'demo-vendedor',
-    nombre: 'Laura Valencia',
-    email: 'caja1@yabistore.co',
-    rol: 'vendedor',
-    empresaId: 'EMP001',
-  },
-];
-
-export const DEMO_SALES: Sale[] = [
-  {
-    id: 'V-1002',
-    orden: '#1002',
-    clienteId: 'C002',
-    cliente: 'Martín Restrepo',
-    productoId: 'P002',
-    producto: 'Tenis Running Urban Stride',
-    items: [
-      {
-        productoId: 'P002',
-        nombre: 'Tenis Running Urban Stride',
-        sku: 'CAL-002',
-        precio: 189000,
-        costo: 98000,
-        qty: 1,
-      },
-    ],
-    precio: 189000,
-    qty: 1,
-    desc: 0,
-    total: 189000,
-    costoTotal: 98000,
-    pago: 'Nequi',
-    fecha: today,
-    hora: '11:42',
-    estado: 'Pendiente',
-    transportadora: 'Servientrega',
-    guia: 'SV-992014',
-    vendedor: 'Tienda Web',
-    origen: 'Tienda Online',
-  },
-  {
-    id: 'V-1001',
-    orden: '#1001',
-    clienteId: 'C001',
-    cliente: 'Alejandra López',
-    productoId: 'P004',
-    producto: 'Morral Ejecutivo Impermeable',
-    items: [
-      {
-        productoId: 'P004',
-        nombre: 'Morral Ejecutivo Impermeable',
-        sku: 'ACC-004',
-        precio: 145000,
-        costo: 72000,
-        qty: 1,
-      },
-      {
-        productoId: 'P001',
-        nombre: 'Camiseta Básica Algodón 240g',
-        sku: 'ROP-001',
-        precio: 58000,
-        costo: 26000,
-        qty: 1,
-      },
-    ],
-    precio: 145000,
-    qty: 2,
-    desc: 0,
-    total: 203000,
-    costoTotal: 98000,
-    pago: 'PSE',
-    fecha: today,
-    hora: '09:30',
-    estado: 'Pagada',
-    transportadora: 'Coordinadora',
-    guia: 'CR-441802',
-    vendedor: 'Caja Principal',
-    origen: 'POS',
-  },
-];
-
-export const DEMO_TICKETS: SupportTicket[] = [
-  {
-    id: 'TK-001',
-    empresaId: 'EMP001',
-    asunto: 'Activación de Facturación Electrónica DIAN',
-    mensaje: 'Solicitamos guía para conectar resolución de numeración DIAN en POS.',
-    prioridad: 'Media',
-    estado: 'En Proceso',
-    fecha: today,
-    creadoPor: 'admin@yabistore.co',
-    respuesta: 'Nuestro equipo técnico está validando tu NIT 901.482.310-4.',
-  },
-];
-
-export const DEMO_EMAIL_LOGS: EmailLog[] = [
-  {
-    id: 'EM-01',
-    para: 'alejandra.lopez@correo.co',
-    asunto: 'Recibo de compra #1001 — DIGITAL YA’BI',
-    tipo: 'Recibo',
-    fecha: `${today} 09:31`,
-  },
-  {
-    id: 'EM-02',
-    para: 'martin.restrepo@empresa.co',
-    asunto: 'Pedido #1002 pendiente de confirmación Nequi',
-    tipo: 'Alerta',
-    fecha: `${today} 11:43`,
-  },
-];
+export const DEMO_PRODUCTS: Product[] = [];
+export const DEMO_CUSTOMERS: Customer[] = [];
+export const DEMO_SUPPLIERS: Supplier[] = [];
+export const DEMO_PURCHASES: Purchase[] = [];
+export const DEMO_BANNERS: StoreBanner[] = [];
+export const DEMO_EMPLOYEES: UserProfile[] = [];
+export const DEMO_SALES: Sale[] = [];
+export const DEMO_TICKETS: SupportTicket[] = [];
+export const DEMO_EMAIL_LOGS: EmailLog[] = [];
