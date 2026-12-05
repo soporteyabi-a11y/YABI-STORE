@@ -237,12 +237,17 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const isStoreView = activeTab === 'storefront';
+    const plainName = empresa.nombre.replace(/['’`]/g, '');
+    const searchAlias =
+      plainName && plainName.toLowerCase() !== empresa.nombre.toLowerCase()
+        ? `${empresa.nombre} (${plainName})`
+        : empresa.nombre;
     const nextTitle = isStoreView
-      ? `${empresa.nombre} – Tienda Online y Catálogo en Vivo`
-      : `${empresa.nombre} · YA'BI Store – POS y Tienda`;
+      ? `${searchAlias} – Tienda Online y Catálogo en Vivo`
+      : `${searchAlias} · YA'BI Store – POS y Tienda`;
     const nextDesc = isStoreView
-      ? `Compra en línea en ${empresa.nombre}. Envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'} y atención directa por WhatsApp.`
-      : `Plataforma POS, inventario en tiempo real y tienda online de ${empresa.nombre} con YA'BI Store.`;
+      ? `Compra en línea en ${searchAlias}. Envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'} y atención directa por WhatsApp.`
+      : `Plataforma POS, inventario en tiempo real y tienda online de ${searchAlias} con YA'BI Store.`;
     document.title = nextTitle;
     const canonicalHref = isStoreView
       ? `${window.location.origin}/?vista=tienda&empresa=${encodeURIComponent(empresa.id || 'EMP001')}`
@@ -283,10 +288,14 @@ export default function App() {
     const sameAs = [empresa.instagram, empresa.facebook]
       .map((s) => (s || '').trim())
       .filter((s) => /^https?:\/\//i.test(s));
+    const alternateNames = Array.from(
+      new Set([empresa.nombre, plainName, 'YA\'BI Store'].filter(Boolean))
+    );
     ldJsonEl.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'Store',
       name: empresa.nombre,
+      alternateName: alternateNames,
       url: canonicalHref,
       description: nextDesc,
       telephone: empresa.whatsapp || empresa.telefono || undefined,
