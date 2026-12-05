@@ -260,6 +260,31 @@ export const idbStore = {
     }
   },
 
+  async clearSensitiveCollections(empresaId?: string): Promise<void> {
+    const db = await openDb();
+    if (!db) return;
+    const empId = (empresaId || 'EMP001').trim() || 'EMP001';
+    const sensitiveCols: IdbCollectionKey[] = [
+      'customers',
+      'suppliers',
+      'purchases',
+      'employees',
+      'sales',
+      'tickets',
+      'emails',
+    ];
+    try {
+      const tx = db.transaction(STORE_COLLECTIONS, 'readwrite');
+      const store = tx.objectStore(STORE_COLLECTIONS);
+      for (const col of sensitiveCols) {
+        store.delete(`${empId}:${col}`);
+      }
+      await txDone(tx);
+    } catch {
+      // ignore
+    }
+  },
+
   migrateFromLocalStorage(): Promise<void> {
     if (migrationPromise) return migrationPromise;
     migrationPromise = (async () => {

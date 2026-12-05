@@ -223,16 +223,20 @@ app.post('/api/wompi/signature', async (req, res) => {
   if (supabaseAdmin) {
     const {data: saleRow} = await supabaseAdmin
       .from('ventas')
-      .select('total')
+      .select('total, estado')
       .eq('id', reference.trim())
       .maybeSingle();
-    if (saleRow && saleRow.total !== undefined && saleRow.total !== null) {
-      const expectedCents = Math.round(Number(saleRow.total) * 100);
-      if (expectedCents <= 0 || expectedCents !== amountInCents) {
-        return res.status(400).json({error: 'El monto no coincide con el pedido registrado'});
-      }
-      authoritativeAmount = expectedCents;
+    if (!saleRow) {
+      return res.status(404).json({error: 'Pedido no encontrado para generar firma'});
     }
+    if (saleRow.estado === 'Pagada') {
+      return res.status(409).json({error: 'Este pedido ya figura como pagado'});
+    }
+    const expectedCents = Math.round(Number(saleRow.total) * 100);
+    if (expectedCents <= 0 || expectedCents !== amountInCents) {
+      return res.status(400).json({error: 'El monto no coincide con el pedido registrado'});
+    }
+    authoritativeAmount = expectedCents;
   }
 
   const raw = `${reference.trim()}${authoritativeAmount}COP${integritySecret}`;
@@ -270,7 +274,8 @@ app.get('/api/wompi/transactions/:id', async (req, res) => {
     const txStatus = typeof tx.status === 'string' ? tx.status : 'PENDING';
     const txCents = Number(tx.amount_in_cents || 0);
 
-    if (txStatus === 'APPROVED' && txRef && supabaseAdmin) {
+    const txCurrency = typeof tx.currency === 'string' ? tx.currency.toUpperCase() : 'COP';
+    if (txStatus === 'APPROVED' && txCurrency === 'COP' && txRef && supabaseAdmin) {
       const {data: saleRow} = await supabaseAdmin
         .from('ventas')
         .select('id, total, estado')
@@ -342,10 +347,12 @@ app.post('/api/wompi/webhook', async (req, res) => {
   }
 
   const tx = payload?.data?.transaction;
+  const txCurrency = typeof tx?.currency === 'string' ? tx.currency.toUpperCase() : 'COP';
   if (
     payload?.event === 'transaction.updated' &&
     tx &&
     tx.status === 'APPROVED' &&
+    txCurrency === 'COP' &&
     typeof tx.reference === 'string' &&
     supabaseAdmin
   ) {

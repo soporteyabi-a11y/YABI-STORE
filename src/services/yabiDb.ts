@@ -512,6 +512,31 @@ export const localStore = {
     writeLocal(LOCAL_KEYS.tickets, DEMO_TICKETS);
     writeLocal(LOCAL_KEYS.emails, DEMO_EMAIL_LOGS);
   },
+  clearSensitiveLocalData: async (empresaId?: string) => {
+    const id = empresaId || localStore.getActiveEmpresaId();
+    const [idbCount, lsCount] = [
+      await idbStore.getOfflineQueueCount(),
+      localStore.getOfflineQueue().length,
+    ];
+    if (idbCount > 0 || lsCount > 0) return;
+    const keys: (keyof Omit<typeof LOCAL_KEYS, 'empresasList' | 'activeEmpresaId' | 'offlineQueue'>)[] = [
+      'customers',
+      'suppliers',
+      'purchases',
+      'employees',
+      'sales',
+      'tickets',
+      'emails',
+    ];
+    try {
+      for (const k of keys) {
+        localStorage.removeItem(scopedKey(k, id));
+      }
+    } catch {
+      // ignore
+    }
+    await idbStore.clearSensitiveCollections(id);
+  },
 };
 
 export async function flushOfflineQueueCloud(): Promise<number> {

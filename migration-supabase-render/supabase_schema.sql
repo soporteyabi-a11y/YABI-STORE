@@ -217,8 +217,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
-  v_empresa_id TEXT := p_venta->>'empresa_id';
-  v_origen TEXT := COALESCE(p_venta->>'origen', 'POS');
+  v_uid UUID := auth.uid();
+  v_venta_id TEXT := NULLIF(trim(COALESCE(p_venta->>'id', '')), '');
+  v_empresa_id TEXT := NULLIF(trim(COALESCE(p_venta->>'empresa_id', '')), '');
+  v_origen TEXT := COALESCE(NULLIF(trim(p_venta->>'origen'), ''), 'POS');
+  v_estado TEXT := COALESCE(NULLIF(trim(p_venta->>'estado'), ''), 'Pagada');
   v_cliente_id TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_id', '')), '');
   v_cliente_nombre TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente', '')), '');
   v_cliente_tel TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_tel', '')), '');
@@ -227,22 +230,113 @@ DECLARE
   v_cliente_dir TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_dir', '')), '');
   v_tel_digits TEXT := regexp_replace(COALESCE(p_venta->>'cliente_tel', ''), '\D', '', 'g');
   v_existing_cliente_id TEXT;
+  v_empresa_activa BOOLEAN;
+  v_items JSONB := COALESCE(p_venta->'items', '[]'::jsonb);
+  v_clean_items JSONB := '[]'::jsonb;
+  v_calc_total NUMERIC := 0;
+  v_calc_costo NUMERIC := 0;
+  v_total_qty INTEGER := 0;
+  v_first_prod_id TEXT := p_venta->>'producto_id';
+  v_first_prod_nombre TEXT := p_venta->>'producto';
+  v_first_precio NUMERIC := GREATEST(0, COALESCE((p_venta->>'precio')::numeric, 0));
+  v_descuento NUMERIC := GREATEST(0, COALESCE((p_venta->>'descuento')::numeric, 0));
+  v_item_prod_id TEXT;
+  v_item_qty INTEGER;
+  v_db_prod RECORD;
   item JSONB;
 BEGIN
-  IF v_empresa_id IS NULL OR length(trim(v_empresa_id)) = 0 THEN
-    RAISE EXCEPTION 'empresa_id requerido';
+  IF v_empresa_id IS NULL OR v_venta_id IS NULL THEN
+    RAISE EXCEPTION 'empresa_id e id de venta requeridos';
+  END IF;
+
+  SELECT activa INTO v_empresa_activa FROM public.empresas WHERE id = v_empresa_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Empresa no encontrada';
   END IF;
 
   -- Si hay sesión iniciada, exigir pertenencia a la empresa (salvo superadmin)
-  IF auth.uid() IS NOT NULL THEN
+  IF v_uid IS NOT NULL THEN
     IF NOT public.is_superadmin() AND v_empresa_id IS DISTINCT FROM public.current_user_empresa_id() THEN
       RAISE EXCEPTION 'No autorizado para operar en esta empresa';
     END IF;
-  ELSIF v_origen <> 'Tienda Online' THEN
-    RAISE EXCEPTION 'Autenticación requerida para ventas POS';
+    IF v_estado NOT IN ('Pagada', 'Pendiente', 'Cancelada') THEN
+      v_estado := 'Pagada';
+    END IF;
+  ELSE
+    -- Pedidos anónimos desde Tienda Online: validar empresa activa, precios, stock y estado Pendiente
+    IF v_origen <> 'Tienda Online' THEN
+      RAISE EXCEPTION 'Autenticación requerida para ventas POS';
+    END IF;
+    IF v_empresa_activa IS NOT TRUE THEN
+      RAISE EXCEPTION 'Tienda no disponible para compras en línea';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.ventas WHERE id = v_venta_id) THEN
+      RAISE EXCEPTION 'Este pedido ya fue registrado';
+    END IF;
+    IF jsonb_typeof(v_items) <> 'array' OR jsonb_array_length(v_items) = 0 THEN
+      RAISE EXCEPTION 'El carrito debe contener al menos un producto válido';
+    END IF;
+
+    v_estado := 'Pendiente';
+    v_descuento := 0;
+    v_first_prod_id := NULL;
+    v_first_prod_nombre := NULL;
+
+    FOR item IN SELECT * FROM jsonb_array_elements(v_items)
+    LOOP
+      v_item_prod_id := NULLIF(trim(COALESCE(item->>'productoId', '')), '');
+      v_item_qty := COALESCE((item->>'qty')::integer, 0);
+      IF v_item_prod_id IS NULL OR v_item_qty < 1 THEN
+        RAISE EXCEPTION 'Producto o cantidad inválida en el pedido';
+      END IF;
+
+      SELECT id, nombre, sku, precio, costo, stock, estado
+      INTO v_db_prod
+      FROM public.productos
+      WHERE id = v_item_prod_id
+        AND empresa_id = v_empresa_id
+      FOR UPDATE;
+
+      IF NOT FOUND OR v_db_prod.estado <> 'Activo' THEN
+        RAISE EXCEPTION 'Producto no disponible: %', v_item_prod_id;
+      END IF;
+      IF v_db_prod.stock < v_item_qty THEN
+        RAISE EXCEPTION 'Stock insuficiente para %', v_db_prod.nombre;
+      END IF;
+
+      UPDATE public.productos
+      SET stock = stock - v_item_qty,
+          updated_at = now()
+      WHERE id = v_db_prod.id AND empresa_id = v_empresa_id;
+
+      v_calc_total := v_calc_total + (COALESCE(v_db_prod.precio, 0) * v_item_qty);
+      v_calc_costo := v_calc_costo + (COALESCE(v_db_prod.costo, 0) * v_item_qty);
+      v_total_qty := v_total_qty + v_item_qty;
+
+      IF v_first_prod_id IS NULL THEN
+        v_first_prod_id := v_db_prod.id;
+        v_first_prod_nombre := v_db_prod.nombre;
+        v_first_precio := COALESCE(v_db_prod.precio, 0);
+      END IF;
+
+      v_clean_items := v_clean_items || jsonb_build_array(
+        jsonb_build_object(
+          'productoId', v_db_prod.id,
+          'nombre', v_db_prod.nombre,
+          'sku', v_db_prod.sku,
+          'precio', COALESCE(v_db_prod.precio, 0),
+          'costo', COALESCE(v_db_prod.costo, 0),
+          'qty', v_item_qty
+        )
+      );
+    END LOOP;
+
+    IF jsonb_array_length(v_clean_items) > 1 THEN
+      v_first_prod_nombre := v_first_prod_nombre || ' (+' || (jsonb_array_length(v_clean_items) - 1)::text || ')';
+    END IF;
   END IF;
 
-  -- Auto-registrar / actualizar cliente cuando ingresa sus datos en el carrito
+  -- Auto-registrar cliente (si es anónimo, nunca sobrescribir datos de clientes existentes)
   IF v_cliente_nombre IS NOT NULL AND (v_cliente_tel IS NOT NULL OR v_cliente_email IS NOT NULL) THEN
     IF length(v_tel_digits) >= 7 THEN
       SELECT id INTO v_existing_cliente_id
@@ -262,16 +356,18 @@ BEGIN
 
     IF v_existing_cliente_id IS NOT NULL THEN
       v_cliente_id := v_existing_cliente_id;
-      UPDATE public.clientes
-      SET nombre = COALESCE(v_cliente_nombre, nombre),
-          email = COALESCE(v_cliente_email, email),
-          tel = COALESCE(v_cliente_tel, tel),
-          ciudad = COALESCE(v_cliente_ciudad, ciudad),
-          dir = COALESCE(v_cliente_dir, dir),
-          estado = 'Activo'
-      WHERE id = v_existing_cliente_id AND empresa_id = v_empresa_id;
+      IF v_uid IS NOT NULL THEN
+        UPDATE public.clientes
+        SET nombre = COALESCE(v_cliente_nombre, nombre),
+            email = COALESCE(v_cliente_email, email),
+            tel = COALESCE(v_cliente_tel, tel),
+            ciudad = COALESCE(v_cliente_ciudad, ciudad),
+            dir = COALESCE(v_cliente_dir, dir),
+            estado = 'Activo'
+        WHERE id = v_existing_cliente_id AND empresa_id = v_empresa_id;
+      END IF;
     ELSE
-      IF v_cliente_id IS NULL OR v_cliente_id = 'C005' THEN
+      IF v_cliente_id IS NULL OR v_cliente_id = 'C005' OR v_uid IS NULL THEN
         v_cliente_id := 'C-' || substr(md5(v_empresa_id || '-' || COALESCE(NULLIF(v_tel_digits, ''), v_cliente_email, v_cliente_nombre) || '-' || clock_timestamp()::text), 1, 8);
       END IF;
       INSERT INTO public.clientes (id, empresa_id, nombre, email, tel, ciudad, dir, estado)
@@ -285,59 +381,86 @@ BEGIN
         v_cliente_dir,
         'Activo'
       )
-      ON CONFLICT (id) DO UPDATE SET
-        nombre = EXCLUDED.nombre,
-        email = COALESCE(EXCLUDED.email, public.clientes.email),
-        tel = COALESCE(EXCLUDED.tel, public.clientes.tel),
-        ciudad = COALESCE(EXCLUDED.ciudad, public.clientes.ciudad),
-        dir = COALESCE(EXCLUDED.dir, public.clientes.dir),
-        estado = 'Activo';
+      ON CONFLICT (id) DO NOTHING;
     END IF;
   END IF;
 
-  INSERT INTO public.ventas (
-    id, empresa_id, orden, cliente_id, cliente, producto_id, producto,
-    items, precio, qty, descuento, total, costo_total, pago, fecha, hora,
-    estado, transportadora, guia, vendedor, notas, origen
-  ) VALUES (
-    p_venta->>'id',
-    v_empresa_id,
-    p_venta->>'orden',
-    v_cliente_id,
-    p_venta->>'cliente',
-    p_venta->>'producto_id',
-    p_venta->>'producto',
-    COALESCE(p_venta->'items', '[]'::jsonb),
-    GREATEST(0, COALESCE((p_venta->>'precio')::numeric, 0)),
-    GREATEST(1, COALESCE((p_venta->>'qty')::integer, 1)),
-    GREATEST(0, COALESCE((p_venta->>'descuento')::numeric, 0)),
-    GREATEST(0, COALESCE((p_venta->>'total')::numeric, 0)),
-    GREATEST(0, COALESCE((p_venta->>'costo_total')::numeric, 0)),
-    p_venta->>'pago',
-    COALESCE((p_venta->>'fecha')::date, CURRENT_DATE),
-    p_venta->>'hora',
-    COALESCE(p_venta->>'estado', 'Pagada'),
-    p_venta->>'transportadora',
-    p_venta->>'guia',
-    p_venta->>'vendedor',
-    p_venta->>'notas',
-    v_origen
-  )
-  ON CONFLICT (id) DO UPDATE SET
-    estado = EXCLUDED.estado,
-    transportadora = EXCLUDED.transportadora,
-    guia = EXCLUDED.guia;
+  IF v_uid IS NULL THEN
+    INSERT INTO public.ventas (
+      id, empresa_id, orden, cliente_id, cliente, producto_id, producto,
+      items, precio, qty, descuento, total, costo_total, pago, fecha, hora,
+      estado, transportadora, guia, vendedor, notas, origen
+    ) VALUES (
+      v_venta_id,
+      v_empresa_id,
+      p_venta->>'orden',
+      v_cliente_id,
+      COALESCE(v_cliente_nombre, 'Comprador Tienda Online'),
+      v_first_prod_id,
+      COALESCE(v_first_prod_nombre, 'Pedido Tienda Online'),
+      v_clean_items,
+      v_first_precio,
+      GREATEST(1, v_total_qty),
+      0,
+      v_calc_total,
+      v_calc_costo,
+      p_venta->>'pago',
+      CURRENT_DATE,
+      p_venta->>'hora',
+      'Pendiente',
+      p_venta->>'transportadora',
+      NULL,
+      'Tienda Web',
+      p_venta->>'notas',
+      'Tienda Online'
+    );
+  ELSE
+    INSERT INTO public.ventas (
+      id, empresa_id, orden, cliente_id, cliente, producto_id, producto,
+      items, precio, qty, descuento, total, costo_total, pago, fecha, hora,
+      estado, transportadora, guia, vendedor, notas, origen
+    ) VALUES (
+      v_venta_id,
+      v_empresa_id,
+      p_venta->>'orden',
+      v_cliente_id,
+      p_venta->>'cliente',
+      v_first_prod_id,
+      v_first_prod_nombre,
+      v_items,
+      v_first_precio,
+      GREATEST(1, COALESCE((p_venta->>'qty')::integer, 1)),
+      v_descuento,
+      GREATEST(0, COALESCE((p_venta->>'total')::numeric, 0)),
+      GREATEST(0, COALESCE((p_venta->>'costo_total')::numeric, 0)),
+      p_venta->>'pago',
+      COALESCE((p_venta->>'fecha')::date, CURRENT_DATE),
+      p_venta->>'hora',
+      v_estado,
+      p_venta->>'transportadora',
+      p_venta->>'guia',
+      p_venta->>'vendedor',
+      p_venta->>'notas',
+      v_origen
+    )
+    ON CONFLICT (id) DO UPDATE SET
+      estado = EXCLUDED.estado,
+      transportadora = EXCLUDED.transportadora,
+      guia = EXCLUDED.guia;
 
-  FOR item IN SELECT * FROM jsonb_array_elements(COALESCE(p_stock_updates, '[]'::jsonb))
-  LOOP
-    UPDATE public.productos
-    SET stock = GREATEST(0, (item->>'stock')::integer),
-        updated_at = now()
-    WHERE id = item->>'id'
-      AND empresa_id = v_empresa_id;
-  END LOOP;
+    FOR item IN SELECT * FROM jsonb_array_elements(COALESCE(p_stock_updates, '[]'::jsonb))
+    LOOP
+      UPDATE public.productos
+      SET stock = GREATEST(0, (item->>'stock')::integer),
+          updated_at = now()
+      WHERE id = item->>'id'
+        AND empresa_id = v_empresa_id;
+    END LOOP;
+  END IF;
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.registrar_venta_pos(JSONB, JSONB) TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.recibir_compra(
   p_empresa_id TEXT,
@@ -365,6 +488,8 @@ BEGIN
   WHERE id = p_producto_id AND empresa_id = p_empresa_id;
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.recibir_compra(TEXT, TEXT, TEXT, INTEGER) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.registrar_dueno_yabi(
   p_empresa_id TEXT DEFAULT 'EMP001',

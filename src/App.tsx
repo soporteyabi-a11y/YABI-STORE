@@ -219,14 +219,28 @@ export default function App() {
   const [loading, setLoading] = useState<boolean>(false);
 
   const [products, setProducts] = useState<Product[]>(() => localStore.getProducts());
-  const [customers, setCustomers] = useState<Customer[]>(() => localStore.getCustomers());
-  const [suppliers, setSuppliers] = useState<Supplier[]>(() => localStore.getSuppliers());
-  const [purchases, setPurchases] = useState<Purchase[]>(() => localStore.getPurchases());
+  const [customers, setCustomers] = useState<Customer[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getCustomers()
+  );
+  const [suppliers, setSuppliers] = useState<Supplier[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getSuppliers()
+  );
+  const [purchases, setPurchases] = useState<Purchase[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getPurchases()
+  );
   const [banners, setBanners] = useState<StoreBanner[]>(() => localStore.getBanners());
-  const [employees, setEmployees] = useState<UserProfile[]>(() => localStore.getEmployees());
-  const [sales, setSales] = useState<Sale[]>(() => localStore.getSales());
-  const [tickets, setTickets] = useState<SupportTicket[]>(() => localStore.getTickets());
-  const [emails, setEmails] = useState<EmailLog[]>(() => localStore.getEmails());
+  const [employees, setEmployees] = useState<UserProfile[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getEmployees()
+  );
+  const [sales, setSales] = useState<Sale[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getSales()
+  );
+  const [tickets, setTickets] = useState<SupportTicket[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getTickets()
+  );
+  const [emails, setEmails] = useState<EmailLog[]>(() =>
+    urlIntent.isStorefront ? [] : localStore.getEmails()
+  );
   const [wishlist, setWishlist] = useState<string[]>(() => localStore.getWishlist());
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -248,6 +262,19 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3200);
   }, []);
+
+  const handleLogout = useCallback(async () => {
+    await yabiAuth.logout();
+    setCustomers([]);
+    setSuppliers([]);
+    setPurchases([]);
+    setEmployees([]);
+    setSales([]);
+    setTickets([]);
+    setEmails([]);
+    await localStore.clearSensitiveLocalData(activeEmpresaId);
+    notify('Sesión cerrada y caché local protegida.', 'info');
+  }, [activeEmpresaId, notify]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -494,18 +521,30 @@ export default function App() {
   useEffect(() => {
     let disposed = false;
 
+    const hideSensitiveLocalCache = !userProfile && (publicStoreMode || isSupabaseConfigured);
+
     // Hydrate synchronous fallback first, then upgrade from IndexedDB (supports >5MB catalogs & offline queue)
     setEmpresa(localStore.getEmpresa(activeEmpresaId));
     setProducts(localStore.getProducts(activeEmpresaId));
-    setCustomers(localStore.getCustomers(activeEmpresaId));
-    setSuppliers(localStore.getSuppliers(activeEmpresaId));
-    setPurchases(localStore.getPurchases(activeEmpresaId));
     setBanners(localStore.getBanners(activeEmpresaId));
-    setEmployees(localStore.getEmployees(activeEmpresaId));
-    setSales(localStore.getSales(activeEmpresaId));
-    setTickets(localStore.getTickets(activeEmpresaId));
-    setEmails(localStore.getEmails(activeEmpresaId));
     setWishlist(localStore.getWishlist(activeEmpresaId));
+    if (hideSensitiveLocalCache) {
+      setCustomers([]);
+      setSuppliers([]);
+      setPurchases([]);
+      setEmployees([]);
+      setSales([]);
+      setTickets([]);
+      setEmails([]);
+    } else {
+      setCustomers(localStore.getCustomers(activeEmpresaId));
+      setSuppliers(localStore.getSuppliers(activeEmpresaId));
+      setPurchases(localStore.getPurchases(activeEmpresaId));
+      setEmployees(localStore.getEmployees(activeEmpresaId));
+      setSales(localStore.getSales(activeEmpresaId));
+      setTickets(localStore.getTickets(activeEmpresaId));
+      setEmails(localStore.getEmails(activeEmpresaId));
+    }
 
     (async () => {
       await initOfflinePersistence();
@@ -518,15 +557,17 @@ export default function App() {
       if (idbSnap && (!userProfile || !isOnline)) {
         if (idbSnap.empresa) setEmpresa(idbSnap.empresa);
         if (idbSnap.products) setProducts(idbSnap.products);
-        if (idbSnap.customers) setCustomers(idbSnap.customers);
-        if (idbSnap.suppliers) setSuppliers(idbSnap.suppliers);
-        if (idbSnap.purchases) setPurchases(idbSnap.purchases);
         if (idbSnap.banners) setBanners(idbSnap.banners);
-        if (idbSnap.employees) setEmployees(idbSnap.employees);
-        if (idbSnap.sales) setSales(idbSnap.sales);
-        if (idbSnap.tickets) setTickets(idbSnap.tickets);
-        if (idbSnap.emails) setEmails(idbSnap.emails);
         if (idbSnap.wishlist) setWishlist(idbSnap.wishlist);
+        if (!hideSensitiveLocalCache) {
+          if (idbSnap.customers) setCustomers(idbSnap.customers);
+          if (idbSnap.suppliers) setSuppliers(idbSnap.suppliers);
+          if (idbSnap.purchases) setPurchases(idbSnap.purchases);
+          if (idbSnap.employees) setEmployees(idbSnap.employees);
+          if (idbSnap.sales) setSales(idbSnap.sales);
+          if (idbSnap.tickets) setTickets(idbSnap.tickets);
+          if (idbSnap.emails) setEmails(idbSnap.emails);
+        }
       }
     })();
 
@@ -743,11 +784,13 @@ export default function App() {
         estado: 'Activo',
       };
 
-      const nextCustomers = existing
-        ? customers.map((c) => (c.id === resolvedCustomer!.id ? resolvedCustomer! : c))
-        : [resolvedCustomer, ...customers];
-      setCustomers(nextCustomers);
-      localStore.saveCustomers(nextCustomers, empresa.id);
+      if (userProfile || !isSupabaseConfigured) {
+        const nextCustomers = existing
+          ? customers.map((c) => (c.id === resolvedCustomer!.id ? resolvedCustomer! : c))
+          : [resolvedCustomer, ...customers];
+        setCustomers(nextCustomers);
+        localStore.saveCustomers(nextCustomers, empresa.id);
+      }
 
       if (userProfile && isSupabaseConfigured) {
         if (isOnline) {
@@ -829,12 +872,15 @@ export default function App() {
       : undefined;
 
     if ((userProfile || isOnlineOrder) && isOnline && isSupabaseConfigured) {
-      if (!userProfile || dataSource !== 'cloud') {
+      if (userProfile && dataSource !== 'cloud') {
         const nextSales = [sale, ...sales];
         setProducts(nextProducts);
         setSales(nextSales);
         localStore.saveProducts(nextProducts, empresa.id);
         localStore.saveSales(nextSales, empresa.id);
+      } else if (!userProfile) {
+        setProducts(nextProducts);
+        localStore.saveProducts(nextProducts, empresa.id);
       }
       try {
         await commitSaleCloud(empresa.id, sale, updatedStocks, cloudCustomerInfo);
@@ -1749,10 +1795,7 @@ export default function App() {
                   type="button"
                   title="Cerrar sesión"
                   aria-label="Cerrar sesión"
-                  onClick={async () => {
-                    await yabiAuth.logout();
-                    notify('Sesión cerrada. Operando en almacenamiento local.', 'info');
-                  }}
+                  onClick={handleLogout}
                   className="min-h-[30px] min-w-[30px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-500 hover:text-rose-500 hover:border-rose-500/40 shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -2083,10 +2126,7 @@ export default function App() {
                   onClaimOwner={handleClaimOwner}
                   onOpenAuth={() => setAuthModalOpen(true)}
                   onOpenPublicStore={handleOpenExclusiveStore}
-                  onLogout={async () => {
-                    await yabiAuth.logout();
-                    notify('Sesión cerrada. Operando en almacenamiento local.', 'info');
-                  }}
+                  onLogout={handleLogout}
                   onNotify={notify}
                 />
               )}
@@ -2244,10 +2284,7 @@ export default function App() {
             open={authModalOpen}
             defaultEmpresa={empresa}
             currentUser={userProfile}
-            onLogout={async () => {
-              await yabiAuth.logout();
-              notify('Sesión cerrada. Operando en almacenamiento local.', 'info');
-            }}
+            onLogout={handleLogout}
             onSaveLocalEmpresa={handleSaveEmpresa}
             onClose={() => setAuthModalOpen(false)}
             onSuccess={() => {}}
