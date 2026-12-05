@@ -507,14 +507,16 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={() => addToCart(product)}
                   disabled={product.stock <= 0}
-                  className="group text-left bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] hover:border-sky-500/60 dark:hover:border-[#00C8FF]/60 rounded-2xl overflow-hidden transition-all active:scale-[0.98] disabled:opacity-50 flex flex-col"
+                  className="group text-left bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] hover:-translate-y-1 hover:border-sky-500/70 dark:hover:border-[#00C8FF]/70 hover:shadow-[0_16px_30px_-10px_rgba(0,200,255,0.28)] active:scale-[1.01] active:-translate-y-0.5 rounded-2xl overflow-hidden transition-all duration-200 disabled:opacity-50 flex flex-col touch-manipulation"
                 >
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                     <ProductImage
                       src={product.img}
                       alt={product.nombre}
                       category={product.cat}
-                      className="w-full h-full group-hover:scale-[1.02] transition-transform duration-200"
+                      fit="contain"
+                      className="w-full h-full"
+                      imgClassName="group-hover:scale-[1.06] group-hover:-translate-y-0.5 group-active:scale-[1.06]"
                     />
                     {inCart > 0 && (
                       <span className="absolute top-2 right-2 min-w-[26px] h-[26px] px-1.5 rounded-lg bg-sky-600 text-white text-xs font-mono font-bold flex items-center justify-center shadow">

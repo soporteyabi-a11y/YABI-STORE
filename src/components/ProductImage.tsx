@@ -6,6 +6,8 @@ interface ProductImageProps {
   alt: string;
   category: string;
   className?: string;
+  imgClassName?: string;
+  fit?: 'cover' | 'contain';
 }
 
 function getCategoryIcon(category: string) {
@@ -18,7 +20,14 @@ function getCategoryIcon(category: string) {
   return Package;
 }
 
-export const ProductImage: React.FC<ProductImageProps> = ({src, alt, category, className = ''}) => {
+export const ProductImage: React.FC<ProductImageProps> = ({
+  src,
+  alt,
+  category,
+  className = '',
+  imgClassName = '',
+  fit = 'cover',
+}) => {
   const [failed, setFailed] = useState(false);
   const Icon = getCategoryIcon(category);
 
@@ -37,13 +46,40 @@ export const ProductImage: React.FC<ProductImageProps> = ({src, alt, category, c
     );
   }
 
+  if (fit === 'contain') {
+    return (
+      <div
+        className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200/80 dark:from-[#0B172A] dark:to-[#070E1A] ${className}`}
+      >
+        <img
+          src={src}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-35 dark:opacity-25 pointer-events-none select-none"
+          loading="lazy"
+          decoding="async"
+        />
+        <img
+          src={src}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className={`relative z-10 w-full h-full object-contain p-2 sm:p-2.5 drop-shadow-[0_10px_18px_rgba(2,6,23,0.22)] transition-all duration-200 ease-out ${imgClassName}`}
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
+    );
+  }
+
   return (
     <img
       src={src}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`object-cover ${className}`}
+      className={`object-cover ${className} ${imgClassName}`}
       loading="lazy"
       decoding="async"
     />

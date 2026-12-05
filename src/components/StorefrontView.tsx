@@ -116,6 +116,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [detailImgIdx, setDetailImgIdx] = useState(0);
   const [cardImgIdx, setCardImgIdx] = useState<Record<string, number>>({});
+  const [pressedProductId, setPressedProductId] = useState<string | null>(null);
+  const [modalImgPressed, setModalImgPressed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [supName, setSupName] = useState('');
@@ -529,29 +531,50 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           const activeIdx = Math.min(cardImgIdx[product.id] || 0, Math.max(0, gallery.length - 1));
           const currentSrc = gallery[activeIdx];
           const cartQty = cart.find((i) => i.product.id === product.id)?.qty || 0;
+          const isPressed = pressedProductId === product.id;
           return (
             <div
               key={product.id}
-              className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden flex flex-col"
+              onPointerDown={() => setPressedProductId(product.id)}
+              onPointerUp={() => setPressedProductId(null)}
+              onPointerCancel={() => setPressedProductId(null)}
+              onPointerLeave={() => setPressedProductId((cur) => (cur === product.id ? null : cur))}
+              onTouchStart={() => setPressedProductId(product.id)}
+              onTouchEnd={() => setPressedProductId(null)}
+              onTouchCancel={() => setPressedProductId(null)}
+              className={`group/card bg-white/75 dark:bg-[#0B1525]/55 border rounded-2xl overflow-hidden flex flex-col transition-all duration-200 ease-out touch-manipulation will-change-transform ${
+                isPressed
+                  ? '-translate-y-1.5 scale-[1.02] border-sky-500/80 dark:border-[#00C8FF]/80 shadow-[0_22px_40px_-10px_rgba(0,200,255,0.38),0_10px_20px_-6px_rgba(2,6,23,0.45),0_0_0_1px_rgba(0,200,255,0.35)]'
+                  : 'border-slate-200/80 dark:border-[#0D1E35] shadow-[0_4px_14px_-4px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 hover:border-sky-500/70 dark:hover:border-[#00C8FF]/70 hover:shadow-[0_20px_38px_-10px_rgba(0,200,255,0.30),0_10px_18px_-6px_rgba(2,6,23,0.35)]'
+              }`}
             >
-              <div className="relative aspect-[4/3] bg-slate-100 dark:bg-[#070E1A] overflow-hidden group">
+              <div className="relative aspect-[5/4] bg-slate-100 dark:bg-[#070E1A] overflow-hidden group">
                 <button
                   type="button"
-                  onClick={() => openDetailModal(product)}
-                  className="w-full h-full block text-left"
+                  onClick={() => {
+                    setModalImgPressed(false);
+                    openDetailModal(product);
+                  }}
+                  className="w-full h-full block text-left focus:outline-none"
                 >
                   <ProductImage
                     src={currentSrc}
                     alt={product.nombre}
                     category={product.cat}
-                    className="w-full h-full group-hover:scale-[1.03] transition-transform duration-200"
+                    fit="contain"
+                    className="w-full h-full"
+                    imgClassName={
+                      isPressed
+                        ? 'scale-[1.08] -translate-y-1 drop-shadow-[0_18px_28px_rgba(0,200,255,0.35)]'
+                        : 'group-hover/card:scale-[1.07] group-hover/card:-translate-y-1 group-hover/card:drop-shadow-[0_18px_28px_rgba(0,200,255,0.28)]'
+                    }
                   />
                 </button>
                 <button
                   type="button"
                   onClick={() => onToggleWishlist(product.id)}
                   aria-label="Guardar en favoritos"
-                  className="absolute top-2.5 right-2.5 min-h-[38px] min-w-[38px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 backdrop-blur-sm flex items-center justify-center text-slate-600 dark:text-slate-300"
+                  className="absolute top-2.5 right-2.5 z-20 min-h-[38px] min-w-[38px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 backdrop-blur-sm flex items-center justify-center text-slate-600 dark:text-slate-300 shadow-sm"
                 >
                   <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                 </button>
@@ -661,19 +684,35 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         const safeIdx = Math.min(detailImgIdx, Math.max(0, gallery.length - 1));
         const activeSrc = gallery[safeIdx];
         return (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4">
-            <div className="w-full sm:max-w-lg bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
-              <div className="relative aspect-[16/10] bg-slate-100 dark:bg-[#070E1A]">
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-0 sm:p-4">
+            <div className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+              <div
+                onPointerDown={() => setModalImgPressed(true)}
+                onPointerUp={() => setModalImgPressed(false)}
+                onPointerCancel={() => setModalImgPressed(false)}
+                onPointerLeave={() => setModalImgPressed(false)}
+                onTouchStart={() => setModalImgPressed(true)}
+                onTouchEnd={() => setModalImgPressed(false)}
+                onTouchCancel={() => setModalImgPressed(false)}
+                className="relative h-72 sm:h-96 bg-slate-100 dark:bg-[#070E1A] overflow-hidden group select-none touch-manipulation"
+              >
                 <ProductImage
                   src={activeSrc}
                   alt={detailProduct.nombre}
                   category={detailProduct.cat}
+                  fit="contain"
                   className="w-full h-full"
+                  imgClassName={
+                    modalImgPressed
+                      ? 'scale-[1.07] -translate-y-1.5 drop-shadow-[0_22px_34px_rgba(0,200,255,0.38)]'
+                      : 'group-hover:scale-[1.05] group-hover:-translate-y-1 group-hover:drop-shadow-[0_20px_30px_rgba(0,200,255,0.28)]'
+                  }
                 />
                 <button
                   type="button"
                   onClick={() => setDetailProduct(null)}
-                  className="absolute top-3 right-3 min-h-[44px] min-w-[44px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  aria-label="Cerrar detalle"
+                  className="absolute top-3 right-3 z-20 min-h-[44px] min-w-[44px] rounded-xl bg-white/90 dark:bg-[#070E1A]/90 shadow-md flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <X className="w-5 h-5" />
                 </button>
