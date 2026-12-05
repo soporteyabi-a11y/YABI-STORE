@@ -201,23 +201,166 @@ app.post('/api/emails/send', requireAdminUser, async (req, res) => {
 });
 
 // Firma de integridad SHA-256 para checkout Wompi Colombia
-app.post('/api/wompi/signature', (req, res) => {
-  const integritySecret = process.env.WOMPI_INTEGRITY_SECRET;
-  const {reference, amountInCents, currency = 'COP'} = req.body || {};
+app.post('/api/wompi/signature', async (req, res) => {
+  const {reference, amountInCents, currency = 'COP', sandbox = false} = req.body || {};
+  const integritySecret = sandbox
+    ? process.env.WOMPI_TEST_INTEGRITY_SECRET || process.env.WOMPI_INTEGRITY_SECRET
+    : process.env.WOMPI_INTEGRITY_SECRET;
   if (!integritySecret) {
     return res.status(503).json({error: 'WOMPI_INTEGRITY_SECRET no configurado'});
   }
   if (
     typeof reference !== 'string' ||
-    !reference.trim() ||
+    !/^[A-Za-z0-9_-]{2,80}$/.test(reference.trim()) ||
     !Number.isInteger(amountInCents) ||
-    amountInCents <= 0
+    amountInCents <= 0 ||
+    currency !== 'COP'
   ) {
     return res.status(400).json({error: 'Referencia y monto en centavos válidos requeridos'});
   }
-  const raw = `${reference.trim()}${amountInCents}${String(currency)}${integritySecret}`;
+
+  let authoritativeAmount = amountInCents;
+  if (supabaseAdmin) {
+    const {data: saleRow} = await supabaseAdmin
+      .from('ventas')
+      .select('total')
+      .eq('id', reference.trim())
+      .maybeSingle();
+    if (saleRow && saleRow.total !== undefined && saleRow.total !== null) {
+      const expectedCents = Math.round(Number(saleRow.total) * 100);
+      if (expectedCents <= 0 || expectedCents !== amountInCents) {
+        return res.status(400).json({error: 'El monto no coincide con el pedido registrado'});
+      }
+      authoritativeAmount = expectedCents;
+    }
+  }
+
+  const raw = `${reference.trim()}${authoritativeAmount}COP${integritySecret}`;
   const signature = crypto.createHash('sha256').update(raw).digest('hex');
-  res.json({signature});
+  res.json({signature, amountInCents: authoritativeAmount});
+});
+
+// Verificación de estado de transacción Wompi al volver del checkout
+app.get('/api/wompi/transactions/:id', async (req, res) => {
+  const txId = String(req.params.id || '').trim();
+  if (!/^[A-Za-z0-9_-]{4,80}$/.test(txId)) {
+    return res.status(400).json({error: 'ID de transacción inválido'});
+  }
+  const useSandbox = req.query.sandbox === '1';
+  const baseApi = useSandbox ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
+  const privKey = useSandbox
+    ? process.env.WOMPI_TEST_PRIVATE_KEY || process.env.WOMPI_PRIVATE_KEY
+    : process.env.WOMPI_PRIVATE_KEY;
+
+  try {
+    const headers = {};
+    if (privKey) {
+      headers.Authorization = `Bearer ${privKey}`;
+    }
+    const wompiRes = await fetch(`${baseApi}/transactions/${encodeURIComponent(txId)}`, {
+      headers,
+    });
+    const body = await wompiRes.json();
+    const tx = body?.data;
+    if (!wompiRes.ok || !tx) {
+      return res.status(502).json({error: 'No se pudo consultar la transacción en Wompi'});
+    }
+
+    const txRef = typeof tx.reference === 'string' ? tx.reference.trim() : '';
+    const txStatus = typeof tx.status === 'string' ? tx.status : 'PENDING';
+    const txCents = Number(tx.amount_in_cents || 0);
+
+    if (txStatus === 'APPROVED' && txRef && supabaseAdmin) {
+      const {data: saleRow} = await supabaseAdmin
+        .from('ventas')
+        .select('id, total, estado')
+        .eq('id', txRef)
+        .maybeSingle();
+      if (saleRow && txCents >= Math.round(Number(saleRow.total) * 100) && saleRow.estado !== 'Pagada') {
+        await supabaseAdmin.from('ventas').update({estado: 'Pagada'}).eq('id', txRef);
+      }
+    }
+
+    res.json({
+      id: tx.id,
+      status: txStatus,
+      reference: txRef,
+      amountInCents: txCents,
+      paymentMethodType: tx.payment_method_type || null,
+    });
+  } catch (err) {
+    res.status(500).json({error: err instanceof Error ? err.message : 'Error consultando Wompi'});
+  }
+});
+
+// Webhook oficial de Wompi (Events secret) para aprobar pedidos automáticamente
+app.post('/api/wompi/webhook', async (req, res) => {
+  const eventsSecret = process.env.WOMPI_EVENTS_SECRET;
+  if (!eventsSecret) {
+    return res.status(503).json({error: 'WOMPI_EVENTS_SECRET no configurado'});
+  }
+  const payload = req.body || {};
+  const properties = payload?.signature?.properties;
+  const timestamp = payload?.timestamp;
+  const incomingChecksum = String(
+    req.headers['x-event-checksum'] || payload?.signature?.checksum || ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (!Array.isArray(properties) || !timestamp || !/^[a-f0-9]{64}$/.test(incomingChecksum)) {
+    return res.status(400).json({error: 'Firma de evento Wompi inválida'});
+  }
+
+  const propValues = properties
+    .map((propPath) => {
+      const parts = String(propPath).split('.');
+      let cur = payload.data;
+      for (const p of parts) {
+        if (cur && typeof cur === 'object' && p in cur) {
+          cur = cur[p];
+        } else {
+          cur = '';
+          break;
+        }
+      }
+      return String(cur ?? '');
+    })
+    .join('');
+
+  const expectedHex = crypto
+    .createHash('sha256')
+    .update(`${propValues}${timestamp}${eventsSecret}`)
+    .digest('hex');
+
+  const isValid = crypto.timingSafeEqual(
+    Buffer.from(expectedHex, 'hex'),
+    Buffer.from(incomingChecksum, 'hex')
+  );
+  if (!isValid) {
+    return res.status(401).json({error: 'Checksum de Wompi inválido'});
+  }
+
+  const tx = payload?.data?.transaction;
+  if (
+    payload?.event === 'transaction.updated' &&
+    tx &&
+    tx.status === 'APPROVED' &&
+    typeof tx.reference === 'string' &&
+    supabaseAdmin
+  ) {
+    const ref = tx.reference.trim();
+    const {data: saleRow} = await supabaseAdmin
+      .from('ventas')
+      .select('id, total')
+      .eq('id', ref)
+      .maybeSingle();
+    if (saleRow && Number(tx.amount_in_cents || 0) >= Math.round(Number(saleRow.total) * 100)) {
+      await supabaseAdmin.from('ventas').update({estado: 'Pagada'}).eq('id', ref);
+    }
+  }
+
+  res.json({received: true});
 });
 
 app.listen(port, '0.0.0.0', () => {

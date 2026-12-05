@@ -48,6 +48,7 @@ import {SubscriptionView} from './components/SubscriptionView';
 import {SupportView} from './components/SupportView';
 import {TeamView} from './components/TeamView';
 import {useOnlineStatus, usePWAInstall} from './hooks/usePWAInstall';
+import {checkWompiTransactionStatus} from './services/wompiCheckout';
 import {
   cloneEmpresaStarterCloud,
   commitSaleCloud,
@@ -332,6 +333,35 @@ export default function App() {
       if (authErr) {
         notify(`Error de confirmación en Supabase: ${authErr}`, 'error');
         window.history.replaceState({}, document.title, window.location.pathname);
+      }
+
+      const wompiTxId = queryParams.get('id')?.trim();
+      if (wompiTxId && /^[A-Za-z0-9_-]{4,80}$/.test(wompiTxId)) {
+        const isSandbox = Boolean(empresa.wompiPublicKey?.trim().startsWith('pub_test_'));
+        checkWompiTransactionStatus(wompiTxId, isSandbox).then((tx) => {
+          if (!tx) return;
+          if (tx.status === 'APPROVED') {
+            notify('¡Pago aprobado en Wompi! Tu pedido quedó confirmado.', 'success');
+            if (tx.reference) {
+              setSales((prev) =>
+                prev.map((s) => (s.id === tx.reference ? {...s, estado: 'Pagada'} : s))
+              );
+            }
+          } else if (tx.status === 'DECLINED' || tx.status === 'ERROR') {
+            notify('El pago en Wompi no fue aprobado. Puedes reintentar o escribirnos por WhatsApp.', 'error');
+          } else if (tx.status === 'PENDING') {
+            notify('Pago en verificación en Wompi. Te confirmaremos en unos instantes.', 'info');
+          }
+          const nextSearch = new URLSearchParams(window.location.search);
+          nextSearch.delete('id');
+          nextSearch.delete('env');
+          const cleanQs = nextSearch.toString();
+          window.history.replaceState(
+            {},
+            document.title,
+            `${window.location.pathname}${cleanQs ? `?${cleanQs}` : ''}`
+          );
+        });
       }
     }
 
@@ -817,6 +847,7 @@ export default function App() {
     setReceiptCash(payload.cashReceived);
     setReceiptSale(sale);
     notify(`Venta ${orderNum} registrada`, 'success');
+    return sale;
   };
 
   const handleUpdateSale = async (updatedSale: Sale) => {
@@ -1948,7 +1979,9 @@ export default function App() {
                   products={products}
                   customers={customers}
                   ivaRate={empresa.iva}
-                  onCompleteSale={(p) => handleCompleteSale({...p, origen: 'POS'})}
+                  onCompleteSale={async (p) => {
+                    await handleCompleteSale({...p, origen: 'POS'});
+                  }}
                   onNotify={notify}
                 />
               )}

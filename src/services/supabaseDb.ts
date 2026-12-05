@@ -37,6 +37,11 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
     whatsapp: row.whatsapp ? String(row.whatsapp) : undefined,
     instagram: row.instagram ? String(row.instagram) : undefined,
     facebook: row.facebook ? String(row.facebook) : undefined,
+    wompiPublicKey: row.wompi_public_key ? String(row.wompi_public_key) : undefined,
+    wompiLink: row.wompi_link ? String(row.wompi_link) : undefined,
+    nequiNumero: row.nequi_numero ? String(row.nequi_numero) : undefined,
+    bancoInfo: row.banco_info ? String(row.banco_info) : undefined,
+    pagoContraEntrega: row.pago_contra_entrega !== false,
     iva: row.iva !== null && row.iva !== undefined ? Number(row.iva) : 0,
     plan: (row.plan as EmpresaConfig['plan']) || 'Pro',
     color: row.color ? String(row.color) : '#00C8FF',
@@ -737,11 +742,28 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     whatsapp: empresa.whatsapp || null,
     instagram: empresa.instagram || null,
     facebook: empresa.facebook || null,
+    wompi_public_key: empresa.wompiPublicKey || null,
+    wompi_link: empresa.wompiLink || null,
+    nequi_numero: empresa.nequiNumero || null,
+    banco_info: empresa.bancoInfo || null,
+    pago_contra_entrega: empresa.pagoContraEntrega !== false,
   });
   if (error) {
-    if (/whatsapp|instagram|facebook/i.test(error.message || '')) {
-      const {error: fallbackErr} = await sb.from('empresas').upsert(baseRow);
-      if (fallbackErr) throw fallbackErr;
+    if (
+      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|banco_info|pago_contra_entrega/i.test(
+        error.message || ''
+      )
+    ) {
+      const {error: fallbackErr} = await sb.from('empresas').upsert({
+        ...baseRow,
+        whatsapp: empresa.whatsapp || null,
+        instagram: empresa.instagram || null,
+        facebook: empresa.facebook || null,
+      });
+      if (fallbackErr) {
+        const {error: minimalErr} = await sb.from('empresas').upsert(baseRow);
+        if (minimalErr) throw minimalErr;
+      }
       return;
     }
     throw error;

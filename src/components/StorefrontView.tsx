@@ -24,8 +24,11 @@ import type {
   EmpresaConfig,
   PaymentMethod,
   Product,
+  Sale,
   StoreBanner,
 } from '../types/yabi';
+import {renderApiUrl} from '../services/supabaseClient';
+import {isValidWompiPublicKey, sanitizePaymentUrl, startWompiWebCheckout} from '../services/wompiCheckout';
 import {formatCOP} from '../utils/format';
 import {ProductImage} from './ProductImage';
 
@@ -53,7 +56,7 @@ interface StorefrontViewProps {
       ciudad?: string;
       dir?: string;
     };
-  }) => Promise<void>;
+  }) => Promise<Sale | void>;
   onSendCustomerSupport?: (payload: {
     nombre: string;
     contacto: string;
@@ -122,6 +125,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [sendingSupport, setSendingSupport] = useState(false);
 
   const waPhone = empresa.whatsapp || empresa.telefono || '';
+  const contraEntregaDisabled =
+    deliveryType === 'Envío a domicilio' && empresa.pagoContraEntrega === false;
+  const effectivePaymentMethod: PaymentMethod =
+    contraEntregaDisabled && paymentMethod === 'Efectivo' ? 'Wompi' : paymentMethod;
   const generalWaUrl = buildWhatsAppUrl(
     waPhone,
     `Hola ${empresa.nombre}, estoy viendo su tienda online y me gustaría recibir asesoría.`
@@ -283,11 +290,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${phoneLabel}`
           : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`;
 
-      await onPlaceOnlineOrder({
+      const createdSale = await onPlaceOnlineOrder({
         items: cart,
         customer: null,
         discount: 0,
-        paymentMethod,
+        paymentMethod: effectivePaymentMethod,
         cashReceived: cartTotal,
         customerNameOverride: cleanName,
         transportadora: deliveryType === 'Recoger en tienda física' ? 'Recoger en tienda' : undefined,
@@ -307,6 +314,32 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       setDeliveryCity('');
       setDeliveryAddress('');
       setCartOpen(false);
+
+      if (
+        createdSale &&
+        (effectivePaymentMethod === 'Wompi' ||
+          effectivePaymentMethod === 'PSE' ||
+          effectivePaymentMethod === 'Tarjeta') &&
+        isValidWompiPublicKey(empresa.wompiPublicKey) &&
+        renderApiUrl
+      ) {
+        onNotify('Redirigiendo al pago seguro en Wompi…', 'info');
+        const wompiRes = await startWompiWebCheckout({
+          publicKey: empresa.wompiPublicKey!,
+          reference: createdSale.id,
+          amountCOP: createdSale.total,
+          redirectUrl: getStoreShareUrl(),
+          customerEmail: cleanEmail,
+          customerName: cleanName,
+          customerPhone: cleanPhone,
+        });
+        if (!wompiRes.redirected && wompiRes.reason) {
+          onNotify(
+            'Pedido registrado. Puedes completar el pago desde tu comprobante o por WhatsApp.',
+            'info'
+          );
+        }
+      }
     } finally {
       setSubmitting(false);
     }
@@ -881,7 +914,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     Forma de pago
                   </label>
                   <select
-                    value={paymentMethod}
+                    value={effectivePaymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                   >
@@ -889,12 +922,40 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     <option value="Nequi">Nequi directo</option>
                     <option value="PSE">Transferencia PSE</option>
                     <option value="Tarjeta">Tarjeta débito / crédito</option>
-                    <option value="Efectivo">
-                      {deliveryType === 'Recoger en tienda física'
-                        ? 'Pagar al recoger en tienda física'
-                        : 'Pago contra entrega (Efectivo)'}
-                    </option>
+                    {(deliveryType === 'Recoger en tienda física' ||
+                      empresa.pagoContraEntrega !== false) && (
+                      <option value="Efectivo">
+                        {deliveryType === 'Recoger en tienda física'
+                          ? 'Pagar al recoger en tienda física'
+                          : 'Pago contra entrega (Efectivo)'}
+                      </option>
+                    )}
                   </select>
+                  {effectivePaymentMethod === 'Nequi' && empresa.nequiNumero && (
+                    <div className="mt-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 px-2.5 py-1.5 text-[11px] text-slate-700 dark:text-slate-200">
+                      Transfiere a <strong>{empresa.nequiNumero}</strong> y envía tu soporte por WhatsApp al finalizar.
+                    </div>
+                  )}
+                  {(effectivePaymentMethod === 'Wompi' ||
+                    effectivePaymentMethod === 'PSE' ||
+                    effectivePaymentMethod === 'Tarjeta') && (
+                    <div className="mt-1.5 space-y-1">
+                      {isValidWompiPublicKey(empresa.wompiPublicKey) && renderApiUrl ? (
+                        <p className="text-[11px] text-emerald-600 dark:text-[#00E87C] px-1">
+                          Pago en línea seguro habilitado con Wompi.
+                        </p>
+                      ) : sanitizePaymentUrl(empresa.wompiLink) ? (
+                        <p className="text-[11px] text-sky-600 dark:text-[#00C8FF] px-1">
+                          Al confirmar verás tu comprobante con el botón directo de pago en Wompi.
+                        </p>
+                      ) : null}
+                      {empresa.bancoInfo && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 px-1">
+                          Transferencia directa: {empresa.bancoInfo}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-between items-baseline pt-1">

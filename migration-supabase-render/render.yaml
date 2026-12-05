@@ -18,3 +18,7 @@ services:
         sync: false
       - key: WOMPI_INTEGRITY_SECRET
         sync: false
+      - key: WOMPI_EVENTS_SECRET
+        sync: false
+      - key: WOMPI_PRIVATE_KEY
+        sync: false

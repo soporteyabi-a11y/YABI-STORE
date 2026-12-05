@@ -1,7 +1,8 @@
 import React from 'react';
-import {Check, MessageCircle, Printer, Share2, X} from 'lucide-react';
+import {Check, ExternalLink, MessageCircle, Printer, Share2, X} from 'lucide-react';
 import type {EmpresaConfig, Sale} from '../types/yabi';
 import {formatCOP} from '../utils/format';
+import {sanitizePaymentUrl} from '../services/wompiCheckout';
 
 interface ReceiptModalProps {
   sale: Sale | null;
@@ -61,6 +62,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         `Hola ${empresa.nombre}, adjunto confirmación de mi pedido:\n\n${receiptText}`
       )}`
     : null;
+  const safeWompiLink =
+    sale.estado === 'Pendiente' ? sanitizePaymentUrl(empresa.wompiLink) : null;
 
   const handleCopyText = async () => {
     try {
@@ -218,6 +221,36 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               )}
             </div>
           </div>
+
+          {sale.estado === 'Pendiente' &&
+            (empresa.nequiNumero || empresa.bancoInfo || safeWompiLink) && (
+              <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 space-y-2 text-xs">
+                <p className="font-semibold text-sky-700 dark:text-[#00C8FF]">
+                  Datos para completar tu pago ({formatCOP(sale.total)})
+                </p>
+                {empresa.nequiNumero && (
+                  <p className="text-slate-700 dark:text-slate-200">
+                    <strong>Nequi / Llave:</strong> {empresa.nequiNumero}
+                  </p>
+                )}
+                {empresa.bancoInfo && (
+                  <p className="text-slate-700 dark:text-slate-200">
+                    <strong>Cuenta:</strong> {empresa.bancoInfo}
+                  </p>
+                )}
+                {safeWompiLink && (
+                  <a
+                    href={safeWompiLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full min-h-[42px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-bold flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    Pagar ahora por Wompi
+                  </a>
+                )}
+              </div>
+            )}
         </div>
 
         <div

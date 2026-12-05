@@ -158,6 +158,11 @@ export interface EmpresaConfig {
   whatsapp?: string;
   instagram?: string;
   facebook?: string;
+  wompiPublicKey?: string;
+  wompiLink?: string;
+  nequiNumero?: string;
+  bancoInfo?: string;
+  pagoContraEntrega?: boolean;
   iva?: number;
   plan?: 'Básico' | 'Plata' | 'Pro' | 'Oro';
   color?: string;

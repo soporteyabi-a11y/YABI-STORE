@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS public.empresas (
   whatsapp TEXT,
   instagram TEXT,
   facebook TEXT,
+  wompi_public_key TEXT,
+  wompi_link TEXT,
+  nequi_numero TEXT,
+  banco_info TEXT,
+  pago_contra_entrega BOOLEAN NOT NULL DEFAULT true,
   iva NUMERIC(5,2) NOT NULL DEFAULT 0,
   plan TEXT NOT NULL DEFAULT 'Pro',
   color TEXT DEFAULT '#00C8FF',
@@ -27,6 +32,11 @@ ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS direccion TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS whatsapp TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS instagram TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS facebook TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS wompi_public_key TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS wompi_link TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS nequi_numero TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS banco_info TEXT;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS pago_contra_entrega BOOLEAN NOT NULL DEFAULT true;
 
 -- 2. Usuarios / Empleados (vinculado a auth.users de Supabase)
 CREATE TABLE IF NOT EXISTS public.usuarios (
