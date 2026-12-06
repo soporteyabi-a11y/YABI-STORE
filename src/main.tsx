@@ -40,6 +40,25 @@ class AppErrorBoundary extends React.Component<{children: React.ReactNode}, Erro
   }
 }
 
+if (import.meta.env.DEV && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then(async (regs) => {
+      if (regs.length === 0) return;
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      await Promise.all(regs.map((r) => r.unregister()));
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (hadController && !sessionStorage.getItem('yabi_sw_cleared')) {
+        sessionStorage.setItem('yabi_sw_cleared', '1');
+        window.location.reload();
+      }
+    })
+    .catch(() => {});
+}
+
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
     <App />
