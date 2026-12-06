@@ -36,6 +36,7 @@ import {
   getCitiesByDepartment,
   resolveCityEntry,
 } from '../utils/shippingColombia';
+import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage} from './ProductImage';
 
 interface StorefrontViewProps {
@@ -282,11 +283,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   const activeBanner = banners.find((b) => b.estado === 'Activo');
 
-  const categories = useMemo(() => {
-    const list = Array.from(
-      new Set(products.filter((p) => p.estado === 'Activo').map((p) => p.cat))
-    );
-    return ['Todas', ...list];
+  const categoryOptions = useMemo<CategoryOption[]>(() => {
+    const active = products.filter((p) => p.estado === 'Activo');
+    const counts = new Map<string, number>();
+    for (const p of active) {
+      const catName = (p.cat || 'General').trim() || 'General';
+      counts.set(catName, (counts.get(catName) || 0) + 1);
+    }
+    return [
+      {name: 'Todas', count: active.length},
+      ...Array.from(counts.entries())
+        .sort((a, b) => a[0].localeCompare(b[0], 'es'))
+        .map(([name, count]) => ({name, count})),
+    ];
   }, [products]);
 
   const visibleProducts = useMemo(() => {
@@ -294,9 +303,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     return products.filter((p) => {
       if (p.estado !== 'Activo') return false;
       if (onlyWishlist && !wishlist.includes(p.id)) return false;
-      if (category !== 'Todas' && p.cat !== category) return false;
+      const catName = (p.cat || 'General').trim() || 'General';
+      if (category !== 'Todas' && catName !== category) return false;
       if (!q) return true;
-      return p.nombre.toLowerCase().includes(q) || p.cat.toLowerCase().includes(q);
+      return p.nombre.toLowerCase().includes(q) || catName.toLowerCase().includes(q);
     });
   }, [products, category, search, onlyWishlist, wishlist]);
 
@@ -566,25 +576,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={`min-h-[40px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 border ${
-                category === cat
-                  ? 'bg-slate-900 text-white border-transparent dark:bg-[#00C8FF] dark:text-[#050A14] font-semibold'
-                  : 'bg-white/65 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <CategoryDropdown
+            value={category}
+            options={categoryOptions}
+            onChange={setCategory}
+            align="right"
+          />
           <button
             type="button"
             onClick={() => setOnlyWishlist((v) => !v)}
-            className={`min-h-[40px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${
+            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${
               onlyWishlist
                 ? 'bg-rose-500/10 border-rose-500/40 text-rose-600 dark:text-rose-400'
                 : 'bg-white/65 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'

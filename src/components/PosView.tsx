@@ -17,6 +17,7 @@ import {
 import type {CartItem, Customer, PaymentMethod, Product} from '../types/yabi';
 import {formatCOP} from '../utils/format';
 import {CameraBarcodeScanner} from './CameraBarcodeScanner';
+import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage} from './ProductImage';
 
 interface PosViewProps {
@@ -59,21 +60,32 @@ export const PosView: React.FC<PosViewProps> = ({
   const [skuCode, setSkuCode] = useState('');
   const [processing, setProcessing] = useState(false);
 
-  const categories = useMemo(() => {
-    const cats = Array.from(new Set(products.filter((p) => p.estado === 'Activo').map((p) => p.cat)));
-    return ['Todas', ...cats];
+  const categoryOptions = useMemo<CategoryOption[]>(() => {
+    const active = products.filter((p) => p.estado === 'Activo');
+    const counts = new Map<string, number>();
+    for (const p of active) {
+      const catName = (p.cat || 'General').trim() || 'General';
+      counts.set(catName, (counts.get(catName) || 0) + 1);
+    }
+    return [
+      {name: 'Todas', count: active.length},
+      ...Array.from(counts.entries())
+        .sort((a, b) => a[0].localeCompare(b[0], 'es'))
+        .map(([name, count]) => ({name, count})),
+    ];
   }, [products]);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       if (p.estado !== 'Activo') return false;
-      if (category !== 'Todas' && p.cat !== category) return false;
+      const catName = (p.cat || 'General').trim() || 'General';
+      if (category !== 'Todas' && catName !== category) return false;
       if (!q) return true;
       return (
         p.nombre.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
-        p.cat.toLowerCase().includes(q)
+        catName.toLowerCase().includes(q)
       );
     });
   }, [products, category, search]);
@@ -448,6 +460,12 @@ export const PosView: React.FC<PosViewProps> = ({
               className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
+          <CategoryDropdown
+            value={category}
+            options={categoryOptions}
+            onChange={setCategory}
+            align="right"
+          />
           <button
             type="button"
             onClick={() => setSkuModalOpen(true)}
@@ -456,27 +474,6 @@ export const PosView: React.FC<PosViewProps> = ({
             <QrCode className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <span className="hidden sm:inline">Código / SKU</span>
           </button>
-        </div>
-
-        {/* Category Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {categories.map((cat) => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={`min-h-[40px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                  active
-                    ? 'bg-slate-900 text-white dark:bg-[#00C8FF] dark:text-[#050A14] font-semibold'
-                    : 'bg-white/65 dark:bg-[#0B1525]/45 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-[#0D1E35] hover:bg-slate-100/80 dark:hover:bg-[#0E1A2E]/60'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
         </div>
 
         {/* Product Grid */}

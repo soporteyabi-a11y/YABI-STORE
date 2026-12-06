@@ -3,6 +3,7 @@ import {AlertTriangle, Edit3, Link2, Minus, Plus, Search, Star, Trash2, Upload, 
 import type {Product} from '../types/yabi';
 import {uploadImageToStorage} from '../services/yabiDb';
 import {formatCOP, genId} from '../utils/format';
+import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage} from './ProductImage';
 
 interface InventoryViewProps {
@@ -39,6 +40,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('Todas');
   const [filterMode, setFilterMode] = useState<'all' | 'low' | 'out'>('all');
   const [editing, setEditing] = useState<Product | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -120,19 +122,35 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     return {activeCount, lowCount, outCount, inventoryValue};
   }, [products]);
 
+  const categoryOptions = useMemo<CategoryOption[]>(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      const catName = (p.cat || 'General').trim() || 'General';
+      counts.set(catName, (counts.get(catName) || 0) + 1);
+    }
+    return [
+      {name: 'Todas', count: products.length},
+      ...Array.from(counts.entries())
+        .sort((a, b) => a[0].localeCompare(b[0], 'es'))
+        .map(([name, count]) => ({name, count})),
+    ];
+  }, [products]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
+      const catName = (p.cat || 'General').trim() || 'General';
+      if (categoryFilter !== 'Todas' && catName !== categoryFilter) return false;
       if (filterMode === 'low' && !(p.stock > 0 && p.stock <= p.minStock)) return false;
       if (filterMode === 'out' && p.stock > 0) return false;
       if (!q) return true;
       return (
         p.nombre.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
-        p.cat.toLowerCase().includes(q)
+        catName.toLowerCase().includes(q)
       );
     });
-  }, [products, search, filterMode]);
+  }, [products, search, categoryFilter, filterMode]);
 
   const openCreate = () => {
     setEditing(null);
@@ -219,7 +237,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-1">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -230,6 +248,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
+          <CategoryDropdown
+            value={categoryFilter}
+            options={categoryOptions}
+            onChange={setCategoryFilter}
+          />
         </div>
 
         <div className="flex items-center justify-between sm:justify-end gap-2">
