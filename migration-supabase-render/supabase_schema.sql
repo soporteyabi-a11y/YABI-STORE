@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS public.empresas (
   llave_breb TEXT,
   banco_info TEXT,
   pago_contra_entrega BOOLEAN NOT NULL DEFAULT true,
+  shipping_config JSONB,
   iva NUMERIC(5,2) NOT NULL DEFAULT 0,
   plan TEXT NOT NULL DEFAULT 'Pro',
   color TEXT DEFAULT '#00C8FF',
@@ -39,6 +40,7 @@ ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS nequi_numero TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS llave_breb TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS banco_info TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS pago_contra_entrega BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS shipping_config JSONB;
 
 -- 2. Usuarios / Empleados (vinculado a auth.users de Supabase)
 CREATE TABLE IF NOT EXISTS public.usuarios (
@@ -146,6 +148,9 @@ CREATE TABLE IF NOT EXISTS public.ventas (
   precio NUMERIC(12,2) NOT NULL DEFAULT 0,
   qty INTEGER NOT NULL DEFAULT 1,
   descuento NUMERIC(12,2) NOT NULL DEFAULT 0,
+  envio NUMERIC(12,2) NOT NULL DEFAULT 0,
+  ciudad_destino TEXT,
+  distancia_km INTEGER,
   total NUMERIC(12,2) NOT NULL DEFAULT 0,
   costo_total NUMERIC(12,2) DEFAULT 0,
   pago TEXT NOT NULL,
@@ -162,6 +167,9 @@ CREATE TABLE IF NOT EXISTS public.ventas (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS envio NUMERIC(12,2) NOT NULL DEFAULT 0;
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS ciudad_destino TEXT;
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS distancia_km INTEGER;
 ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS motivo_devolucion TEXT;
 ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS stock_reingresado BOOLEAN NOT NULL DEFAULT false;
 
@@ -257,6 +265,7 @@ DECLARE
   v_tel_digits TEXT := regexp_replace(COALESCE(p_venta->>'cliente_tel', ''), '\D', '', 'g');
   v_existing_cliente_id TEXT;
   v_empresa_activa BOOLEAN;
+  v_shipping_cfg JSONB;
   v_items JSONB := COALESCE(p_venta->'items', '[]'::jsonb);
   v_clean_items JSONB := '[]'::jsonb;
   v_calc_total NUMERIC := 0;
@@ -266,6 +275,10 @@ DECLARE
   v_first_prod_nombre TEXT := p_venta->>'producto';
   v_first_precio NUMERIC := GREATEST(0, COALESCE((p_venta->>'precio')::numeric, 0));
   v_descuento NUMERIC := GREATEST(0, COALESCE((p_venta->>'descuento')::numeric, 0));
+  v_envio_req NUMERIC := GREATEST(0, COALESCE((p_venta->>'envio')::numeric, 0));
+  v_envio NUMERIC := 0;
+  v_ciudad_destino TEXT := NULLIF(trim(COALESCE(p_venta->>'ciudad_destino', '')), '');
+  v_distancia_km INTEGER := CASE WHEN COALESCE(p_venta->>'distancia_km', '') ~ '^\d+$' THEN (p_venta->>'distancia_km')::integer ELSE NULL END;
   v_item_prod_id TEXT;
   v_item_qty INTEGER;
   v_db_prod RECORD;
@@ -275,7 +288,7 @@ BEGIN
     RAISE EXCEPTION 'empresa_id e id de venta requeridos';
   END IF;
 
-  SELECT activa INTO v_empresa_activa FROM public.empresas WHERE id = v_empresa_id;
+  SELECT activa, shipping_config INTO v_empresa_activa, v_shipping_cfg FROM public.empresas WHERE id = v_empresa_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Empresa no encontrada';
   END IF;
@@ -360,6 +373,39 @@ BEGIN
     IF jsonb_array_length(v_clean_items) > 1 THEN
       v_first_prod_nombre := v_first_prod_nombre || ' (+' || (jsonb_array_length(v_clean_items) - 1)::text || ')';
     END IF;
+
+    IF COALESCE(p_venta->>'transportadora', '') = 'Recoger en tienda' THEN
+      v_envio := 0;
+    ELSIF v_shipping_cfg IS NOT NULL THEN
+      IF COALESCE((v_shipping_cfg->>'activo')::boolean, true) IS FALSE THEN
+        v_envio := 0;
+      ELSIF COALESCE((v_shipping_cfg->>'envioGratisDesde')::numeric, 0) > 0
+        AND v_calc_total >= (v_shipping_cfg->>'envioGratisDesde')::numeric THEN
+        v_envio := 0;
+      ELSIF v_envio_req IN (
+        COALESCE((v_shipping_cfg->>'domicilioLocal')::numeric, 12000),
+        COALESCE((v_shipping_cfg->>'tarifaCercana')::numeric, 15000),
+        COALESCE((v_shipping_cfg->>'tarifaMedia')::numeric, 19000),
+        COALESCE((v_shipping_cfg->>'tarifaLejana')::numeric, 25000),
+        COALESCE((v_shipping_cfg->>'tarifaEspecial')::numeric, 35000)
+      ) OR (COALESCE((v_shipping_cfg->>'especialAlCobro')::boolean, false) AND v_envio_req = 0)
+        OR EXISTS (
+          SELECT 1 FROM jsonb_each_text(COALESCE(v_shipping_cfg->'departamentoTarifas', '{}'::jsonb)) jt
+          WHERE jt.value ~ '^\d+(\.\d+)?$' AND jt.value::numeric = v_envio_req
+        ) THEN
+        v_envio := v_envio_req;
+      ELSE
+        v_envio := GREATEST(0, COALESCE((v_shipping_cfg->>'domicilioLocal')::numeric, 12000));
+      END IF;
+    ELSE
+      IF v_envio_req IN (0, 12000, 15000, 19000, 25000, 35000) THEN
+        v_envio := v_envio_req;
+      ELSE
+        v_envio := 12000;
+      END IF;
+    END IF;
+
+    v_calc_total := v_calc_total + v_envio;
   END IF;
 
   -- Auto-registrar cliente (si es anónimo, nunca sobrescribir datos de clientes existentes)
@@ -414,7 +460,8 @@ BEGIN
   IF v_uid IS NULL THEN
     INSERT INTO public.ventas (
       id, empresa_id, orden, cliente_id, cliente, producto_id, producto,
-      items, precio, qty, descuento, total, costo_total, pago, fecha, hora,
+      items, precio, qty, descuento, envio, ciudad_destino, distancia_km,
+      total, costo_total, pago, fecha, hora,
       estado, transportadora, guia, vendedor, notas, origen
     ) VALUES (
       v_venta_id,
@@ -428,6 +475,9 @@ BEGIN
       v_first_precio,
       GREATEST(1, v_total_qty),
       0,
+      v_envio,
+      v_ciudad_destino,
+      v_distancia_km,
       v_calc_total,
       v_calc_costo,
       p_venta->>'pago',
@@ -443,7 +493,8 @@ BEGIN
   ELSE
     INSERT INTO public.ventas (
       id, empresa_id, orden, cliente_id, cliente, producto_id, producto,
-      items, precio, qty, descuento, total, costo_total, pago, fecha, hora,
+      items, precio, qty, descuento, envio, ciudad_destino, distancia_km,
+      total, costo_total, pago, fecha, hora,
       estado, transportadora, guia, vendedor, notas, origen
     ) VALUES (
       v_venta_id,
@@ -457,6 +508,9 @@ BEGIN
       v_first_precio,
       GREATEST(1, COALESCE((p_venta->>'qty')::integer, 1)),
       v_descuento,
+      v_envio_req,
+      v_ciudad_destino,
+      v_distancia_km,
       GREATEST(0, COALESCE((p_venta->>'total')::numeric, 0)),
       GREATEST(0, COALESCE((p_venta->>'costo_total')::numeric, 0)),
       p_venta->>'pago',

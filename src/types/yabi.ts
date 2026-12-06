@@ -110,6 +110,9 @@ export interface Sale {
   precio: number;
   qty: number;
   desc: number;
+  envio?: number;
+  ciudadDestino?: string;
+  distanciaKm?: number;
   total: number;
   costoTotal?: number;
   pago: PaymentMethod;
@@ -160,6 +163,20 @@ export interface UserProfile {
   empresaId: string;
 }
 
+export interface EmpresaShippingConfig {
+  activo: boolean;
+  modo: 'hibrido' | 'distancia' | 'zonas';
+  ciudadBase: string;
+  domicilioLocal: number;
+  tarifaCercana: number;
+  tarifaMedia: number;
+  tarifaLejana: number;
+  tarifaEspecial: number;
+  especialAlCobro?: boolean;
+  envioGratisDesde?: number;
+  departamentoTarifas?: Record<string, number>;
+}
+
 export interface EmpresaConfig {
   id: string;
   nombre: string;
@@ -176,6 +193,7 @@ export interface EmpresaConfig {
   llaveBreB?: string;
   bancoInfo?: string;
   pagoContraEntrega?: boolean;
+  shippingConfig?: EmpresaShippingConfig;
   iva?: number;
   plan?: 'Básico' | 'Plata' | 'Pro' | 'Oro';
   color?: string;

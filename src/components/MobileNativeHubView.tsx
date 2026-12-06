@@ -14,13 +14,20 @@ import {
   Smartphone,
   Sun,
   Trash2,
+  Truck,
 } from 'lucide-react';
 import {isSupabaseConfigured} from '../services/yabiDb';
 import {renderApiUrl} from '../services/supabaseClient';
 import {buildFullSupabaseSql, SUPABASE_SCHEMA_SQL} from '../utils/supabaseSqlExport';
+import {
+  COLOMBIA_CITIES,
+  COLOMBIA_DEPARTMENTS,
+  resolveShippingConfig,
+} from '../utils/shippingColombia';
 import type {
   Customer,
   EmpresaConfig,
+  EmpresaShippingConfig,
   Product,
   Purchase,
   Sale,
@@ -122,10 +129,23 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   const [purgingDemo, setPurgingDemo] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [wipingAll, setWipingAll] = useState(false);
+  const [zoneDept, setZoneDept] = useState<string>(COLOMBIA_DEPARTMENTS[0] || 'Antioquia');
+  const [zoneRate, setZoneRate] = useState<string>('18000');
 
   useEffect(() => {
     setEmpForm(empresa);
   }, [empresa]);
+
+  const activeShipping = resolveShippingConfig(empForm);
+  const updateShipping = (patch: Partial<EmpresaShippingConfig>) => {
+    setEmpForm((prev) => ({
+      ...prev,
+      shippingConfig: {
+        ...resolveShippingConfig(prev),
+        ...patch,
+      },
+    }));
+  };
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -626,6 +646,250 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               Cada dato configurado (<strong>Nequi</strong>, <strong>Llave Bre-B</strong> y <strong>Bancolombia</strong>) sale en el carrito y recibo con su botón propio de <strong>Copiar</strong>. Si tu app de Wompi en el celular te deja generar un <strong>Link de pago</strong>, pégalo arriba para activar tarjetas y PSE.
             </p>
           </div>
+
+          <div className="sm:col-span-2 lg:col-span-3 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-[#00C8FF]" />
+                <p className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                  Domicilio local y envío nacional (Distancia km + Zonas)
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={activeShipping.activo}
+                  onChange={(e) => updateShipping({activo: e.target.checked})}
+                  className="w-4 h-4 accent-[#00C8FF]"
+                />
+                Cobrar envío automático en tienda online
+              </label>
+            </div>
+
+            {activeShipping.activo && (
+              <div className="space-y-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Ciudad sede (despacho)
+                    </label>
+                    <select
+                      value={activeShipping.ciudadBase}
+                      onChange={(e) => updateShipping({ciudadBase: e.target.value})}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                    >
+                      {COLOMBIA_CITIES.map((c) => (
+                        <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
+                          {c.ciudad} ({c.departamento})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Modo de cálculo nacional
+                    </label>
+                    <select
+                      value={activeShipping.modo}
+                      onChange={(e) =>
+                        updateShipping({
+                          modo: e.target.value as EmpresaShippingConfig['modo'],
+                        })
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                    >
+                      <option value="hibrido">Híbrido (Distancia km + Zonas)</option>
+                      <option value="distancia">Automático por distancia (km)</option>
+                      <option value="zonas">Zonas por departamento</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Domicilio en {activeShipping.ciudadBase} ($)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={activeShipping.domicilioLocal}
+                      onChange={(e) =>
+                        updateShipping({domicilioLocal: Math.max(0, Number(e.target.value))})
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Envío gratis desde ($ COP, 0 = no)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={5000}
+                      value={activeShipping.envioGratisDesde || 0}
+                      onChange={(e) =>
+                        updateShipping({envioGratisDesde: Math.max(0, Number(e.target.value))})
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Cercana (≤ 120 km)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={activeShipping.tarifaCercana}
+                      onChange={(e) =>
+                        updateShipping({tarifaCercana: Math.max(0, Number(e.target.value))})
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Media (121 – 420 km)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={activeShipping.tarifaMedia}
+                      onChange={(e) =>
+                        updateShipping({tarifaMedia: Math.max(0, Number(e.target.value))})
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Larga distancia (&gt; 420 km)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={activeShipping.tarifaLejana}
+                      onChange={(e) =>
+                        updateShipping({tarifaLejana: Math.max(0, Number(e.target.value))})
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Trayecto especial (San Andrés/Amazonía)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step={1000}
+                      disabled={Boolean(activeShipping.especialAlCobro)}
+                      value={activeShipping.tarifaEspecial}
+                      onChange={(e) =>
+                        updateShipping({tarifaEspecial: Math.max(0, Number(e.target.value))})
+                      }
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] disabled:opacity-50 font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(activeShipping.especialAlCobro)}
+                      onChange={(e) =>
+                        updateShipping({especialAlCobro: e.target.checked})
+                      }
+                      className="w-4 h-4 accent-[#00C8FF]"
+                    />
+                    En trayectos especiales mostrar &quot;Flete al cobro al recibir&quot; ($0 en pedido)
+                  </label>
+                </div>
+
+                {activeShipping.modo !== 'distancia' && (
+                  <div className="pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-2">
+                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      Tarifa fija por departamento (opcional — tiene prioridad sobre el cálculo por km)
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={zoneDept}
+                        onChange={(e) => setZoneDept(e.target.value)}
+                        className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                      >
+                        {COLOMBIA_DEPARTMENTS.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        value={zoneRate}
+                        onChange={(e) => setZoneRate(e.target.value)}
+                        placeholder="Tarifa $"
+                        className="w-28 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-xs text-slate-900 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const val = Math.max(0, Number(zoneRate || 0));
+                          updateShipping({
+                            departamentoTarifas: {
+                              ...(activeShipping.departamentoTarifas || {}),
+                              [zoneDept]: val,
+                            },
+                          });
+                        }}
+                        className="h-9 px-3 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-semibold"
+                      >
+                        Aplicar zona
+                      </button>
+                    </div>
+                    {activeShipping.departamentoTarifas &&
+                      Object.keys(activeShipping.departamentoTarifas).length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {Object.entries(activeShipping.departamentoTarifas).map(
+                            ([dept, rate]) => (
+                              <span
+                                key={dept}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-[11px] font-medium text-sky-700 dark:text-[#00C8FF]"
+                              >
+                                {dept}: ${Number(rate).toLocaleString('es-CO')}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = {
+                                      ...(activeShipping.departamentoTarifas || {}),
+                                    };
+                                    delete next[dept];
+                                    updateShipping({departamentoTarifas: next});
+                                  }}
+                                  className="text-rose-500 hover:text-rose-400 font-bold"
+                                  aria-label={`Quitar tarifa de ${dept}`}
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            )
+                          )}
+                        </div>
+                      )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex items-end sm:col-span-2 lg:col-span-3">
             <button
               type="submit"

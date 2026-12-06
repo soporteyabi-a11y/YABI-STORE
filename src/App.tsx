@@ -879,6 +879,9 @@ export default function App() {
     items: CartItem[];
     customer: Customer | null;
     discount: number;
+    shippingCost?: number;
+    shippingCity?: string;
+    distanciaKm?: number;
     paymentMethod: PaymentMethod;
     cashReceived: number;
     customerNameOverride?: string;
@@ -894,7 +897,8 @@ export default function App() {
     };
   }) => {
     const subtotal = payload.items.reduce((sum, i) => sum + i.product.precio * i.qty, 0);
-    const total = Math.max(0, subtotal - payload.discount);
+    const envio = Math.max(0, Number(payload.shippingCost || 0));
+    const total = Math.max(0, subtotal - payload.discount + envio);
     const costoTotal = payload.items.reduce((sum, i) => sum + i.product.costo * i.qty, 0);
     const totalQty = payload.items.reduce((sum, i) => sum + i.qty, 0);
     const orderNum = `#${1005 + sales.length}`;
@@ -978,6 +982,9 @@ export default function App() {
       precio: payload.items[0].product.precio,
       qty: totalQty,
       desc: payload.discount,
+      envio: envio > 0 ? envio : undefined,
+      ciudadDestino: payload.shippingCity || undefined,
+      distanciaKm: payload.distanciaKm,
       total,
       costoTotal,
       pago: payload.paymentMethod,

@@ -13,6 +13,7 @@ import {
 import type {
   Customer,
   EmpresaConfig,
+  EmpresaShippingConfig,
   Product,
   Purchase,
   Sale,
@@ -55,6 +56,10 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
     llaveBreB: row.llave_breb ? String(row.llave_breb) : undefined,
     bancoInfo: row.banco_info ? String(row.banco_info) : undefined,
     pagoContraEntrega: row.pago_contra_entrega !== false,
+    shippingConfig:
+      row.shipping_config && typeof row.shipping_config === 'object'
+        ? (row.shipping_config as EmpresaShippingConfig)
+        : undefined,
     iva: row.iva !== null && row.iva !== undefined ? Number(row.iva) : 0,
     plan: (row.plan as EmpresaConfig['plan']) || 'Pro',
     color: row.color ? String(row.color) : '#00C8FF',
@@ -151,7 +156,11 @@ function mapBanner(row: Record<string, unknown>): StoreBanner {
 function mapSale(row: Record<string, unknown>): Sale {
   const rawNotas = row.notas ? String(row.notas) : '';
   const retMatch = rawNotas.match(/\[RET:([01])(?:\|([^\]]*))?\]/);
-  const cleanNotas = rawNotas.replace(/\s*\[RET:[01](?:\|[^\]]*)?\]/g, '').trim();
+  const envioMatch = rawNotas.match(/\[ENVIO:(\d+)\|([^|\]]*)\|(\d*)\]/);
+  const cleanNotas = rawNotas
+    .replace(/\s*\[RET:[01](?:\|[^\]]*)?\]/g, '')
+    .replace(/\s*\[ENVIO:\d+\|[^|\]]*\|\d*\]/g, '')
+    .trim();
   const hasStockCol =
     row.stock_reingresado !== undefined && row.stock_reingresado !== null;
   const stockReingresado = hasStockCol
@@ -164,6 +173,23 @@ function mapSale(row: Record<string, unknown>): Sale {
     : retMatch && retMatch[2]
     ? retMatch[2].trim()
     : undefined;
+  const envio =
+    row.envio !== undefined && row.envio !== null
+      ? Number(row.envio || 0)
+      : envioMatch
+      ? Number(envioMatch[1] || 0)
+      : undefined;
+  const ciudadDestino = row.ciudad_destino
+    ? String(row.ciudad_destino)
+    : envioMatch && envioMatch[2]
+    ? envioMatch[2].trim()
+    : undefined;
+  const distanciaKm =
+    row.distancia_km !== undefined && row.distancia_km !== null
+      ? Number(row.distancia_km)
+      : envioMatch && envioMatch[3]
+      ? Number(envioMatch[3])
+      : undefined;
 
   return {
     id: String(row.id),
@@ -176,6 +202,9 @@ function mapSale(row: Record<string, unknown>): Sale {
     precio: Number(row.precio || 0),
     qty: Number(row.qty || 1),
     desc: Number(row.descuento || 0),
+    envio,
+    ciudadDestino,
+    distanciaKm,
     total: Number(row.total || 0),
     costoTotal: row.costo_total !== null && row.costo_total !== undefined ? Number(row.costo_total) : undefined,
     pago: (row.pago as Sale['pago']) || 'Efectivo',
@@ -685,6 +714,7 @@ export interface ChangeSaleStatusResult {
 function stripReturnTagFromNotas(notas?: string): string {
   return String(notas || '')
     .replace(/\s*\[RET:[01](?:\|[^\]]*)?\]/g, '')
+    .replace(/\s*\[ENVIO:\d+\|[^|\]]*\|\d*\]/g, '')
     .trim();
 }
 
@@ -717,17 +747,29 @@ export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<v
   };
   const {error} = await sb.from('ventas').upsert({
     ...baseRow,
+    envio: Number(sale.envio || 0),
+    ciudad_destino: sale.ciudadDestino || null,
+    distancia_km: sale.distanciaKm !== undefined ? Math.round(sale.distanciaKm) : null,
     motivo_devolucion: sale.motivoDevolucion || null,
     stock_reingresado: Boolean(sale.stockReingresado),
   });
   if (error) {
-    if (/motivo_devolucion|stock_reingresado/i.test(error.message || '')) {
+    if (
+      /motivo_devolucion|stock_reingresado|envio|ciudad_destino|distancia_km/i.test(
+        error.message || ''
+      )
+    ) {
       const isReturned = sale.estado === 'Cancelada' || sale.estado === 'Devuelta';
       const safeMotivo = (sale.motivoDevolucion || '').replace(/\]/g, ')').trim();
       const retTag = isReturned
         ? `[RET:${sale.stockReingresado ? '1' : '0'}${safeMotivo ? `|${safeMotivo}` : ''}]`
         : '';
-      const fallbackNotas = [cleanNotas, retTag].filter(Boolean).join(' ') || null;
+      const envioTag =
+        sale.envio && sale.envio > 0
+          ? `[ENVIO:${Math.round(sale.envio)}|${(sale.ciudadDestino || '').replace(/[|\]]/g, ' ')}|${sale.distanciaKm ?? ''}]`
+          : '';
+      const fallbackNotas =
+        [cleanNotas, retTag, envioTag].filter(Boolean).join(' ') || null;
       const {error: fallbackErr} = await sb.from('ventas').upsert({
         ...baseRow,
         notas: fallbackNotas,
@@ -946,6 +988,9 @@ export async function commitSaleSupabase(
       precio: sale.precio,
       qty: sale.qty,
       descuento: sale.desc,
+      envio: Number(sale.envio || 0),
+      ciudad_destino: sale.ciudadDestino || null,
+      distancia_km: sale.distanciaKm !== undefined ? Math.round(sale.distanciaKm) : null,
       total: sale.total,
       costo_total: sale.costoTotal || 0,
       pago: sale.pago,
@@ -1004,10 +1049,11 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     llave_breb: empresa.llaveBreB || null,
     banco_info: empresa.bancoInfo || null,
     pago_contra_entrega: empresa.pagoContraEntrega !== false,
+    shipping_config: empresa.shippingConfig || null,
   });
   if (error) {
     if (
-      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|llave_breb|banco_info|pago_contra_entrega/i.test(
+      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|llave_breb|banco_info|pago_contra_entrega|shipping_config/i.test(
         error.message || ''
       )
     ) {
@@ -1016,6 +1062,12 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
         whatsapp: empresa.whatsapp || null,
         instagram: empresa.instagram || null,
         facebook: empresa.facebook || null,
+        wompi_public_key: empresa.wompiPublicKey || null,
+        wompi_link: empresa.wompiLink || null,
+        nequi_numero: empresa.nequiNumero || null,
+        llave_breb: empresa.llaveBreB || null,
+        banco_info: empresa.bancoInfo || null,
+        pago_contra_entrega: empresa.pagoContraEntrega !== false,
       });
       if (fallbackErr) {
         const {error: minimalErr} = await sb.from('empresas').upsert(baseRow);

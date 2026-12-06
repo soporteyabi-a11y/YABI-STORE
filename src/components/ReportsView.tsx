@@ -33,13 +33,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       (s) => s.estado === 'Cancelada' || s.estado === 'Devuelta'
     );
     const revenue = activeSales.reduce((sum, s) => sum + s.total, 0);
+    const totalShipping = activeSales.reduce((sum, s) => sum + Number(s.envio || 0), 0);
+    const productRevenue = Math.max(0, revenue - totalShipping);
     const totalCost = activeSales.reduce((sum, s) => {
       if (typeof s.costoTotal === 'number') return sum + s.costoTotal;
       const prod = products.find((p) => p.id === s.productoId);
-      return sum + (prod ? prod.costo * s.qty : Math.round(s.total * 0.55));
+      const netSaleTotal = Math.max(0, s.total - Number(s.envio || 0));
+      return sum + (prod ? prod.costo * s.qty : Math.round(netSaleTotal * 0.55));
     }, 0);
-    const profit = Math.max(0, revenue - totalCost);
-    const marginPct = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
+    const profit = Math.max(0, productRevenue - totalCost);
+    const marginPct = productRevenue > 0 ? Math.round((profit / productRevenue) * 100) : 0;
     const avgTicket = activeSales.length > 0 ? Math.round(revenue / activeSales.length) : 0;
 
     const byPayment = new Map<string, number>();
@@ -59,7 +62,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       } else {
         const cur = byProduct.get(s.producto) || {name: s.producto, qty: 0, total: 0};
         cur.qty += s.qty;
-        cur.total += s.total;
+        cur.total += Math.max(0, s.total - Number(s.envio || 0));
         byProduct.set(s.producto, cur);
       }
     }
@@ -72,6 +75,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
     return {
       revenue,
+      totalShipping,
       profit,
       marginPct,
       avgTicket,
@@ -86,7 +90,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const handleExportCSV = () => {
     downloadCSV(
       `yabi-store-ventas-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Orden', 'Fecha', 'Hora', 'Canal', 'Cliente', 'Producto', 'Cantidad', 'Pago', 'Total COP', 'Estado'],
+      ['Orden', 'Fecha', 'Hora', 'Canal', 'Cliente', 'Producto', 'Cantidad', 'Pago', 'Envío COP', 'Ciudad Destino', 'Total COP', 'Estado'],
       filteredSales.map((s) => [
         s.orden,
         s.fecha,
@@ -96,6 +100,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         s.producto,
         s.qty,
         s.pago,
+        Number(s.envio || 0),
+        s.ciudadDestino || '',
         s.total,
         s.estado,
       ])
@@ -147,6 +153,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 truncate">
             {formatCOP(stats.revenue)}
           </p>
+          {stats.totalShipping > 0 && (
+            <p className="text-[11px] text-sky-600 dark:text-sky-400 mt-0.5 truncate">
+              Incluye {formatCOP(stats.totalShipping)} en envíos
+            </p>
+          )}
         </div>
         <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Utilidad estimada</p>

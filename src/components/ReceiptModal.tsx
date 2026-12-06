@@ -48,6 +48,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     ? 'TOTAL CANCELADO'
     : 'TOTAL PAGADO';
 
+  const shippingFee = Number(sale.envio || 0);
+  const productsSubtotal =
+    sale.items && sale.items.length > 0
+      ? sale.items.reduce((sum, it) => sum + it.precio * it.qty, 0)
+      : Math.max(0, sale.total - shippingFee + sale.desc);
+
   const receiptText = [
     `${empresa.nombre}`,
     empresa.nit ? `NIT: ${empresa.nit}` : '',
@@ -70,9 +76,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     '----------------------------',
     ...(sale.items && sale.items.length > 0
       ? sale.items.map((it) => `${it.qty}x ${it.nombre} - ${formatCOP(it.precio * it.qty)}`)
-      : [`${sale.qty}x ${sale.producto} - ${formatCOP(sale.total)}`]),
+      : [`${sale.qty}x ${sale.producto} - ${formatCOP(productsSubtotal)}`]),
     '----------------------------',
     sale.desc > 0 ? `Descuento: -${formatCOP(sale.desc)}` : '',
+    shippingFee > 0
+      ? `Domicilio / Envío${sale.ciudadDestino ? ` (${sale.ciudadDestino})` : ''}: ${formatCOP(shippingFee)}`
+      : '',
     ...(ivaPct > 0
       ? [`Base gravable: ${formatCOP(baseGravable)}`, `IVA (${ivaPct}%): ${formatCOP(ivaValor)}`]
       : ['Régimen: No responsable de IVA']),
@@ -243,6 +252,24 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   <span>Descuento</span>
                   <span className="tabular-nums">-{formatCOP(sale.desc)}</span>
                 </div>
+              )}
+              {shippingFee > 0 && (
+                <>
+                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                    <span>Subtotal productos</span>
+                    <span className="tabular-nums">{formatCOP(productsSubtotal)}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600 dark:text-slate-300 font-medium">
+                    <span>
+                      Domicilio / Envío
+                      {sale.ciudadDestino ? ` (${sale.ciudadDestino})` : ''}
+                      {sale.distanciaKm && sale.distanciaKm > 0
+                        ? ` · ~${sale.distanciaKm} km`
+                        : ''}
+                    </span>
+                    <span className="tabular-nums">{formatCOP(shippingFee)}</span>
+                  </div>
+                </>
               )}
               {ivaPct > 0 ? (
                 <>

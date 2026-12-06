@@ -286,6 +286,12 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     </td>
                     <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
                       {formatCOP(s.total)}
+                      {(s.envio || 0) > 0 && (
+                        <p className="text-[11px] font-sans font-normal text-sky-600 dark:text-sky-400">
+                          Envío {formatCOP(s.envio || 0)}
+                          {s.ciudadDestino ? ` · ${s.ciudadDestino}` : ''}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3.5">
                       <button

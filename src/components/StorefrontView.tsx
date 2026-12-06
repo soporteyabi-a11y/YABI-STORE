@@ -30,6 +30,12 @@ import type {
 import {renderApiUrl} from '../services/supabaseClient';
 import {isValidWompiPublicKey, sanitizePaymentUrl, startWompiWebCheckout} from '../services/wompiCheckout';
 import {formatCOP} from '../utils/format';
+import {
+  COLOMBIA_DEPARTMENTS,
+  calculateShippingQuote,
+  getCitiesByDepartment,
+  resolveCityEntry,
+} from '../utils/shippingColombia';
 import {ProductImage} from './ProductImage';
 
 interface StorefrontViewProps {
@@ -44,6 +50,9 @@ interface StorefrontViewProps {
     items: CartItem[];
     customer: Customer | null;
     discount: number;
+    shippingCost?: number;
+    shippingCity?: string;
+    distanciaKm?: number;
     paymentMethod: PaymentMethod;
     cashReceived: number;
     customerNameOverride?: string;
@@ -110,7 +119,24 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [deliveryType, setDeliveryType] = useState<'Envío a domicilio' | 'Recoger en tienda física'>(
     'Envío a domicilio'
   );
-  const [deliveryCity, setDeliveryCity] = useState('');
+  const defaultOrigin = resolveCityEntry(
+    empresa.shippingConfig?.ciudadBase || empresa.ciudad || 'Cali'
+  );
+  const [deliveryDepartment, setDeliveryDepartment] = useState(
+    defaultOrigin?.departamento || 'Valle del Cauca'
+  );
+  const [deliveryCity, setDeliveryCity] = useState(
+    defaultOrigin?.ciudad || 'Cali'
+  );
+  const [customCity, setCustomCity] = useState('');
+  useEffect(() => {
+    if (cartOpen || cart.length > 0) return;
+    if (defaultOrigin) {
+      setDeliveryDepartment(defaultOrigin.departamento);
+      setDeliveryCity(defaultOrigin.ciudad);
+      setCustomCity('');
+    }
+  }, [empresa.id, empresa.shippingConfig?.ciudadBase, empresa.ciudad, cartOpen, cart.length]);
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Nequi');
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
@@ -277,6 +303,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const cartCount = cart.reduce((sum, i) => sum + i.qty, 0);
   const cartTotal = cart.reduce((sum, i) => sum + i.product.precio * i.qty, 0);
 
+  const deptCities = useMemo(
+    () => getCitiesByDepartment(deliveryDepartment),
+    [deliveryDepartment]
+  );
+  const effectiveDeliveryCity =
+    deliveryCity === '__otra__' ? customCity.trim() : deliveryCity;
+
+  const shippingQuote = useMemo(
+    () =>
+      calculateShippingQuote({
+        subtotal: cartTotal,
+        deliveryType,
+        destinationCity: effectiveDeliveryCity,
+        destinationDepartment: deliveryDepartment,
+        empresa,
+      }),
+    [cartTotal, deliveryType, effectiveDeliveryCity, deliveryDepartment, empresa]
+  );
+  const orderTotal = cartTotal + shippingQuote.costoEnvio;
+
   const addToCart = (product: Product) => {
     if (product.stock <= 0) {
       onNotify('Producto temporalmente agotado', 'error');
@@ -312,24 +358,43 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       const cleanCity =
         deliveryType === 'Recoger en tienda física'
           ? (empresa.ciudad || '').trim()
-          : deliveryCity.trim();
+          : [effectiveDeliveryCity || shippingQuote.ciudadNormalizada, deliveryDepartment]
+              .filter(Boolean)
+              .join(', ');
       const cleanDir =
         deliveryType === 'Recoger en tienda física'
           ? `Recoger en tienda (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})`
           : deliveryAddress.trim();
 
       const phoneLabel = cleanPhone ? ` · Cel: ${cleanPhone}` : '';
+      const shippingLabel =
+        deliveryType === 'Recoger en tienda física'
+          ? ''
+          : shippingQuote.alCobro
+          ? ' · Envío: Flete al cobro'
+          : shippingQuote.costoEnvio > 0
+          ? ` · ${shippingQuote.etiqueta}: ${formatCOP(shippingQuote.costoEnvio)}`
+          : ' · Envío gratis';
       const deliveryNotes =
         deliveryType === 'Recoger en tienda física'
           ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${phoneLabel}`
-          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${phoneLabel}`;
+          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${shippingLabel}${phoneLabel}`;
 
       const createdSale = await onPlaceOnlineOrder({
         items: cart,
         customer: null,
         discount: 0,
+        shippingCost: shippingQuote.costoEnvio,
+        shippingCity:
+          deliveryType === 'Recoger en tienda física'
+            ? undefined
+            : effectiveDeliveryCity || shippingQuote.ciudadNormalizada,
+        distanciaKm:
+          deliveryType === 'Recoger en tienda física'
+            ? 0
+            : shippingQuote.distanciaKm,
         paymentMethod: effectivePaymentMethod,
-        cashReceived: cartTotal,
+        cashReceived: orderTotal,
         customerNameOverride: cleanName,
         transportadora: deliveryType === 'Recoger en tienda física' ? 'Recoger en tienda' : undefined,
         deliveryNotes,
@@ -345,7 +410,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       setCustomerName('');
       setCustomerPhone('');
       setCustomerEmail('');
-      setDeliveryCity('');
+      setCustomCity('');
       setDeliveryAddress('');
       setCartOpen(false);
 
@@ -962,29 +1027,73 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                 {deliveryType === 'Envío a domicilio' ? (
                   <div className="space-y-2">
-                    <input
-                      type="text"
-                      required
-                      value={deliveryCity}
-                      onChange={(e) => setDeliveryCity(e.target.value)}
-                      placeholder="Ciudad / Departamento"
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select
+                        value={deliveryDepartment}
+                        aria-label="Departamento de entrega"
+                        onChange={(e) => {
+                          const nextDept = e.target.value;
+                          setDeliveryDepartment(nextDept);
+                          const cities = getCitiesByDepartment(nextDept);
+                          setDeliveryCity(cities[0]?.ciudad || '__otra__');
+                          setCustomCity('');
+                        }}
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs sm:text-sm text-slate-900 dark:text-white"
+                      >
+                        {COLOMBIA_DEPARTMENTS.map((dept) => (
+                          <option key={dept} value={dept}>
+                            {dept}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={deliveryCity}
+                        aria-label="Ciudad o municipio de entrega"
+                        onChange={(e) => setDeliveryCity(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs sm:text-sm text-slate-900 dark:text-white"
+                      >
+                        {deptCities.map((c) => (
+                          <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
+                            {c.ciudad}
+                          </option>
+                        ))}
+                        <option value="__otra__">Otro municipio de {deliveryDepartment}</option>
+                      </select>
+                    </div>
+                    {deliveryCity === '__otra__' && (
+                      <input
+                        type="text"
+                        required
+                        value={customCity}
+                        onChange={(e) => setCustomCity(e.target.value)}
+                        placeholder={`Escribe el municipio de ${deliveryDepartment}`}
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                      />
+                    )}
                     <input
                       type="text"
                       required
                       value={deliveryAddress}
                       onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="Dirección de entrega y referencias"
+                      placeholder="Dirección de entrega, barrio y referencias"
                       className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                     />
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 px-1">
-                      Despacho nacional asegurado coordinado por la tienda.
-                    </p>
+                    <div className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-700 dark:text-slate-200">
+                        {shippingQuote.etiqueta}
+                      </span>
+                      <span className="font-mono font-bold text-sky-700 dark:text-[#00C8FF] shrink-0">
+                        {shippingQuote.alCobro
+                          ? 'Al cobro'
+                          : shippingQuote.costoEnvio === 0
+                          ? 'Gratis'
+                          : formatCOP(shippingQuote.costoEnvio)}
+                      </span>
+                    </div>
                   </div>
                 ) : (
                   <p className="text-xs text-emerald-600 dark:text-[#00E87C] px-1">
-                    Retiro sin costo en tienda física: {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Sede principal'}.
+                    Retiro sin costo ($0 envío) en tienda física: {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Sede principal'}.
                   </p>
                 )}
 
@@ -1127,13 +1236,35 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   )}
                 </div>
 
-                <div className="flex justify-between items-baseline pt-1">
-                  <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                    Total
-                  </span>
-                  <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-                    {formatCOP(cartTotal)}
-                  </span>
+                <div className="pt-1 space-y-1 border-t border-slate-200/70 dark:border-[#0D1E35]">
+                  <div className="flex justify-between items-baseline text-xs text-slate-500 dark:text-slate-400">
+                    <span>Subtotal productos</span>
+                    <span className="font-mono tabular-nums">{formatCOP(cartTotal)}</span>
+                  </div>
+                  <div className="flex justify-between items-baseline text-xs text-slate-500 dark:text-slate-400">
+                    <span>
+                      {deliveryType === 'Recoger en tienda física'
+                        ? 'Recogida en tienda'
+                        : shippingQuote.zona === 'local'
+                        ? `Domicilio (${shippingQuote.ciudadNormalizada})`
+                        : `Envío (${shippingQuote.ciudadNormalizada})`}
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      {shippingQuote.alCobro
+                        ? 'Al cobro'
+                        : shippingQuote.costoEnvio === 0
+                        ? '$0'
+                        : formatCOP(shippingQuote.costoEnvio)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-baseline pt-0.5">
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Total a pagar
+                    </span>
+                    <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                      {formatCOP(orderTotal)}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="submit"

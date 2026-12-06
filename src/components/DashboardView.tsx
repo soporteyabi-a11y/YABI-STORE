@@ -74,7 +74,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         }
       } else {
         const prev = productMap.get(s.producto) || {name: s.producto, total: 0, qty: 0};
-        prev.total += s.total;
+        prev.total += Math.max(0, s.total - Number(s.envio || 0));
         prev.qty += s.qty;
         productMap.set(s.producto, prev);
       }
