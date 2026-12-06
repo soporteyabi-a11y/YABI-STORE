@@ -751,8 +751,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
       {/* Hero Section */}
       <section id="web-inicio" className="scroll-mt-20 space-y-6">
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
+        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch lg:min-h-[340px]">
+          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-6">
             <div className="space-y-3">
               <p className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF]">
                 {activeBanner
@@ -815,14 +815,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative min-h-[220px] lg:min-h-[300px] bg-slate-100/80 dark:bg-[#070E1A]/90 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
+          <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-[340px] bg-slate-100/80 dark:bg-[#070E1A]/90 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
             {activeBanner?.img ? (
-              <div className="relative w-full h-full">
+              <div className="relative w-full h-[240px] sm:h-[280px] lg:h-full lg:absolute lg:inset-0">
                 <img
                   src={activeBanner.img}
                   alt={activeBanner.titulo || empresa.nombre}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-center"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex items-end p-5">
                   <div className="text-white space-y-0.5">
