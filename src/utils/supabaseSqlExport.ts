@@ -151,7 +151,7 @@ export function buildFullSupabaseSql(params: {
     for (const s of suppliers) {
       const estado = s.estado === 'Inactivo' ? 'Inactivo' : 'Activo';
       lines.push(
-        `INSERT INTO public.proveedores (id, empresa_id, empresa, nit, contacto, email, tel, cat, plazo, saldo, estado) VALUES (${sqlStrReq(s.id)}, ${sqlStrReq(empresaId)}, ${sqlStrReq(s.empresa, 'Proveedor')}, ${sqlStr(s.nit)}, ${sqlStr(s.contacto)}, ${sqlStr(s.email)}, ${sqlStr(s.tel)}, ${sqlStr(s.cat)}, ${sqlStrReq(s.plazo, '30 días')}, ${sqlNum(s.saldo, 0)}, ${sqlStrReq(estado)}) ON CONFLICT (id) DO UPDATE SET empresa = EXCLUDED.empresa, nit = EXCLUDED.nit, contacto = EXCLUDED.contacto, email = EXCLUDED.email, tel = EXCLUDED.tel, cat = EXCLUDED.cat, plazo = EXCLUDED.plazo, saldo = EXCLUDED.saldo, estado = EXCLUDED.estado;`
+        `INSERT INTO public.proveedores (id, empresa_id, empresa, nit, contacto, email, tel, dir, cat, plazo, saldo, estado) VALUES (${sqlStrReq(s.id)}, ${sqlStrReq(empresaId)}, ${sqlStrReq(s.empresa, 'Proveedor')}, ${sqlStr(s.nit)}, ${sqlStr(s.contacto)}, ${sqlStr(s.email)}, ${sqlStr(s.tel)}, ${sqlStr(s.dir)}, ${sqlStr(s.cat)}, ${sqlStrReq(s.plazo, '30 días')}, ${sqlNum(s.saldo, 0)}, ${sqlStrReq(estado)}) ON CONFLICT (id) DO UPDATE SET empresa = EXCLUDED.empresa, nit = EXCLUDED.nit, contacto = EXCLUDED.contacto, email = EXCLUDED.email, tel = EXCLUDED.tel, dir = EXCLUDED.dir, cat = EXCLUDED.cat, plazo = EXCLUDED.plazo, saldo = EXCLUDED.saldo, estado = EXCLUDED.estado;`
       );
     }
     lines.push('');

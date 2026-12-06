@@ -1,5 +1,6 @@
-import React, {useState} from 'react';
-import {Plus, ShieldCheck, Trash2, UserPlus, X} from 'lucide-react';
+import React, {useEffect, useState} from 'react';
+import {Eye, EyeOff, Plus, ShieldCheck, Trash2, UserPlus, X} from 'lucide-react';
+import {warmUpBackendCloud} from '../services/yabiDb';
 import type {UserProfile} from '../types/yabi';
 
 interface TeamViewProps {
@@ -9,6 +10,8 @@ interface TeamViewProps {
   isSuperAdmin?: boolean;
   currentUserUid?: string;
   isCloudConnected: boolean;
+  unlinkedAccount?: boolean;
+  onClaimOwner?: () => Promise<void>;
   onCreateEmployee: (payload: {
     nombre: string;
     email: string;
@@ -32,6 +35,8 @@ export const TeamView: React.FC<TeamViewProps> = ({
   isSuperAdmin,
   currentUserUid,
   isCloudConnected,
+  unlinkedAccount = false,
+  onClaimOwner,
   onCreateEmployee,
   onDeleteEmployee,
 }) => {
@@ -40,9 +45,17 @@ export const TeamView: React.FC<TeamViewProps> = ({
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
+  const [showPass, setShowPass] = useState(false);
   const [rol, setRol] = useState<'admin' | 'vendedor' | 'bodega'>('vendedor');
   const [submitting, setSubmitting] = useState(false);
+  const [claiming, setClaiming] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isCloudConnected) {
+      warmUpBackendCloud();
+    }
+  }, [isCloudConnected]);
 
   const visibleEmployees =
     activeEmpresaId && !showAllEmpresas
@@ -99,7 +112,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {isCloudConnected
-              ? 'Conectado a Supabase Auth + API en Render (/api/employees).'
+              ? 'Conectado a Supabase · Creación directa de cuentas de equipo sin límite de correos.'
               : 'Operando en almacenamiento local. Inicia sesión como administrador para crear y gestionar cuentas en Supabase.'}
           </p>
           {isSuperAdmin && employees.length > visibleEmployees.length && (
@@ -127,6 +140,35 @@ export const TeamView: React.FC<TeamViewProps> = ({
           Nuevo empleado
         </button>
       </div>
+
+      {unlinkedAccount && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
+            <p className="font-bold">Tu cuenta aún no está vinculada como administrador en Supabase</p>
+            <p>
+              Para poder crear empleados en la nube, primero ejecuta el SQL de{' '}
+              <strong>Configuración → Copiar Solo Tablas (20 KB)</strong> y vincula tu cuenta principal.
+            </p>
+          </div>
+          {onClaimOwner && (
+            <button
+              type="button"
+              disabled={claiming}
+              onClick={async () => {
+                setClaiming(true);
+                try {
+                  await onClaimOwner();
+                } finally {
+                  setClaiming(false);
+                }
+              }}
+              className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs font-bold shrink-0 whitespace-nowrap"
+            >
+              {claiming ? 'Activando…' : 'Activar cuenta ahora'}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Team List */}
       <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
@@ -255,15 +297,25 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Contraseña (mín. 6)
                   </label>
-                  <input
-                    required
-                    minLength={6}
-                    type="password"
-                    value={pass}
-                    onChange={(e) => setPass(e.target.value)}
-                    placeholder="••••••"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
-                  />
+                  <div className="relative">
+                    <input
+                      required
+                      minLength={6}
+                      type={showPass ? 'text' : 'password'}
+                      value={pass}
+                      onChange={(e) => setPass(e.target.value)}
+                      placeholder="••••••"
+                      className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass((v) => !v)}
+                      aria-label={showPass ? 'Ocultar contraseña' : 'Ver contraseña'}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

@@ -99,40 +99,91 @@ app.post('/api/employees', requireAdminUser, async (req, res) => {
     const validRoles = ['admin', 'vendedor', 'bodega'];
     if (
       typeof email !== 'string' ||
+      !email.includes('@') ||
       typeof password !== 'string' ||
       typeof nombre !== 'string' ||
+      !nombre.trim() ||
       !validRoles.includes(rol) ||
       password.length < 6
     ) {
       return res.status(400).json({error: 'Datos de empleado inválidos o incompletos'});
     }
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = nombre.trim();
     const targetEmpresa =
       req.yabiUser.rol === 'superadmin' && typeof empresaId === 'string' && empresaId.trim()
         ? empresaId.trim()
         : req.yabiUser.empresa_id;
 
+    const {data: existingProfile} = await supabaseAdmin
+      .from('usuarios')
+      .select('uid')
+      .ilike('email', cleanEmail)
+      .maybeSingle();
+    if (existingProfile) {
+      return res.status(409).json({
+        error: "Ese correo ya pertenece a un usuario activo en YA'BI Store.",
+      });
+    }
+
+    let targetUid = null;
     const {data: created, error: createErr} = await supabaseAdmin.auth.admin.createUser({
-      email: email.trim().toLowerCase(),
+      email: cleanEmail,
       password,
       email_confirm: true,
+      user_metadata: {nombre: cleanName},
     });
-    if (createErr || !created.user) {
+
+    if (created?.user?.id) {
+      targetUid = created.user.id;
+    } else if (createErr && /already|exists|registered/i.test(createErr.message || '')) {
+      let page = 1;
+      while (!targetUid && page <= 10) {
+        const {data: listData, error: listErr} = await supabaseAdmin.auth.admin.listUsers({
+          page,
+          perPage: 200,
+        });
+        if (listErr || !listData?.users?.length) break;
+        const found = listData.users.find(
+          (u) => (u.email || '').trim().toLowerCase() === cleanEmail
+        );
+        if (found) {
+          targetUid = found.id;
+          await supabaseAdmin.auth.admin.updateUserById(found.id, {
+            password,
+            email_confirm: true,
+            user_metadata: {nombre: cleanName},
+          });
+          break;
+        }
+        if (listData.users.length < 200) break;
+        page++;
+      }
+      if (!targetUid) {
+        return res.status(409).json({error: createErr.message});
+      }
+    } else {
       return res.status(400).json({error: createErr?.message || 'Error creando cuenta'});
     }
 
-    const {error: insertErr} = await supabaseAdmin.from('usuarios').insert({
-      uid: created.user.id,
-      empresa_id: targetEmpresa,
-      nombre: nombre.trim(),
-      email: email.trim().toLowerCase(),
-      rol,
-    });
+    const {error: insertErr} = await supabaseAdmin.from('usuarios').upsert(
+      {
+        uid: targetUid,
+        empresa_id: targetEmpresa,
+        nombre: cleanName,
+        email: cleanEmail,
+        rol,
+      },
+      {onConflict: 'uid'}
+    );
     if (insertErr) {
-      await supabaseAdmin.auth.admin.deleteUser(created.user.id);
+      if (created?.user?.id) {
+        await supabaseAdmin.auth.admin.deleteUser(created.user.id);
+      }
       return res.status(400).json({error: insertErr.message});
     }
 
-    res.status(201).json({uid: created.user.id});
+    res.status(201).json({uid: targetUid});
   } catch (err) {
     res.status(500).json({error: err instanceof Error ? err.message : 'Error interno'});
   }

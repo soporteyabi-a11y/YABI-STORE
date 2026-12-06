@@ -94,12 +94,15 @@ CREATE TABLE IF NOT EXISTS public.proveedores (
   contacto TEXT,
   email TEXT,
   tel TEXT,
+  dir TEXT,
   cat TEXT,
   plazo TEXT DEFAULT '30 días',
   saldo NUMERIC(12,2) NOT NULL DEFAULT 0,
   estado TEXT NOT NULL DEFAULT 'Activo' CHECK (estado IN ('Activo', 'Inactivo')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.proveedores ADD COLUMN IF NOT EXISTS dir TEXT;
 
 -- 6. Compras
 CREATE TABLE IF NOT EXISTS public.compras (
@@ -653,12 +656,13 @@ CREATE OR REPLACE FUNCTION public.registrar_empleado_yabi(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, auth
 AS $$
 DECLARE
   v_caller_uid UUID := auth.uid();
   v_caller_rol TEXT;
   v_caller_emp TEXT;
+  v_existing_emp TEXT;
   v_clean_emp TEXT := NULLIF(trim(COALESCE(p_empresa_id, '')), '');
   v_clean_name TEXT := NULLIF(trim(COALESCE(p_nombre, '')), '');
   v_clean_email TEXT := lower(NULLIF(trim(COALESCE(p_email, '')), ''));
@@ -692,6 +696,20 @@ BEGIN
     RAISE EXCEPTION 'El usuario aún no existe en Supabase Auth.';
   END IF;
 
+  SELECT empresa_id INTO v_existing_emp FROM public.usuarios WHERE uid = p_uid LIMIT 1;
+  IF v_existing_emp IS NOT NULL AND v_existing_emp IS DISTINCT FROM v_clean_emp AND v_caller_rol <> 'superadmin' THEN
+    RAISE EXCEPTION 'Ese correo ya pertenece a un usuario activo en otra empresa.';
+  END IF;
+
+  BEGIN
+    UPDATE auth.users
+    SET email_confirmed_at = COALESCE(email_confirmed_at, now()),
+        raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('nombre', v_clean_name)
+    WHERE id = p_uid;
+  EXCEPTION WHEN OTHERS THEN
+    NULL;
+  END;
+
   INSERT INTO public.usuarios (uid, empresa_id, nombre, email, rol)
   VALUES (p_uid, v_clean_emp, v_clean_name, v_clean_email, p_rol)
   ON CONFLICT (uid) DO UPDATE SET
@@ -703,6 +721,165 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.registrar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.crear_o_vincular_empleado_yabi(
+  p_empresa_id TEXT,
+  p_nombre TEXT,
+  p_email TEXT,
+  p_password TEXT,
+  p_rol TEXT DEFAULT 'vendedor'
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, extensions
+AS $$
+DECLARE
+  v_caller_uid UUID := auth.uid();
+  v_caller_rol TEXT;
+  v_caller_emp TEXT;
+  v_clean_emp TEXT := NULLIF(trim(COALESCE(p_empresa_id, '')), '');
+  v_clean_name TEXT := NULLIF(trim(COALESCE(p_nombre, '')), '');
+  v_clean_email TEXT := lower(NULLIF(trim(COALESCE(p_email, '')), ''));
+  v_target_uid UUID;
+  v_encrypted_pass TEXT;
+  v_has_provider_id BOOLEAN;
+BEGIN
+  IF v_caller_uid IS NULL THEN
+    RAISE EXCEPTION 'Debes iniciar sesión como administrador para crear empleados.';
+  END IF;
+
+  SELECT rol, empresa_id INTO v_caller_rol, v_caller_emp
+  FROM public.usuarios
+  WHERE uid = v_caller_uid
+  LIMIT 1;
+
+  IF v_caller_rol IS NULL OR v_caller_rol NOT IN ('superadmin', 'admin') THEN
+    RAISE EXCEPTION 'Solo administradores pueden crear empleados.';
+  END IF;
+
+  IF v_clean_emp IS NULL OR v_clean_name IS NULL OR v_clean_email IS NULL OR v_clean_email NOT LIKE '%@%.%' THEN
+    RAISE EXCEPTION 'Empresa, nombre y correo válido son requeridos.';
+  END IF;
+
+  IF length(COALESCE(p_password, '')) < 6 THEN
+    RAISE EXCEPTION 'La contraseña debe tener al menos 6 caracteres.';
+  END IF;
+
+  IF p_rol NOT IN ('admin', 'vendedor', 'bodega') THEN
+    RAISE EXCEPTION 'Rol inválido para empleado.';
+  END IF;
+
+  IF v_caller_rol <> 'superadmin' AND v_clean_emp IS DISTINCT FROM v_caller_emp THEN
+    RAISE EXCEPTION 'No autorizado para agregar empleados en otra empresa.';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.empresas WHERE id = v_clean_emp) THEN
+    RAISE EXCEPTION 'La empresa seleccionada no existe.';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM public.usuarios WHERE lower(trim(email)) = v_clean_email) THEN
+    RAISE EXCEPTION 'Ese correo ya pertenece a un usuario activo en YA''BI Store.';
+  END IF;
+
+  v_encrypted_pass := crypt(p_password, gen_salt('bf'));
+
+  SELECT id INTO v_target_uid
+  FROM auth.users
+  WHERE lower(trim(COALESCE(email, ''))) = v_clean_email
+  LIMIT 1;
+
+  IF v_target_uid IS NOT NULL THEN
+    UPDATE auth.users
+    SET encrypted_password = v_encrypted_pass,
+        email_confirmed_at = COALESCE(email_confirmed_at, now()),
+        raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('nombre', v_clean_name),
+        updated_at = now()
+    WHERE id = v_target_uid;
+  ELSE
+    v_target_uid := gen_random_uuid();
+    INSERT INTO auth.users (
+      instance_id,
+      id,
+      aud,
+      role,
+      email,
+      encrypted_password,
+      email_confirmed_at,
+      confirmation_token,
+      recovery_token,
+      email_change_token_new,
+      email_change,
+      raw_app_meta_data,
+      raw_user_meta_data,
+      created_at,
+      updated_at
+    ) VALUES (
+      '00000000-0000-0000-0000-000000000000',
+      v_target_uid,
+      'authenticated',
+      'authenticated',
+      v_clean_email,
+      v_encrypted_pass,
+      now(),
+      '',
+      '',
+      '',
+      '',
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      jsonb_build_object('nombre', v_clean_name),
+      now(),
+      now()
+    );
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM auth.identities WHERE user_id = v_target_uid AND provider = 'email'
+  ) THEN
+    SELECT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'auth' AND table_name = 'identities' AND column_name = 'provider_id'
+    ) INTO v_has_provider_id;
+
+    IF v_has_provider_id THEN
+      INSERT INTO auth.identities (
+        id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+      ) VALUES (
+        gen_random_uuid(),
+        v_target_uid,
+        v_target_uid::text,
+        jsonb_build_object('sub', v_target_uid::text, 'email', v_clean_email, 'email_verified', true, 'phone_verified', false),
+        'email',
+        now(), now(), now()
+      )
+      ON CONFLICT DO NOTHING;
+    ELSE
+      INSERT INTO auth.identities (
+        id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
+      ) VALUES (
+        v_target_uid::text,
+        v_target_uid,
+        jsonb_build_object('sub', v_target_uid::text, 'email', v_clean_email, 'email_verified', true, 'phone_verified', false),
+        'email',
+        now(), now(), now()
+      )
+      ON CONFLICT DO NOTHING;
+    END IF;
+  END IF;
+
+  INSERT INTO public.usuarios (uid, empresa_id, nombre, email, rol)
+  VALUES (v_target_uid, v_clean_emp, v_clean_name, v_clean_email, p_rol)
+  ON CONFLICT (uid) DO UPDATE SET
+    empresa_id = EXCLUDED.empresa_id,
+    nombre = EXCLUDED.nombre,
+    email = EXCLUDED.email,
+    rol = EXCLUDED.rol;
+
+  RETURN v_target_uid;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.crear_o_vincular_empleado_yabi(TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 -- ============================================================================
 -- Row Level Security (RLS) Multi-Empresa
@@ -749,6 +926,35 @@ CREATE POLICY "Acceso usuarios empresa" ON public.usuarios
 DROP POLICY IF EXISTS "Gestion usuarios admin insert" ON public.usuarios;
 CREATE POLICY "Gestion usuarios admin insert" ON public.usuarios
   FOR INSERT WITH CHECK (
+    rol IN ('admin', 'vendedor', 'bodega')
+    AND (
+      public.is_superadmin()
+      OR (
+        empresa_id = public.current_user_empresa_id()
+        AND EXISTS (
+          SELECT 1 FROM public.usuarios u
+          WHERE u.uid = auth.uid() AND u.rol IN ('superadmin', 'admin')
+        )
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS "Gestion usuarios admin update" ON public.usuarios;
+CREATE POLICY "Gestion usuarios admin update" ON public.usuarios
+  FOR UPDATE USING (
+    rol <> 'superadmin'
+    AND (
+      public.is_superadmin()
+      OR (
+        empresa_id = public.current_user_empresa_id()
+        AND EXISTS (
+          SELECT 1 FROM public.usuarios u
+          WHERE u.uid = auth.uid() AND u.rol IN ('superadmin', 'admin')
+        )
+      )
+    )
+  )
+  WITH CHECK (
     rol IN ('admin', 'vendedor', 'bodega')
     AND (
       public.is_superadmin()

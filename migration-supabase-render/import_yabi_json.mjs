@@ -93,6 +93,7 @@ async function run() {
     contacto: s.contacto || null,
     email: s.email || null,
     tel: s.tel || null,
+    dir: s.dir || null,
     cat: s.cat || null,
     plazo: s.plazo || '30 días',
     saldo: Number(s.saldo) || 0,

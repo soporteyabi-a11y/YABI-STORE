@@ -60,6 +60,7 @@ export interface Supplier {
   contacto: string;
   email: string;
   tel: string;
+  dir?: string;
   cat: string;
   plazo: string;
   saldo: number;

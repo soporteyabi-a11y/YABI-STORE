@@ -113,6 +113,7 @@ function mapSupplier(row: Record<string, unknown>): Supplier {
     contacto: String(row.contacto || ''),
     email: String(row.email || ''),
     tel: String(row.tel || ''),
+    dir: row.dir ? String(row.dir) : undefined,
     cat: String(row.cat || 'General'),
     plazo: String(row.plazo || '30 días'),
     saldo: Number(row.saldo || 0),
@@ -852,7 +853,7 @@ export async function saveCustomerSupabase(empresaId: string, customer: Customer
 
 export async function saveSupplierSupabase(empresaId: string, supplier: Supplier): Promise<void> {
   const sb = getClient();
-  const {error} = await sb.from('proveedores').upsert({
+  const baseRow = {
     id: supplier.id,
     empresa_id: empresaId,
     empresa: supplier.empresa,
@@ -864,8 +865,19 @@ export async function saveSupplierSupabase(empresaId: string, supplier: Supplier
     plazo: supplier.plazo || '30 días',
     saldo: supplier.saldo || 0,
     estado: supplier.estado,
+  };
+  const {error} = await sb.from('proveedores').upsert({
+    ...baseRow,
+    dir: supplier.dir || null,
   });
-  if (error) throw error;
+  if (error) {
+    if (/\bdir\b/i.test(error.message || '')) {
+      const {error: fallbackErr} = await sb.from('proveedores').upsert(baseRow);
+      if (fallbackErr) throw fallbackErr;
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function savePurchaseSupabase(empresaId: string, purchase: Purchase): Promise<void> {
@@ -927,10 +939,25 @@ export async function deleteBannerSupabase(empresaId: string, bannerId: string):
   if (error) throw error;
 }
 
+export function warmUpRenderApi(): void {
+  if (!renderApiUrl || typeof fetch !== 'function') return;
+  fetch(`${renderApiUrl}/health`, {method: 'GET'}).catch(() => {
+    // ignore background warm-up failures
+  });
+}
+
 async function getAccessToken(): Promise<string> {
   const sb = getClient();
   const {data} = await sb.auth.getSession();
-  const token = data.session?.access_token;
+  let session = data.session;
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (!session || (session.expires_at && session.expires_at - 60 <= nowSec)) {
+    const {data: refreshed} = await sb.auth.refreshSession();
+    if (refreshed.session) {
+      session = refreshed.session;
+    }
+  }
+  const token = session?.access_token;
   if (!token) throw new Error('Inicia sesión como administrador');
   return token;
 }
@@ -959,7 +986,34 @@ async function createEmployeeDirectSupabase(payload: {
   const cleanEmail = payload.email.trim().toLowerCase();
   const cleanName = payload.nombre.trim();
 
-  // Ephemeral client with persistSession: false keeps the admin's active session intact
+  // Ensure token is fresh before invoking SECURITY DEFINER RPC
+  await getAccessToken();
+
+  // Attempt 1: Server-side PostgreSQL RPC (no SMTP rate limits, auto-confirmed, orphan-safe)
+  const {data: rpcUid, error: directRpcErr} = await sb.rpc('crear_o_vincular_empleado_yabi', {
+    p_empresa_id: payload.empresaId,
+    p_nombre: cleanName,
+    p_email: cleanEmail,
+    p_password: payload.pass,
+    p_rol: payload.rol,
+  });
+
+  if (!directRpcErr && typeof rpcUid === 'string' && rpcUid) {
+    return rpcUid;
+  }
+
+  if (directRpcErr) {
+    const msg = directRpcErr.message || '';
+    const isBusinessError =
+      /ya pertenece|solo administradores|no autorizado|rol inv[áa]lido|contrase[ñn]a|no existe|iniciar sesi[óo]n|requeridos/i.test(
+        msg
+      );
+    if (isBusinessError) {
+      throw new Error(msg);
+    }
+  }
+
+  // Attempt 2: Ephemeral auth.signUp fallback (keeps admin session intact) + registrar_empleado_yabi
   const ephemeral = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       persistSession: false,
@@ -977,8 +1031,16 @@ async function createEmployeeDirectSupabase(payload: {
   });
 
   if (signUpErr) {
-    if (/already registered|already exists/i.test(signUpErr.message)) {
-      throw new Error('Ese correo ya está registrado en Supabase. Usa otro correo.');
+    const lower = (signUpErr.message || '').toLowerCase();
+    if (lower.includes('already registered') || lower.includes('already exists')) {
+      throw new Error(
+        'Ese correo ya existe en Supabase Auth. Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) para vincularlo automáticamente o usa otro correo.'
+      );
+    }
+    if (lower.includes('rate limit') || lower.includes('confirmation email') || lower.includes('smtp')) {
+      throw new Error(
+        'Supabase limitó el envío de correos de registro. Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) en Supabase para crear empleados directamente sin límite de correos.'
+      );
     }
     throw new Error(signUpErr.message || 'No se pudo registrar el correo del empleado');
   }
@@ -988,7 +1050,9 @@ async function createEmployeeDirectSupabase(payload: {
     throw new Error('Supabase no devolvió el ID del empleado creado.');
   }
   if (Array.isArray(signUpData.user?.identities) && signUpData.user.identities.length === 0) {
-    throw new Error('Ese correo ya existe en Supabase Auth. Usa otro correo.');
+    throw new Error(
+      'Ese correo ya existe en Supabase Auth. Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) para vincularlo o usa otro correo.'
+    );
   }
 
   const {error: rpcErr} = await sb.rpc('registrar_empleado_yabi', {
@@ -1009,7 +1073,7 @@ async function createEmployeeDirectSupabase(payload: {
     });
     if (insertErr) {
       throw new Error(
-        'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas) en Supabase para guardar empleados directamente, o configura SUPABASE_SERVICE_ROLE_KEY en Render.'
+        'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) en Supabase para guardar empleados en el equipo.'
       );
     }
   }
@@ -1028,7 +1092,7 @@ export async function createEmployeeSupabase(payload: {
     try {
       const token = await getAccessToken();
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
+      const timeout = setTimeout(() => controller.abort(), 20000);
       const resp = await fetch(`${renderApiUrl}/api/employees`, {
         method: 'POST',
         headers: {
@@ -1049,8 +1113,11 @@ export async function createEmployeeSupabase(payload: {
       if (resp.ok && typeof data?.uid === 'string') {
         return data.uid;
       }
-      // Validation/auth errors (400/401/403/409) should surface directly; 5xx/non-JSON falls back to Supabase direct
-      if (resp.status >= 400 && resp.status < 500 && typeof data?.error === 'string') {
+      // Surface genuine validation/duplicate/permission errors; fall back on 401 stale token or 5xx/non-JSON
+      if (
+        (resp.status === 400 || resp.status === 403 || resp.status === 409) &&
+        typeof data?.error === 'string'
+      ) {
         throw new Error(data.error);
       }
     } catch (err: unknown) {

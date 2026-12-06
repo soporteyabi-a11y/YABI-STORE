@@ -34,6 +34,7 @@ import {
   subscribeEmpresasListSupabase,
   supabaseAuth,
   uploadImageToSupabaseStorage,
+  warmUpRenderApi,
   wipeCompanyOperationsSupabase,
   type AuthSessionUser,
 } from './supabaseDb';
@@ -781,6 +782,12 @@ export async function commitSaleCloud(
 ): Promise<void> {
   assertSupabaseConfigured();
   return commitSaleSupabase(empresaId, sale, updatedStocks, customerInfo);
+}
+
+export function warmUpBackendCloud(): void {
+  if (isSupabaseConfigured) {
+    warmUpRenderApi();
+  }
 }
 
 export async function createEmployeeCloud(payload: {

@@ -1232,6 +1232,12 @@ export default function App() {
     rol: 'admin' | 'vendedor' | 'bodega';
   }) => {
     if (userProfile && isOnline && isSupabaseConfigured) {
+      if (unlinkedAccount) {
+        const msg =
+          'Tu cuenta aún no está vinculada en Supabase. Pulsa "Activar cuenta ahora" arriba o ejecuta el SQL de Configuración → Copiar Solo Tablas (20 KB).';
+        notify(msg, 'error');
+        throw new Error(msg);
+      }
       try {
         const uid = await createEmployeeCloud({...payload, empresaId: empresa.id});
         const createdEmp: UserProfile = {
@@ -1629,8 +1635,8 @@ export default function App() {
     if (activeTab === 'suppliers') {
       downloadCSV(
         `yabi-proveedores-${dateTag}.csv`,
-        ['Empresa', 'NIT', 'Contacto', 'Teléfono', 'Categoría', 'Saldo'],
-        suppliers.map((s) => [s.empresa, s.nit, s.contacto, s.tel, s.cat, s.saldo])
+        ['Empresa', 'NIT', 'Contacto', 'Teléfono', 'Dirección', 'Categoría', 'Saldo'],
+        suppliers.map((s) => [s.empresa, s.nit, s.contacto, s.tel, s.dir || '', s.cat, s.saldo])
       );
       notify('Proveedores exportados en CSV', 'success');
       return;
@@ -2089,6 +2095,8 @@ export default function App() {
                   isSuperAdmin={!userProfile || userProfile.rol === 'superadmin'}
                   currentUserUid={userProfile?.uid}
                   isCloudConnected={dataSource === 'cloud'}
+                  unlinkedAccount={unlinkedAccount}
+                  onClaimOwner={handleClaimOwner}
                   onCreateEmployee={handleCreateEmployee}
                   onDeleteEmployee={handleDeleteEmployee}
                 />

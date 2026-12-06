@@ -39,6 +39,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [sNit, setSNit] = useState('');
   const [sContacto, setSContacto] = useState('');
   const [sTel, setSTel] = useState('');
+  const [sDir, setSDir] = useState('');
   const [sCat, setSCat] = useState('Ropa');
 
   const filteredCustomers = useMemo(() => {
@@ -59,7 +60,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       (s) =>
         s.empresa.toLowerCase().includes(q) ||
         s.nit.includes(q) ||
-        s.contacto.toLowerCase().includes(q)
+        s.contacto.toLowerCase().includes(q) ||
+        (s.dir || '').toLowerCase().includes(q)
     );
   }, [suppliers, search]);
 
@@ -75,6 +77,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     setSNit('');
     setSContacto('');
     setSTel('');
+    setSDir('');
     setSCat('Ropa');
     setModalOpen(true);
   };
@@ -97,6 +100,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
     setSNit(s.nit);
     setSContacto(s.contacto);
     setSTel(s.tel);
+    setSDir(s.dir || '');
     setSCat(s.cat);
     setModalOpen(true);
   };
@@ -123,6 +127,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         contacto: sContacto.trim() || 'Asesor comercial',
         email: editingSupplier ? editingSupplier.email : 'compras@proveedor.co',
         tel: sTel.trim() || '—',
+        dir: sDir.trim() || undefined,
         cat: sCat,
         plazo: editingSupplier ? editingSupplier.plazo : '30 días',
         saldo: editingSupplier ? editingSupplier.saldo : 0,
@@ -241,6 +246,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       <span className="font-mono">{s.nit}</span> · {s.contacto} · {s.cat}
+                      {s.dir ? ` · ${s.dir}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
@@ -359,6 +365,12 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     value={sTel}
                     onChange={(e) => setSTel(e.target.value)}
                     placeholder="Teléfono"
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                  />
+                  <input
+                    value={sDir}
+                    onChange={(e) => setSDir(e.target.value)}
+                    placeholder="Dirección"
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                   />
                 </>
