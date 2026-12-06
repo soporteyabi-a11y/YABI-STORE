@@ -24,7 +24,7 @@ app.use(
       }
       callback(new Error('Origen no permitido por CORS'));
     },
-    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   })
 );
@@ -184,6 +184,88 @@ app.post('/api/employees', requireAdminUser, async (req, res) => {
     }
 
     res.status(201).json({uid: targetUid});
+  } catch (err) {
+    res.status(500).json({error: err instanceof Error ? err.message : 'Error interno'});
+  }
+});
+
+// Editar cuenta de empleado (nombre, correo, rol y contraseña opcional)
+app.patch('/api/employees/:uid', requireAdminUser, async (req, res) => {
+  try {
+    const targetUid = String(req.params.uid || '').trim();
+    if (!targetUid) {
+      return res.status(400).json({error: 'UID requerido'});
+    }
+    const {nombre, email, rol, password} = req.body || {};
+    if (typeof nombre !== 'string' || !nombre.trim() || typeof email !== 'string' || !email.includes('@')) {
+      return res.status(400).json({error: 'Nombre y correo válido son requeridos'});
+    }
+    if (password !== undefined && password !== '' && (typeof password !== 'string' || password.length < 6)) {
+      return res.status(400).json({error: 'La nueva contraseña debe tener al menos 6 caracteres'});
+    }
+
+    const {data: targetProfile} = await supabaseAdmin
+      .from('usuarios')
+      .select('uid, empresa_id, rol, email')
+      .eq('uid', targetUid)
+      .maybeSingle();
+    if (!targetProfile) {
+      return res.status(404).json({error: 'Empleado no encontrado'});
+    }
+    if (req.yabiUser.rol !== 'superadmin' && targetProfile.empresa_id !== req.yabiUser.empresa_id) {
+      return res.status(403).json({error: 'No autorizado para editar este empleado'});
+    }
+    if (targetProfile.rol === 'superadmin' && targetUid !== req.yabiUser.uid) {
+      return res.status(403).json({error: 'No puedes editar la cuenta del propietario principal'});
+    }
+
+    const validRoles = ['admin', 'vendedor', 'bodega'];
+    let nextRol = targetProfile.rol;
+    if (targetProfile.rol !== 'superadmin' && targetUid !== req.yabiUser.uid && typeof rol === 'string') {
+      if (!validRoles.includes(rol)) {
+        return res.status(400).json({error: 'Rol inválido'});
+      }
+      nextRol = rol;
+    }
+
+    const cleanName = nombre.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail !== String(targetProfile.email || '').trim().toLowerCase()) {
+      const {data: clash} = await supabaseAdmin
+        .from('usuarios')
+        .select('uid')
+        .ilike('email', cleanEmail)
+        .neq('uid', targetUid)
+        .maybeSingle();
+      if (clash) {
+        return res.status(409).json({error: "Ese correo ya pertenece a otro usuario en YA'BI Store."});
+      }
+    }
+
+    const authPatch = {
+      email: cleanEmail,
+      email_confirm: true,
+      user_metadata: {nombre: cleanName},
+      ...(typeof password === 'string' && password.length >= 6 ? {password} : {}),
+    };
+    const {error: authErr} = await supabaseAdmin.auth.admin.updateUserById(targetUid, authPatch);
+    if (authErr) {
+      return res.status(400).json({error: authErr.message});
+    }
+
+    const {error: dbErr} = await supabaseAdmin
+      .from('usuarios')
+      .update({
+        nombre: cleanName,
+        email: cleanEmail,
+        rol: nextRol,
+      })
+      .eq('uid', targetUid);
+    if (dbErr) {
+      return res.status(400).json({error: dbErr.message});
+    }
+
+    res.json({updated: true, uid: targetUid, rol: nextRol});
   } catch (err) {
     res.status(500).json({error: err instanceof Error ? err.message : 'Error interno'});
   }

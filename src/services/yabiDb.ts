@@ -33,6 +33,7 @@ import {
   subscribeEmpresaRealtimeSupabase,
   subscribeEmpresasListSupabase,
   supabaseAuth,
+  updateEmployeeSupabase,
   uploadImageToSupabaseStorage,
   warmUpRenderApi,
   wipeCompanyOperationsSupabase,
@@ -799,6 +800,17 @@ export async function createEmployeeCloud(payload: {
 }): Promise<string> {
   assertSupabaseConfigured();
   return createEmployeeSupabase(payload);
+}
+
+export async function updateEmployeeCloud(payload: {
+  uid: string;
+  nombre: string;
+  email: string;
+  rol: UserProfile['rol'];
+  pass?: string;
+}): Promise<void> {
+  assertSupabaseConfigured();
+  return updateEmployeeSupabase(payload);
 }
 
 export async function deleteEmployeeCloud(uid: string): Promise<void> {

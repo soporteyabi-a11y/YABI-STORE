@@ -110,6 +110,7 @@ import {
   saveTicketCloud,
   subscribeEmpresaRealtime,
   subscribeEmpresasListCloud,
+  updateEmployeeCloud,
   wipeCompanyOperationsCloud,
   yabiAuth,
 } from './services/yabiDb';
@@ -1273,6 +1274,62 @@ export default function App() {
     notify('Empleado guardado en almacenamiento local', 'info');
   };
 
+  const handleUpdateEmployee = async (payload: {
+    uid: string;
+    nombre: string;
+    email: string;
+    rol: UserProfile['rol'];
+    pass?: string;
+  }) => {
+    const cleanName = payload.nombre.trim();
+    const cleanEmail = payload.email.trim().toLowerCase();
+    if (userProfile && isOnline && isSupabaseConfigured) {
+      if (unlinkedAccount) {
+        const msg =
+          'Tu cuenta aún no está vinculada en Supabase. Pulsa "Activar cuenta ahora" arriba o ejecuta el SQL de Configuración → Copiar Solo Tablas (20 KB).';
+        notify(msg, 'error');
+        throw new Error(msg);
+      }
+      try {
+        await updateEmployeeCloud({
+          uid: payload.uid,
+          nombre: cleanName,
+          email: cleanEmail,
+          rol: payload.rol,
+          pass: payload.pass,
+        });
+        setEmployees((prev) => {
+          const next = prev.map((e) =>
+            e.uid === payload.uid
+              ? {...e, nombre: cleanName, email: cleanEmail, rol: payload.rol}
+              : e
+          );
+          localStore.saveEmployees(next, empresa.id);
+          return next;
+        });
+        if (userProfile.uid === payload.uid) {
+          setUserProfile((prev) =>
+            prev ? {...prev, nombre: cleanName, email: cleanEmail} : prev
+          );
+        }
+        notify(`Datos actualizados para ${cleanName}`, 'success');
+        return;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Error al actualizar el empleado';
+        notify(msg, 'error');
+        throw err instanceof Error ? err : new Error(msg);
+      }
+    }
+    const next = employees.map((e) =>
+      e.uid === payload.uid
+        ? {...e, nombre: cleanName, email: cleanEmail, rol: payload.rol}
+        : e
+    );
+    setEmployees(next);
+    localStore.saveEmployees(next, empresa.id);
+    notify('Empleado actualizado en almacenamiento local', 'info');
+  };
+
   const handleDeleteEmployee = async (uid: string) => {
     if (userProfile && isOnline && isSupabaseConfigured) {
       try {
@@ -2098,6 +2155,7 @@ export default function App() {
                   unlinkedAccount={unlinkedAccount}
                   onClaimOwner={handleClaimOwner}
                   onCreateEmployee={handleCreateEmployee}
+                  onUpdateEmployee={handleUpdateEmployee}
                   onDeleteEmployee={handleDeleteEmployee}
                 />
               )}

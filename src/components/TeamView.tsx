@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Eye, EyeOff, Plus, ShieldCheck, Trash2, UserPlus, X} from 'lucide-react';
+import {Edit3, Eye, EyeOff, Plus, Save, ShieldCheck, Trash2, UserPlus, X} from 'lucide-react';
 import {warmUpBackendCloud} from '../services/yabiDb';
 import type {UserProfile} from '../types/yabi';
 
@@ -17,6 +17,13 @@ interface TeamViewProps {
     email: string;
     pass: string;
     rol: 'admin' | 'vendedor' | 'bodega';
+  }) => Promise<void>;
+  onUpdateEmployee: (payload: {
+    uid: string;
+    nombre: string;
+    email: string;
+    rol: UserProfile['rol'];
+    pass?: string;
   }) => Promise<void>;
   onDeleteEmployee: (uid: string) => Promise<void>;
 }
@@ -38,15 +45,17 @@ export const TeamView: React.FC<TeamViewProps> = ({
   unlinkedAccount = false,
   onClaimOwner,
   onCreateEmployee,
+  onUpdateEmployee,
   onDeleteEmployee,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState<UserProfile | null>(null);
   const [showAllEmpresas, setShowAllEmpresas] = useState(false);
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [rol, setRol] = useState<'admin' | 'vendedor' | 'bodega'>('vendedor');
+  const [rol, setRol] = useState<UserProfile['rol']>('vendedor');
   const [submitting, setSubmitting] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -64,6 +73,28 @@ export const TeamView: React.FC<TeamViewProps> = ({
         )
       : employees;
 
+  const openCreateModal = () => {
+    setEditingEmployee(null);
+    setNombre('');
+    setEmail('');
+    setPass('');
+    setShowPass(false);
+    setRol('vendedor');
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (emp: UserProfile) => {
+    setEditingEmployee(emp);
+    setNombre(emp.nombre || '');
+    setEmail(emp.email || '');
+    setPass('');
+    setShowPass(false);
+    setRol(emp.rol);
+    setFormError(null);
+    setModalOpen(true);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -75,18 +106,33 @@ export const TeamView: React.FC<TeamViewProps> = ({
       setFormError('Ingresa un correo electrónico válido.');
       return;
     }
-    if (pass.length < 6) {
+    if (!editingEmployee && pass.length < 6) {
       setFormError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (editingEmployee && pass.length > 0 && pass.length < 6) {
+      setFormError('La nueva contraseña debe tener al menos 6 caracteres.');
       return;
     }
     setSubmitting(true);
     try {
-      await onCreateEmployee({
-        nombre: nombre.trim(),
-        email: email.trim(),
-        pass,
-        rol,
-      });
+      if (editingEmployee) {
+        await onUpdateEmployee({
+          uid: editingEmployee.uid,
+          nombre: nombre.trim(),
+          email: email.trim(),
+          rol,
+          ...(pass.length > 0 ? {pass} : {}),
+        });
+      } else {
+        await onCreateEmployee({
+          nombre: nombre.trim(),
+          email: email.trim(),
+          pass,
+          rol: rol === 'superadmin' ? 'admin' : rol,
+        });
+      }
+      setEditingEmployee(null);
       setNombre('');
       setEmail('');
       setPass('');
@@ -130,10 +176,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
         <button
           type="button"
-          onClick={() => {
-            setFormError(null);
-            setModalOpen(true);
-          }}
+          onClick={openCreateModal}
           className="min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
         >
           <UserPlus className="w-4 h-4" />
@@ -204,16 +247,31 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     </p>
                   </div>
 
-                  {!isSelf && emp.rol !== 'superadmin' && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteEmployee(emp.uid)}
-                      className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
-                      aria-label={`Eliminar cuenta de ${emp.nombre}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {(isSelf || emp.rol !== 'superadmin') && (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(emp)}
+                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-sky-600 dark:hover:text-[#00C8FF] hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                        aria-label={`Editar cuenta de ${emp.nombre}`}
+                        title="Editar empleado"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    {!isSelf && emp.rol !== 'superadmin' && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteEmployee(emp.uid)}
+                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                        aria-label={`Eliminar cuenta de ${emp.nombre}`}
+                        title="Eliminar empleado"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })
@@ -248,11 +306,14 @@ export const TeamView: React.FC<TeamViewProps> = ({
           <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                Crear cuenta de empleado
+                {editingEmployee ? 'Editar empleado' : 'Crear cuenta de empleado'}
               </h3>
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={() => {
+                  setEditingEmployee(null);
+                  setModalOpen(false);
+                }}
                 className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500"
               >
                 <X className="w-5 h-5" />
@@ -292,19 +353,19 @@ export const TeamView: React.FC<TeamViewProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Contraseña (mín. 6)
+                    {editingEmployee ? 'Nueva contraseña (opcional)' : 'Contraseña (mín. 6)'}
                   </label>
                   <div className="relative">
                     <input
-                      required
-                      minLength={6}
+                      required={!editingEmployee}
+                      minLength={editingEmployee ? undefined : 6}
                       type={showPass ? 'text' : 'password'}
                       value={pass}
                       onChange={(e) => setPass(e.target.value)}
-                      placeholder="••••••"
+                      placeholder={editingEmployee ? 'Dejar igual' : '••••••'}
                       className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
                     />
                     <button
@@ -322,10 +383,17 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     Rol
                   </label>
                   <select
+                    disabled={Boolean(
+                      editingEmployee &&
+                        (editingEmployee.uid === currentUserUid || editingEmployee.rol === 'superadmin')
+                    )}
                     value={rol}
-                    onChange={(e) => setRol(e.target.value as 'admin' | 'vendedor' | 'bodega')}
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                    onChange={(e) => setRol(e.target.value as UserProfile['rol'])}
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 disabled:opacity-60 text-sm text-slate-900 dark:text-white"
                   >
+                    {editingEmployee?.rol === 'superadmin' && (
+                      <option value="superadmin">Super Admin</option>
+                    )}
                     <option value="vendedor">Vendedor (POS)</option>
                     <option value="bodega">Bodega (Stock)</option>
                     <option value="admin">Administrador</option>
@@ -338,8 +406,14 @@ export const TeamView: React.FC<TeamViewProps> = ({
                 disabled={submitting}
                 className="w-full min-h-[46px] rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-2"
               >
-                <Plus className="w-4 h-4" />
-                {submitting ? 'Creando usuario…' : 'Crear cuenta'}
+                {editingEmployee ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                {editingEmployee
+                  ? submitting
+                    ? 'Guardando cambios…'
+                    : 'Guardar cambios'
+                  : submitting
+                  ? 'Creando usuario…'
+                  : 'Crear cuenta'}
               </button>
             </form>
           </div>

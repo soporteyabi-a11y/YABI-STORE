@@ -1135,6 +1135,103 @@ export async function createEmployeeSupabase(payload: {
   return createEmployeeDirectSupabase(payload);
 }
 
+export async function updateEmployeeSupabase(payload: {
+  uid: string;
+  nombre: string;
+  email: string;
+  rol: UserProfile['rol'];
+  pass?: string;
+}): Promise<void> {
+  const cleanName = payload.nombre.trim();
+  const cleanEmail = payload.email.trim().toLowerCase();
+  const cleanPass = payload.pass && payload.pass.length > 0 ? payload.pass : undefined;
+
+  if (renderApiUrl) {
+    try {
+      const token = await getAccessToken();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20000);
+      const resp = await fetch(
+        `${renderApiUrl}/api/employees/${encodeURIComponent(payload.uid)}`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            nombre: cleanName,
+            email: cleanEmail,
+            rol: payload.rol,
+            ...(cleanPass ? {password: cleanPass} : {}),
+          }),
+          signal: controller.signal,
+        }
+      ).finally(() => clearTimeout(timeout));
+
+      const data = await parseJsonSafe(resp);
+      if (resp.ok) return;
+      if (
+        (resp.status === 400 || resp.status === 403 || resp.status === 404 || resp.status === 409) &&
+        typeof data?.error === 'string'
+      ) {
+        throw new Error(data.error);
+      }
+    } catch (err: unknown) {
+      if (
+        err instanceof Error &&
+        !/Failed to fetch|NetworkError|AbortError|Load failed|CORS|Unexpected token/i.test(
+          err.message
+        )
+      ) {
+        throw err;
+      }
+    }
+  }
+
+  const sb = getClient();
+  await getAccessToken();
+  const {error: rpcErr} = await sb.rpc('actualizar_empleado_yabi', {
+    p_uid: payload.uid,
+    p_nombre: cleanName,
+    p_email: cleanEmail,
+    p_rol: payload.rol,
+    p_password: cleanPass || null,
+  });
+
+  if (!rpcErr) return;
+
+  const msg = rpcErr.message || '';
+  const isBusinessError =
+    /ya pertenece|ya est[áa] en uso|solo administradores|no autorizado|rol inv[áa]lido|contrase[ñn]a|no encontrado|propietario principal|requeridos/i.test(
+      msg
+    );
+  if (isBusinessError) {
+    throw new Error(msg);
+  }
+
+  if (cleanPass) {
+    throw new Error(
+      'Para cambiar la contraseña de un empleado desde aquí, ejecuta primero el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) en Supabase.'
+    );
+  }
+
+  const {error: updErr} = await sb
+    .from('usuarios')
+    .update({
+      nombre: cleanName,
+      email: cleanEmail,
+      rol: payload.rol,
+    })
+    .eq('uid', payload.uid);
+  if (updErr) {
+    throw new Error(
+      updErr.message ||
+        'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) para editar empleados en Supabase.'
+    );
+  }
+}
+
 export async function deleteEmployeeSupabase(uid: string): Promise<void> {
   if (renderApiUrl) {
     try {

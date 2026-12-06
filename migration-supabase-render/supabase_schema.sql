@@ -881,6 +881,127 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.crear_o_vincular_empleado_yabi(TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.actualizar_empleado_yabi(
+  p_uid UUID,
+  p_nombre TEXT,
+  p_email TEXT,
+  p_rol TEXT DEFAULT NULL,
+  p_password TEXT DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, extensions
+AS $$
+DECLARE
+  v_caller_uid UUID := auth.uid();
+  v_caller_rol TEXT;
+  v_caller_emp TEXT;
+  v_target_rol TEXT;
+  v_target_emp TEXT;
+  v_target_email TEXT;
+  v_clean_name TEXT := NULLIF(trim(COALESCE(p_nombre, '')), '');
+  v_clean_email TEXT := lower(NULLIF(trim(COALESCE(p_email, '')), ''));
+  v_new_rol TEXT;
+  v_encrypted_pass TEXT;
+BEGIN
+  IF v_caller_uid IS NULL THEN
+    RAISE EXCEPTION 'Debes iniciar sesión como administrador para editar empleados.';
+  END IF;
+
+  SELECT rol, empresa_id INTO v_caller_rol, v_caller_emp
+  FROM public.usuarios
+  WHERE uid = v_caller_uid
+  LIMIT 1;
+
+  IF v_caller_rol IS NULL OR v_caller_rol NOT IN ('superadmin', 'admin') THEN
+    RAISE EXCEPTION 'Solo administradores pueden editar cuentas de equipo.';
+  END IF;
+
+  SELECT rol, empresa_id, lower(trim(email))
+  INTO v_target_rol, v_target_emp, v_target_email
+  FROM public.usuarios
+  WHERE uid = p_uid
+  LIMIT 1;
+
+  IF v_target_rol IS NULL THEN
+    RAISE EXCEPTION 'Empleado no encontrado.';
+  END IF;
+
+  IF v_caller_rol <> 'superadmin' AND v_target_emp IS DISTINCT FROM v_caller_emp THEN
+    RAISE EXCEPTION 'No autorizado para editar empleados de otra empresa.';
+  END IF;
+
+  IF v_target_rol = 'superadmin' AND p_uid <> v_caller_uid THEN
+    RAISE EXCEPTION 'No puedes modificar la cuenta del propietario principal.';
+  END IF;
+
+  IF v_clean_name IS NULL OR v_clean_email IS NULL OR v_clean_email NOT LIKE '%@%.%' THEN
+    RAISE EXCEPTION 'Nombre y correo válido son requeridos.';
+  END IF;
+
+  IF v_target_rol = 'superadmin' THEN
+    v_new_rol := 'superadmin';
+  ELSIF p_uid = v_caller_uid THEN
+    v_new_rol := v_target_rol;
+  ELSE
+    v_new_rol := COALESCE(NULLIF(trim(COALESCE(p_rol, '')), ''), v_target_rol);
+    IF v_new_rol NOT IN ('admin', 'vendedor', 'bodega') THEN
+      RAISE EXCEPTION 'Rol inválido para empleado.';
+    END IF;
+  END IF;
+
+  IF v_clean_email IS DISTINCT FROM v_target_email THEN
+    IF EXISTS (
+      SELECT 1 FROM public.usuarios WHERE lower(trim(email)) = v_clean_email AND uid <> p_uid
+    ) THEN
+      RAISE EXCEPTION 'Ese correo ya pertenece a otro usuario en YA''BI Store.';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM auth.users WHERE lower(trim(COALESCE(email, ''))) = v_clean_email AND id <> p_uid
+    ) THEN
+      RAISE EXCEPTION 'Ese correo ya está en uso en Supabase Auth.';
+    END IF;
+  END IF;
+
+  IF p_password IS NOT NULL AND length(p_password) > 0 THEN
+    IF length(p_password) < 6 THEN
+      RAISE EXCEPTION 'La nueva contraseña debe tener al menos 6 caracteres.';
+    END IF;
+    v_encrypted_pass := crypt(p_password, gen_salt('bf'));
+  END IF;
+
+  BEGIN
+    UPDATE auth.users
+    SET email = v_clean_email,
+        email_confirmed_at = COALESCE(email_confirmed_at, now()),
+        encrypted_password = COALESCE(v_encrypted_pass, encrypted_password),
+        raw_user_meta_data = COALESCE(raw_user_meta_data, '{}'::jsonb) || jsonb_build_object('nombre', v_clean_name),
+        updated_at = now()
+    WHERE id = p_uid;
+
+    IF v_clean_email IS DISTINCT FROM v_target_email THEN
+      UPDATE auth.identities
+      SET identity_data = COALESCE(identity_data, '{}'::jsonb) || jsonb_build_object('email', v_clean_email),
+          updated_at = now()
+      WHERE user_id = p_uid AND provider = 'email';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF v_encrypted_pass IS NOT NULL THEN
+      RAISE EXCEPTION 'No se pudo actualizar la contraseña por permisos de Auth.';
+    END IF;
+  END;
+
+  UPDATE public.usuarios
+  SET nombre = v_clean_name,
+      email = v_clean_email,
+      rol = v_new_rol
+  WHERE uid = p_uid;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.actualizar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
 -- ============================================================================
 -- Row Level Security (RLS) Multi-Empresa
 -- ============================================================================
