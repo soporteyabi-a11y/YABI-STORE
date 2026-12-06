@@ -39,7 +39,10 @@ import {
   warmUpRenderApi,
   wipeCompanyOperationsSupabase,
   type AuthSessionUser,
+  type ChangeSaleStatusResult,
+  type SaleStockDelta,
 } from './supabaseDb';
+export type {ChangeSaleStatusResult, SaleStockDelta};
 import {
   DEMO_BANNER_IDS,
   DEMO_BANNER_TITLES,
@@ -261,6 +264,7 @@ export type OfflineQueueItem =
       restock: boolean;
       motivo?: string;
       updatedStocks?: {id: string; stock: number}[];
+      stockDeltas?: SaleStockDelta[];
     }
   | {id: string; empresaId: string; type: 'saveProduct'; product: Product}
   | {id: string; empresaId: string; type: 'deleteProduct'; productId: string}
@@ -664,7 +668,8 @@ export async function flushOfflineQueueCloud(): Promise<number> {
           {...op.sale, pendingSync: false},
           op.restock,
           op.motivo,
-          op.updatedStocks
+          op.updatedStocks,
+          op.stockDeltas
         );
       } else if (op.type === 'saveProduct') {
         await saveProductSupabase(op.empresaId, op.product);
@@ -708,10 +713,11 @@ export async function changeSaleStatusCloud(
   sale: Sale,
   restock: boolean,
   motivo?: string,
-  updatedStocks?: {id: string; stock: number}[]
-): Promise<void> {
+  updatedStocks?: {id: string; stock: number}[],
+  stockDeltas?: SaleStockDelta[]
+): Promise<ChangeSaleStatusResult> {
   assertSupabaseConfigured();
-  return changeSaleStatusSupabase(empresaId, sale, restock, motivo, updatedStocks);
+  return changeSaleStatusSupabase(empresaId, sale, restock, motivo, updatedStocks, stockDeltas);
 }
 
 export async function saveTicketCloud(ticket: SupportTicket): Promise<void> {

@@ -503,11 +503,14 @@ AS $$
 DECLARE
   v_uid UUID := auth.uid();
   v_sale RECORD;
-  v_was_returned BOOLEAN;
   v_will_be_returned BOOLEAN;
   v_should_restock BOOLEAN;
+  v_prev_restocked BOOLEAN;
   v_item JSONB;
   v_prod_id TEXT;
+  v_sku TEXT;
+  v_nombre TEXT;
+  v_target_prod_id TEXT;
   v_qty INTEGER;
   v_clean_motivo TEXT := NULLIF(trim(COALESCE(p_motivo, '')), '');
 BEGIN
@@ -528,51 +531,107 @@ BEGIN
     RAISE EXCEPTION 'Orden no encontrada';
   END IF;
 
-  v_was_returned := v_sale.estado IN ('Cancelada', 'Devuelta');
   v_will_be_returned := p_nuevo_estado IN ('Cancelada', 'Devuelta');
+  v_prev_restocked := COALESCE(v_sale.stock_reingresado, false);
   v_should_restock := CASE
-    WHEN p_nuevo_estado = 'Cancelada' THEN true
+    WHEN p_nuevo_estado = 'Cancelada' THEN COALESCE(p_reingresar_stock, true)
     WHEN p_nuevo_estado = 'Devuelta' THEN COALESCE(p_reingresar_stock, true)
     ELSE false
   END;
 
-  IF NOT v_was_returned AND v_will_be_returned AND v_should_restock AND COALESCE(v_sale.stock_reingresado, false) IS NOT TRUE THEN
+  IF v_will_be_returned AND v_should_restock AND NOT v_prev_restocked THEN
     IF jsonb_typeof(COALESCE(v_sale.items, '[]'::jsonb)) = 'array' AND jsonb_array_length(COALESCE(v_sale.items, '[]'::jsonb)) > 0 THEN
       FOR v_item IN SELECT * FROM jsonb_array_elements(v_sale.items)
       LOOP
-        v_prod_id := NULLIF(trim(COALESCE(v_item->>'productoId', '')), '');
+        v_prod_id := NULLIF(trim(COALESCE(v_item->>'productoId', v_item->>'id', '')), '');
+        v_sku := NULLIF(trim(COALESCE(v_item->>'sku', '')), '');
+        v_nombre := NULLIF(trim(COALESCE(v_item->>'nombre', '')), '');
         v_qty := GREATEST(0, COALESCE((v_item->>'qty')::integer, 0));
-        IF v_prod_id IS NOT NULL AND v_qty > 0 THEN
+        v_target_prod_id := NULL;
+
+        IF v_prod_id IS NOT NULL THEN
+          SELECT id INTO v_target_prod_id FROM public.productos WHERE id = v_prod_id AND empresa_id = p_empresa_id LIMIT 1;
+        END IF;
+        IF v_target_prod_id IS NULL AND v_sku IS NOT NULL THEN
+          SELECT id INTO v_target_prod_id FROM public.productos WHERE empresa_id = p_empresa_id AND lower(trim(sku)) = lower(v_sku) LIMIT 1;
+        END IF;
+        IF v_target_prod_id IS NULL AND v_nombre IS NOT NULL THEN
+          SELECT id INTO v_target_prod_id FROM public.productos WHERE empresa_id = p_empresa_id AND lower(trim(nombre)) = lower(v_nombre) LIMIT 1;
+        END IF;
+
+        IF v_target_prod_id IS NOT NULL AND v_qty > 0 THEN
           UPDATE public.productos
           SET stock = stock + v_qty,
               updated_at = now()
-          WHERE id = v_prod_id AND empresa_id = p_empresa_id;
+          WHERE id = v_target_prod_id AND empresa_id = p_empresa_id;
         END IF;
       END LOOP;
-    ELSIF v_sale.producto_id IS NOT NULL AND COALESCE(v_sale.qty, 0) > 0 THEN
-      UPDATE public.productos
-      SET stock = stock + v_sale.qty,
-          updated_at = now()
-      WHERE id = v_sale.producto_id AND empresa_id = p_empresa_id;
+    ELSE
+      v_qty := GREATEST(0, COALESCE(v_sale.qty, 0));
+      v_prod_id := NULLIF(trim(COALESCE(v_sale.producto_id, '')), '');
+      v_nombre := NULLIF(regexp_replace(trim(COALESCE(v_sale.producto, '')), '\s*\(\+\d+\)$', ''), '');
+      v_target_prod_id := NULL;
+
+      IF v_prod_id IS NOT NULL THEN
+        SELECT id INTO v_target_prod_id FROM public.productos WHERE id = v_prod_id AND empresa_id = p_empresa_id LIMIT 1;
+      END IF;
+      IF v_target_prod_id IS NULL AND v_nombre IS NOT NULL THEN
+        SELECT id INTO v_target_prod_id FROM public.productos WHERE empresa_id = p_empresa_id AND lower(trim(nombre)) = lower(v_nombre) LIMIT 1;
+      END IF;
+
+      IF v_target_prod_id IS NOT NULL AND v_qty > 0 THEN
+        UPDATE public.productos
+        SET stock = stock + v_qty,
+            updated_at = now()
+        WHERE id = v_target_prod_id AND empresa_id = p_empresa_id;
+      END IF;
     END IF;
-  ELSIF v_was_returned AND NOT v_will_be_returned AND COALESCE(v_sale.stock_reingresado, false) IS TRUE THEN
+  ELSIF (NOT v_will_be_returned OR NOT v_should_restock) AND v_prev_restocked THEN
     IF jsonb_typeof(COALESCE(v_sale.items, '[]'::jsonb)) = 'array' AND jsonb_array_length(COALESCE(v_sale.items, '[]'::jsonb)) > 0 THEN
       FOR v_item IN SELECT * FROM jsonb_array_elements(v_sale.items)
       LOOP
-        v_prod_id := NULLIF(trim(COALESCE(v_item->>'productoId', '')), '');
+        v_prod_id := NULLIF(trim(COALESCE(v_item->>'productoId', v_item->>'id', '')), '');
+        v_sku := NULLIF(trim(COALESCE(v_item->>'sku', '')), '');
+        v_nombre := NULLIF(trim(COALESCE(v_item->>'nombre', '')), '');
         v_qty := GREATEST(0, COALESCE((v_item->>'qty')::integer, 0));
-        IF v_prod_id IS NOT NULL AND v_qty > 0 THEN
+        v_target_prod_id := NULL;
+
+        IF v_prod_id IS NOT NULL THEN
+          SELECT id INTO v_target_prod_id FROM public.productos WHERE id = v_prod_id AND empresa_id = p_empresa_id LIMIT 1;
+        END IF;
+        IF v_target_prod_id IS NULL AND v_sku IS NOT NULL THEN
+          SELECT id INTO v_target_prod_id FROM public.productos WHERE empresa_id = p_empresa_id AND lower(trim(sku)) = lower(v_sku) LIMIT 1;
+        END IF;
+        IF v_target_prod_id IS NULL AND v_nombre IS NOT NULL THEN
+          SELECT id INTO v_target_prod_id FROM public.productos WHERE empresa_id = p_empresa_id AND lower(trim(nombre)) = lower(v_nombre) LIMIT 1;
+        END IF;
+
+        IF v_target_prod_id IS NOT NULL AND v_qty > 0 THEN
           UPDATE public.productos
           SET stock = GREATEST(0, stock - v_qty),
               updated_at = now()
-          WHERE id = v_prod_id AND empresa_id = p_empresa_id;
+          WHERE id = v_target_prod_id AND empresa_id = p_empresa_id;
         END IF;
       END LOOP;
-    ELSIF v_sale.producto_id IS NOT NULL AND COALESCE(v_sale.qty, 0) > 0 THEN
-      UPDATE public.productos
-      SET stock = GREATEST(0, stock - v_sale.qty),
-          updated_at = now()
-      WHERE id = v_sale.producto_id AND empresa_id = p_empresa_id;
+    ELSE
+      v_qty := GREATEST(0, COALESCE(v_sale.qty, 0));
+      v_prod_id := NULLIF(trim(COALESCE(v_sale.producto_id, '')), '');
+      v_nombre := NULLIF(regexp_replace(trim(COALESCE(v_sale.producto, '')), '\s*\(\+\d+\)$', ''), '');
+      v_target_prod_id := NULL;
+
+      IF v_prod_id IS NOT NULL THEN
+        SELECT id INTO v_target_prod_id FROM public.productos WHERE id = v_prod_id AND empresa_id = p_empresa_id LIMIT 1;
+      END IF;
+      IF v_target_prod_id IS NULL AND v_nombre IS NOT NULL THEN
+        SELECT id INTO v_target_prod_id FROM public.productos WHERE empresa_id = p_empresa_id AND lower(trim(nombre)) = lower(v_nombre) LIMIT 1;
+      END IF;
+
+      IF v_target_prod_id IS NOT NULL AND v_qty > 0 THEN
+        UPDATE public.productos
+        SET stock = GREATEST(0, stock - v_qty),
+            updated_at = now()
+        WHERE id = v_target_prod_id AND empresa_id = p_empresa_id;
+      END IF;
     END IF;
   END IF;
 
@@ -583,8 +642,7 @@ BEGIN
         ELSE NULL
       END,
       stock_reingresado = CASE
-        WHEN NOT v_was_returned AND v_will_be_returned THEN v_should_restock
-        WHEN v_was_returned AND v_will_be_returned THEN COALESCE(stock_reingresado, false)
+        WHEN v_will_be_returned THEN v_should_restock
         ELSE false
       END
   WHERE id = p_venta_id AND empresa_id = p_empresa_id;

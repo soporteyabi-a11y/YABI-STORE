@@ -149,6 +149,22 @@ function mapBanner(row: Record<string, unknown>): StoreBanner {
 }
 
 function mapSale(row: Record<string, unknown>): Sale {
+  const rawNotas = row.notas ? String(row.notas) : '';
+  const retMatch = rawNotas.match(/\[RET:([01])(?:\|([^\]]*))?\]/);
+  const cleanNotas = rawNotas.replace(/\s*\[RET:[01](?:\|[^\]]*)?\]/g, '').trim();
+  const hasStockCol =
+    row.stock_reingresado !== undefined && row.stock_reingresado !== null;
+  const stockReingresado = hasStockCol
+    ? Boolean(row.stock_reingresado)
+    : retMatch
+    ? retMatch[1] === '1'
+    : false;
+  const motivoDevolucion = row.motivo_devolucion
+    ? String(row.motivo_devolucion)
+    : retMatch && retMatch[2]
+    ? retMatch[2].trim()
+    : undefined;
+
   return {
     id: String(row.id),
     orden: String(row.orden || ''),
@@ -166,12 +182,12 @@ function mapSale(row: Record<string, unknown>): Sale {
     fecha: String(row.fecha || '').slice(0, 10),
     hora: row.hora ? String(row.hora) : undefined,
     estado: (row.estado as Sale['estado']) || 'Pagada',
-    motivoDevolucion: row.motivo_devolucion ? String(row.motivo_devolucion) : undefined,
-    stockReingresado: Boolean(row.stock_reingresado),
+    motivoDevolucion,
+    stockReingresado,
     transportadora: row.transportadora ? String(row.transportadora) : undefined,
     guia: row.guia ? String(row.guia) : undefined,
     vendedor: row.vendedor ? String(row.vendedor) : undefined,
-    notas: row.notas ? String(row.notas) : undefined,
+    notas: cleanNotas || undefined,
     origen: (row.origen as Sale['origen']) || 'POS',
   };
 }
@@ -652,8 +668,29 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   };
 }
 
+export interface SaleStockDelta {
+  productoId?: string;
+  sku?: string;
+  nombre?: string;
+  delta: number;
+}
+
+export interface ChangeSaleStatusResult {
+  downgradedToCancel?: boolean;
+  effectiveEstado: Sale['estado'];
+  motivo?: string;
+  stockReingresado: boolean;
+}
+
+function stripReturnTagFromNotas(notas?: string): string {
+  return String(notas || '')
+    .replace(/\s*\[RET:[01](?:\|[^\]]*)?\]/g, '')
+    .trim();
+}
+
 export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<void> {
   const sb = getClient();
+  const cleanNotas = stripReturnTagFromNotas(sale.notas);
   const baseRow = {
     id: sale.id,
     empresa_id: empresaId,
@@ -675,7 +712,7 @@ export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<v
     transportadora: sale.transportadora || null,
     guia: sale.guia || null,
     vendedor: sale.vendedor || null,
-    notas: sale.notas || null,
+    notas: cleanNotas || null,
     origen: sale.origen || 'POS',
   };
   const {error} = await sb.from('ventas').upsert({
@@ -685,7 +722,16 @@ export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<v
   });
   if (error) {
     if (/motivo_devolucion|stock_reingresado/i.test(error.message || '')) {
-      const {error: fallbackErr} = await sb.from('ventas').upsert(baseRow);
+      const isReturned = sale.estado === 'Cancelada' || sale.estado === 'Devuelta';
+      const safeMotivo = (sale.motivoDevolucion || '').replace(/\]/g, ')').trim();
+      const retTag = isReturned
+        ? `[RET:${sale.stockReingresado ? '1' : '0'}${safeMotivo ? `|${safeMotivo}` : ''}]`
+        : '';
+      const fallbackNotas = [cleanNotas, retTag].filter(Boolean).join(' ') || null;
+      const {error: fallbackErr} = await sb.from('ventas').upsert({
+        ...baseRow,
+        notas: fallbackNotas,
+      });
       if (fallbackErr) throw fallbackErr;
       return;
     }
@@ -698,18 +744,29 @@ export async function changeSaleStatusSupabase(
   sale: Sale,
   restock: boolean,
   motivo?: string,
-  updatedStocks?: {id: string; stock: number}[]
-): Promise<void> {
+  updatedStocks?: {id: string; stock: number}[],
+  stockDeltas?: SaleStockDelta[]
+): Promise<ChangeSaleStatusResult> {
   const sb = getClient();
+  const isReturned = sale.estado === 'Cancelada' || sale.estado === 'Devuelta';
+  const effectiveRestock = isReturned ? restock : false;
+
   const {error: rpcErr} = await sb.rpc('cambiar_estado_venta_yabi', {
     p_empresa_id: empresaId,
     p_venta_id: sale.id,
     p_nuevo_estado: sale.estado,
-    p_reingresar_stock: restock,
+    p_reingresar_stock: effectiveRestock,
     p_motivo: motivo || null,
   });
 
-  if (!rpcErr) return;
+  if (!rpcErr) {
+    return {
+      downgradedToCancel: false,
+      effectiveEstado: sale.estado,
+      motivo: isReturned ? motivo || sale.motivoDevolucion : undefined,
+      stockReingresado: effectiveRestock,
+    };
+  }
 
   const msg = rpcErr.message || '';
   const missingRpc =
@@ -718,17 +775,150 @@ export async function changeSaleStatusSupabase(
     throw rpcErr;
   }
 
-  await saveSaleSupabase(empresaId, sale);
-  if (updatedStocks && updatedStocks.length > 0) {
-    await Promise.all(
-      updatedStocks.map((st) =>
-        sb
+  // Fallback for databases that have not executed the latest SQL RPC yet:
+  // 1) Check current DB sale row so stock deltas remain idempotent.
+  const {data: currentSaleRow, error: curSaleErr} = await sb
+    .from('ventas')
+    .select('*')
+    .eq('id', sale.id)
+    .eq('empresa_id', empresaId)
+    .maybeSingle();
+  if (curSaleErr) throw curSaleErr;
+
+  const currentSale = currentSaleRow
+    ? mapSale(currentSaleRow as Record<string, unknown>)
+    : null;
+  const dbAlreadyRestocked = Boolean(currentSale?.stockReingresado);
+  const needsDbRestock = isReturned && effectiveRestock && !dbAlreadyRestocked;
+  const needsDbDeduct = (!isReturned || !effectiveRestock) && dbAlreadyRestocked;
+
+  // 2) Update productos BEFORE ventas so Realtime hydrate() on ventas never sees stale stock.
+  if (needsDbRestock || needsDbDeduct) {
+    const sign = needsDbRestock ? 1 : -1;
+    const rawItems: {
+      productoId?: string;
+      sku?: string;
+      nombre?: string;
+      qty: number;
+    }[] =
+      stockDeltas && stockDeltas.length > 0
+        ? stockDeltas.map((d) => ({
+            productoId: d.productoId,
+            sku: d.sku,
+            nombre: d.nombre,
+            qty: Math.abs(d.delta),
+          }))
+        : sale.items && sale.items.length > 0
+        ? sale.items.map((it) => ({
+            productoId: it.productoId,
+            sku: it.sku,
+            nombre: it.nombre,
+            qty: Number(it.qty || 0),
+          }))
+        : [
+            {
+              productoId: sale.productoId || undefined,
+              sku: undefined,
+              nombre: sale.producto
+                ? sale.producto.replace(/\s*\(\+\d+\)$/, '').trim()
+                : undefined,
+              qty: Number(sale.qty || 0),
+            },
+          ];
+
+    const {data: dbProds, error: prodListErr} = await sb
+      .from('productos')
+      .select('id, sku, nombre, stock')
+      .eq('empresa_id', empresaId);
+    if (prodListErr) throw prodListErr;
+
+    const prodRows = (dbProds || []) as {
+      id: string;
+      sku?: string | null;
+      nombre?: string | null;
+      stock?: number | null;
+    }[];
+
+    const deltaByProdId = new Map<string, number>();
+    for (const item of rawItems) {
+      if (!item.qty || item.qty <= 0) continue;
+      const pid = (item.productoId || '').trim();
+      const sku = (item.sku || '').trim().toLowerCase();
+      const nom = (item.nombre || '').trim().toLowerCase();
+
+      const matched =
+        (pid ? prodRows.find((r) => r.id === pid) : undefined) ||
+        (sku ? prodRows.find((r) => (r.sku || '').trim().toLowerCase() === sku) : undefined) ||
+        (nom ? prodRows.find((r) => (r.nombre || '').trim().toLowerCase() === nom) : undefined);
+
+      if (matched) {
+        deltaByProdId.set(
+          matched.id,
+          (deltaByProdId.get(matched.id) || 0) + sign * item.qty
+        );
+      }
+    }
+
+    if (deltaByProdId.size > 0) {
+      for (const [prodId, delta] of deltaByProdId.entries()) {
+        const row = prodRows.find((r) => r.id === prodId);
+        if (!row) continue;
+        const nextStock = Math.max(0, Number(row.stock || 0) + delta);
+        const {error: updProdErr} = await sb
+          .from('productos')
+          .update({stock: nextStock, updated_at: new Date().toISOString()})
+          .eq('id', prodId)
+          .eq('empresa_id', empresaId);
+        if (updProdErr) throw updProdErr;
+      }
+    } else if (updatedStocks && updatedStocks.length > 0) {
+      for (const st of updatedStocks) {
+        const {error: updProdErr} = await sb
           .from('productos')
           .update({stock: Math.max(0, st.stock), updated_at: new Date().toISOString()})
           .eq('id', st.id)
-          .eq('empresa_id', empresaId)
-      )
-    );
+          .eq('empresa_id', empresaId);
+        if (updProdErr) throw updProdErr;
+      }
+    }
+  }
+
+  // 3) Save ventas row; if old ventas_estado_check rejects 'Devuelta', save cleanly as 'Cancelada'.
+  const saleToPersist: Sale = {
+    ...sale,
+    motivoDevolucion: isReturned ? motivo || sale.motivoDevolucion : undefined,
+    stockReingresado: effectiveRestock,
+  };
+
+  try {
+    await saveSaleSupabase(empresaId, saleToPersist);
+    return {
+      downgradedToCancel: false,
+      effectiveEstado: saleToPersist.estado,
+      motivo: saleToPersist.motivoDevolucion,
+      stockReingresado: effectiveRestock,
+    };
+  } catch (saveErr: unknown) {
+    const saveMsg = saveErr instanceof Error ? saveErr.message : String(saveErr || '');
+    if (
+      saleToPersist.estado === 'Devuelta' &&
+      /check constraint|ventas_estado_check|23514/i.test(saveMsg)
+    ) {
+      const canceledFallback: Sale = {
+        ...saleToPersist,
+        estado: 'Cancelada',
+        motivoDevolucion:
+          saleToPersist.motivoDevolucion || 'Devolución registrada',
+      };
+      await saveSaleSupabase(empresaId, canceledFallback);
+      return {
+        downgradedToCancel: true,
+        effectiveEstado: 'Cancelada',
+        motivo: canceledFallback.motivoDevolucion,
+        stockReingresado: effectiveRestock,
+      };
+    }
+    throw saveErr;
   }
 }
 

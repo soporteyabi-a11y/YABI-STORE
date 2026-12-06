@@ -115,6 +115,7 @@ import {
   updateEmployeeCloud,
   wipeCompanyOperationsCloud,
   yabiAuth,
+  type SaleStockDelta,
 } from './services/yabiDb';
 import type {
   AppTab,
@@ -1092,44 +1093,102 @@ export default function App() {
   ) => {
     const prevSale = sales.find((s) => s.id === updatedSale.id);
     const statusChanged = Boolean(prevSale && prevSale.estado !== updatedSale.estado);
-    const wasReturned =
-      prevSale?.estado === 'Cancelada' || prevSale?.estado === 'Devuelta';
     const willBeReturned =
       updatedSale.estado === 'Cancelada' || updatedSale.estado === 'Devuelta';
-    const shouldRestock =
-      updatedSale.estado === 'Cancelada'
+    const prevRestocked = Boolean(prevSale?.stockReingresado);
+    const shouldRestock = willBeReturned
+      ? updatedSale.estado === 'Cancelada'
+        ? options?.restock ?? true
+        : options?.restock !== undefined
+        ? options.restock
+        : statusChanged
         ? true
-        : updatedSale.estado === 'Devuelta'
-        ? options?.restock !== false
-        : false;
+        : prevRestocked
+      : false;
+
+    const needsRestock = Boolean(
+      prevSale && willBeReturned && shouldRestock && !prevRestocked
+    );
+    const needsDeduct = Boolean(
+      prevSale && (!willBeReturned || !shouldRestock) && prevRestocked
+    );
+    const isStatusOrStockOp =
+      statusChanged || needsRestock || needsDeduct || (willBeReturned && options !== undefined);
 
     const nextSale: Sale = {...updatedSale};
     const updatedStocks: {id: string; stock: number}[] = [];
+    const stockDeltas: SaleStockDelta[] = [];
     let totalUnitsMoved = 0;
 
-    if (statusChanged && prevSale) {
-      const deltas = new Map<string, number>();
-      const lineItems =
+    if (prevSale && isStatusOrStockOp) {
+      const rawLineItems: {
+        productoId?: string;
+        sku?: string;
+        nombre?: string;
+        qty: number;
+      }[] =
         updatedSale.items && updatedSale.items.length > 0
-          ? updatedSale.items
-          : updatedSale.productoId
-          ? [{productoId: updatedSale.productoId, qty: updatedSale.qty}]
-          : [];
+          ? updatedSale.items.map((it) => {
+              const raw = it as {productoId?: string; id?: string; sku?: string; nombre?: string; qty: number};
+              return {
+                productoId: raw.productoId || raw.id || '',
+                sku: raw.sku,
+                nombre: raw.nombre,
+                qty: Number(raw.qty || 0),
+              };
+            })
+          : [
+              {
+                productoId: updatedSale.productoId || '',
+                nombre: updatedSale.producto
+                  ? updatedSale.producto.replace(/\s*\(\+\d+\)$/, '').trim()
+                  : undefined,
+                qty: Number(updatedSale.qty || 0),
+              },
+            ];
 
-      if (!wasReturned && willBeReturned && shouldRestock && !prevSale.stockReingresado) {
-        for (const item of lineItems) {
-          if (!item.productoId || item.qty <= 0) continue;
-          deltas.set(item.productoId, (deltas.get(item.productoId) || 0) + item.qty);
+      const findProductForLine = (item: {
+        productoId?: string;
+        sku?: string;
+        nombre?: string;
+      }) => {
+        const pid = (item.productoId || '').trim();
+        const sku = (item.sku || '').trim().toLowerCase();
+        const nom = (item.nombre || '').trim().toLowerCase();
+        return (
+          (pid ? products.find((p) => p.id === pid) : undefined) ||
+          (sku
+            ? products.find((p) => (p.sku || '').trim().toLowerCase() === sku)
+            : undefined) ||
+          (nom
+            ? products.find((p) => (p.nombre || '').trim().toLowerCase() === nom)
+            : undefined)
+        );
+      };
+
+      const deltaByLocalProdId = new Map<string, number>();
+
+      if (needsRestock || needsDeduct) {
+        const sign = needsRestock ? 1 : -1;
+        for (const item of rawLineItems) {
+          if (!item.qty || item.qty <= 0) continue;
+          const matched = findProductForLine(item);
+          const effectiveId = matched?.id || item.productoId || undefined;
+          stockDeltas.push({
+            productoId: effectiveId,
+            sku: matched?.sku || item.sku,
+            nombre: matched?.nombre || item.nombre,
+            delta: sign * item.qty,
+          });
+          if (matched) {
+            deltaByLocalProdId.set(
+              matched.id,
+              (deltaByLocalProdId.get(matched.id) || 0) + sign * item.qty
+            );
+          }
           totalUnitsMoved += item.qty;
         }
-        nextSale.stockReingresado = true;
-      } else if (wasReturned && !willBeReturned && prevSale.stockReingresado) {
-        for (const item of lineItems) {
-          if (!item.productoId || item.qty <= 0) continue;
-          deltas.set(item.productoId, (deltas.get(item.productoId) || 0) - item.qty);
-          totalUnitsMoved += item.qty;
-        }
-        nextSale.stockReingresado = false;
+        nextSale.stockReingresado = needsRestock;
       } else if (!willBeReturned) {
         nextSale.stockReingresado = false;
         nextSale.motivoDevolucion = undefined;
@@ -1139,9 +1198,9 @@ export default function App() {
         nextSale.motivoDevolucion = options.motivo;
       }
 
-      if (deltas.size > 0) {
+      if (deltaByLocalProdId.size > 0) {
         const nextProducts = products.map((p) => {
-          const delta = deltas.get(p.id);
+          const delta = deltaByLocalProdId.get(p.id);
           if (!delta) return p;
           const nextStock = Math.max(0, p.stock + delta);
           updatedStocks.push({id: p.id, stock: nextStock});
@@ -1156,41 +1215,60 @@ export default function App() {
     setSales(next);
     localStore.saveSales(next, empresa.id);
 
+    let cloudError = false;
+    let downgradedToCancel = false;
+
     if (userProfile) {
-      const enqueueOp = () => {
-        const queue = statusChanged
+      const enqueueOp = (saleForQueue: Sale) => {
+        const queue = isStatusOrStockOp
           ? localStore.enqueueOfflineOp({
               id: genId('OP'),
               empresaId: empresa.id,
               type: 'changeSaleStatus',
-              sale: nextSale,
+              sale: saleForQueue,
               restock: shouldRestock,
-              motivo: options?.motivo || nextSale.motivoDevolucion,
+              motivo: options?.motivo || saleForQueue.motivoDevolucion,
               updatedStocks,
+              stockDeltas,
             })
           : localStore.enqueueOfflineOp({
               id: genId('OP'),
               empresaId: empresa.id,
               type: 'saveSale',
-              sale: nextSale,
+              sale: saleForQueue,
             });
         setPendingSyncCount(queue.length);
       };
 
       if (isOnline && isSupabaseConfigured) {
         try {
-          if (statusChanged) {
-            await changeSaleStatusCloud(
+          if (isStatusOrStockOp) {
+            const res = await changeSaleStatusCloud(
               empresa.id,
               nextSale,
               shouldRestock,
               options?.motivo || nextSale.motivoDevolucion,
-              updatedStocks
+              updatedStocks,
+              stockDeltas
             );
+            if (res?.downgradedToCancel) {
+              downgradedToCancel = true;
+              const syncedSale: Sale = {
+                ...nextSale,
+                estado: 'Cancelada',
+                stockReingresado: res.stockReingresado,
+              };
+              const syncedSales = next.map((s) =>
+                s.id === syncedSale.id ? syncedSale : s
+              );
+              setSales(syncedSales);
+              localStore.saveSales(syncedSales, empresa.id);
+            }
           } else {
             await saveSaleCloud(empresa.id, nextSale);
           }
         } catch (err: unknown) {
+          cloudError = true;
           const msg = err instanceof Error ? err.message : '';
           if (/check constraint|ventas_estado_check|Devuelta/i.test(msg)) {
             notify(
@@ -1198,21 +1276,28 @@ export default function App() {
               'error'
             );
           }
-          enqueueOp();
+          enqueueOp(nextSale);
         }
       } else {
-        enqueueOp();
+        enqueueOp(nextSale);
       }
     }
 
-    if (statusChanged && !wasReturned && willBeReturned && totalUnitsMoved > 0) {
+    if (cloudError) {
       notify(
-        `Orden ${nextSale.orden} (${nextSale.estado}) · +${totalUnitsMoved} ud(s) devueltas al inventario`,
-        'success'
+        `No se pudo confirmar en la nube; la orden ${nextSale.orden} quedó en cola para sincronizar`,
+        'info'
       );
-    } else if (statusChanged && wasReturned && !willBeReturned && totalUnitsMoved > 0) {
+    } else if (needsRestock && totalUnitsMoved > 0) {
       notify(
-        `Orden ${nextSale.orden} reactivada (${nextSale.estado}) · -${totalUnitsMoved} ud(s) descontadas del inventario`,
+        downgradedToCancel
+          ? `Orden ${nextSale.orden} anulada (Cancelada) · +${totalUnitsMoved} ud(s) devueltas al inventario. Ejecuta el SQL de Configuración para guardar el estado "Devuelta".`
+          : `Orden ${nextSale.orden} (${nextSale.estado}) · +${totalUnitsMoved} ud(s) devueltas al inventario`,
+        downgradedToCancel ? 'info' : 'success'
+      );
+    } else if (needsDeduct && totalUnitsMoved > 0) {
+      notify(
+        `Orden ${nextSale.orden} (${nextSale.estado}) · -${totalUnitsMoved} ud(s) descontadas del inventario`,
         'info'
       );
     } else {

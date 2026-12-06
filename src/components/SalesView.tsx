@@ -362,6 +362,18 @@ export const SalesView: React.FC<SalesViewProps> = ({
                             Devolver
                           </button>
                         )}
+                        {(s.estado === 'Cancelada' || s.estado === 'Devuelta') &&
+                          !s.stockReingresado && (
+                            <button
+                              type="button"
+                              onClick={() => openReturnModal(s, s.estado === 'Cancelada' ? 'Cancelada' : 'Devuelta')}
+                              title="Reingresar unidades de esta orden al inventario"
+                              className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] hover:bg-emerald-500/20 text-xs font-semibold inline-flex items-center gap-1"
+                            >
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              Reingresar
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() => openTrackingModal(s)}
