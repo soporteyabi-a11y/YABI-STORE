@@ -1,5 +1,6 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {
+  ArrowDownRight,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -10,9 +11,11 @@ import {
   Minus,
   Phone,
   Plus,
+  RotateCcw,
   Search,
   Send,
   Share2,
+  ShieldCheck,
   ShoppingCart,
   Store,
   Truck,
@@ -35,6 +38,7 @@ import {
   calculateShippingQuote,
   getCitiesByDepartment,
   resolveCityEntry,
+  resolveShippingConfig,
 } from '../utils/shippingColombia';
 import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage} from './ProductImage';
@@ -282,6 +286,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   };
 
   const activeBanner = banners.find((b) => b.estado === 'Activo');
+  const shippingCfg = useMemo(() => resolveShippingConfig(empresa), [empresa]);
+  const featuredProduct = useMemo(() => {
+    const active = products.filter((p) => p.estado === 'Activo');
+    return active.find((p) => p.destacado) || active[0] || null;
+  }, [products]);
+  const scrollToSection = (sectionId: string) => {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({behavior: 'smooth', block: 'start'});
+    }
+  };
 
   const categoryOptions = useMemo<CategoryOption[]>(() => {
     const active = products.filter((p) => p.estado === 'Activo');
@@ -463,143 +479,316 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-24 lg:pb-8">
-      {/* Storefront Header Banner */}
-      <div className="relative overflow-hidden bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5 max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
-            {activeBanner
-              ? activeBanner.titulo
-              : 'Tienda Física & Catálogo en Línea · Stock en tiempo real'}
-          </p>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+    <div className="space-y-10 pb-24 lg:pb-12">
+      {/* Website Top Navigation Bar (3-zone contract) */}
+      <nav
+        aria-label="Navegación web de la tienda"
+        className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-8 pb-4 border-b border-slate-200/80 dark:border-[#0D1E35]"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <a
+            href="#web-inicio"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollToSection('web-inicio');
+            }}
+            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
+          >
             {empresa.nombre}
-          </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-300">
-            {activeBanner
-              ? activeBanner.subtitulo
-              : 'Compra en línea con envío nacional o recoge hoy mismo en nuestra tienda física.'}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#00C8FF]" />
-              Sede física: {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Colombia'}
-            </span>
-            {empresa.telefono && (
-              <a
-                href={`tel:${empresa.telefono.replace(/\s+/g, '')}`}
-                className="inline-flex items-center gap-1.5 font-mono hover:text-[#00E87C] transition-colors"
-              >
-                <Phone className="w-3.5 h-3.5 text-[#00E87C]" />
-                {empresa.telefono}
-              </a>
-            )}
-          </div>
+          </a>
 
-          {/* Customer Communication & Social Channels */}
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            {generalWaUrl && (
-              <a
-                href={generalWaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[36px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-[#00E87C] text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                <MessageCircle className="w-3.5 h-3.5" />
-                WhatsApp Directo
-              </a>
-            )}
-            {onSendCustomerSupport && (
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="md:hidden min-h-[40px] px-3.5 rounded-xl bg-slate-900 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold flex items-center gap-2 shrink-0 whitespace-nowrap"
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            <span>Carrito ({cartCount})</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-6 overflow-x-auto text-sm font-medium text-slate-600 dark:text-slate-300">
+          {[
+            {id: 'web-inicio', label: 'Inicio'},
+            {id: 'web-catalogo', label: 'Catálogo'},
+            {id: 'web-nosotros', label: 'Nosotros'},
+            {id: 'web-envios', label: 'Envíos'},
+            {id: 'web-contacto', label: 'Contacto'},
+          ].map((navItem) => (
+            <a
+              key={navItem.id}
+              href={`#${navItem.id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection(navItem.id);
+              }}
+              className="py-1.5 whitespace-nowrap shrink-0 hover:text-slate-900 dark:hover:text-[#00C8FF] hover:underline underline-offset-4 transition-colors"
+            >
+              {navItem.label}
+            </a>
+          ))}
+        </div>
+
+        <div className="hidden md:flex items-center shrink-0">
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="min-h-[42px] px-4 rounded-xl bg-slate-900 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold flex items-center justify-center gap-2.5 shrink-0 whitespace-nowrap"
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Carrito ({cartCount})</span>
+            <span className="font-mono tabular-nums opacity-90">{formatCOP(cartTotal)}</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <section id="web-inicio" className="scroll-mt-20 space-y-6">
+        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF]">
+                {activeBanner
+                  ? activeBanner.titulo
+                  : `Tienda Oficial · ${empresa.ciudad || 'Colombia'}`}
+              </p>
+              <h2 className="font-display text-2xl sm:text-4xl font-bold text-slate-900 dark:text-white tracking-tight leading-[1.12] [text-wrap:balance]">
+                {empresa.nombre}
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-[60ch]">
+                {activeBanner
+                  ? activeBanner.subtitulo
+                  : 'Compra en línea con stock verificado en tiempo real, domicilio local o envío nacional a toda Colombia y recogida inmediata en nuestra tienda física.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs text-slate-500 dark:text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Colombia'}
+                </span>
+                {empresa.telefono && (
+                  <a
+                    href={`tel:${empresa.telefono.replace(/\s+/g, '')}`}
+                    className="inline-flex items-center gap-1.5 font-mono tabular-nums hover:text-[#00E87C] transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5 text-[#00E87C]" />
+                    {empresa.telefono}
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => setSupportOpen(true)}
-                className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                onClick={() => scrollToSection('web-catalogo')}
+                className="min-h-[44px] px-5 rounded-xl bg-sky-600 hover:bg-sky-500 dark:bg-[#00C8FF] dark:hover:bg-[#33D4FF] text-white dark:text-[#050A14] text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
               >
-                <Headphones className="w-3.5 h-3.5 text-[#00C8FF]" />
-                Atención al Cliente / Soporte
+                <span>{activeBanner?.cta || 'Explorar catálogo'}</span>
+                <ArrowDownRight className="w-4 h-4" />
               </button>
-            )}
-            {instagramUrl && (
-              <a
-                href={instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[36px] px-3 rounded-xl border border-pink-500/30 bg-pink-500/10 text-pink-600 dark:text-pink-300 text-xs font-semibold inline-flex items-center gap-1.5"
+              {generalWaUrl && (
+                <a
+                  href={generalWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-4 rounded-xl bg-emerald-500/12 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-700 dark:text-[#00E87C] text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  WhatsApp Directo
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => handleCopyShareLink()}
+                className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-600 dark:text-slate-300 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Instagram
-              </a>
-            )}
-            {facebookUrl && (
-              <a
-                href={facebookUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[36px] px-3 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                <Share2 className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF]" />
+                Copiar enlace
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 relative min-h-[220px] lg:min-h-[300px] bg-slate-100/80 dark:bg-[#070E1A]/90 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
+            {activeBanner?.img ? (
+              <div className="relative w-full h-full">
+                <img
+                  src={activeBanner.img}
+                  alt={activeBanner.titulo || empresa.nombre}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex items-end p-5">
+                  <div className="text-white space-y-0.5">
+                    <p className="text-xs font-medium text-sky-300">Destacado</p>
+                    <p className="text-sm font-semibold">{activeBanner.titulo}</p>
+                  </div>
+                </div>
+              </div>
+            ) : featuredProduct ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setModalImgPressed(false);
+                  openDetailModal(featuredProduct);
+                }}
+                className="w-full h-full p-5 flex flex-col justify-between text-left group hover:bg-slate-200/40 dark:hover:bg-[#0B1525]/70 transition-colors"
               >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Facebook
-              </a>
+                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <span>Producto destacado · {featuredProduct.cat}</span>
+                  <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                    {formatCOP(featuredProduct.precio)}
+                  </span>
+                </div>
+                <div className="h-44 sm:h-52 w-full my-2">
+                  <ProductImage
+                    src={getProductGallery(featuredProduct)[0]}
+                    alt={featuredProduct.nombre}
+                    category={featuredProduct.cat}
+                    fit="contain"
+                    className="w-full h-full"
+                    imgClassName="group-hover:scale-[1.04] transition-transform duration-200"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    {featuredProduct.nombre}
+                  </p>
+                  <span className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF] whitespace-nowrap shrink-0">
+                    Ver detalle →
+                  </span>
+                </div>
+              </button>
+            ) : (
+              <div className="w-full h-full p-6 flex flex-col items-center justify-center text-center gap-2 text-slate-500 dark:text-slate-400">
+                <Store className="w-8 h-8 text-sky-600 dark:text-[#00C8FF]" />
+                <p className="text-sm font-semibold text-slate-800 dark:text-white">
+                  {empresa.nombre}
+                </p>
+                <p className="text-xs max-w-xs">
+                  Catálogo en línea sincronizado con tienda física.
+                </p>
+              </div>
             )}
+          </div>
+        </div>
+
+        {/* 4-Column Real Service Highlights Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl bg-white/55 dark:bg-[#0B1525]/35 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/70 dark:divide-[#0D1E35]">
+          <div className="p-4 space-y-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Truck className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF]" />
+              <span>Domicilio en {shippingCfg.ciudadBase}</span>
+            </p>
+            <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              {formatCOP(shippingCfg.domicilioLocal)}
+            </p>
+          </div>
+          <div className="p-4 space-y-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF]" />
+              <span>Envíos nacionales</span>
+            </p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              Cálculo automático por ciudad
+            </p>
+          </div>
+          <div className="p-4 space-y-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <Store className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00E87C]" />
+              <span>Recogida en sede física</span>
+            </p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              Sin costo adicional ($0)
+            </p>
+          </div>
+          <div className="p-4 space-y-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00E87C]" />
+              <span>Pagos disponibles</span>
+            </p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+              {[
+                'Nequi',
+                'Transferencia',
+                hasWompiCheckout ? 'Wompi / PSE' : null,
+                empresa.pagoContraEntrega !== false ? 'Contra entrega' : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Catalog Section */}
+      <section id="web-catalogo" className="scroll-mt-20 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+              Catálogo de productos
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {visibleProducts.length} producto{visibleProducts.length === 1 ? '' : 's'} mostrado
+              {visibleProducts.length === 1 ? '' : 's'} · Stock actualizado en tiempo real
+            </p>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar en catálogo físico y online…"
+              className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm text-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <CategoryDropdown
+              value={category}
+              options={categoryOptions}
+              onChange={setCategory}
+              align="right"
+            />
             <button
               type="button"
-              onClick={() => handleCopyShareLink()}
-              className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-600 dark:text-slate-300 text-xs font-medium inline-flex items-center gap-1.5"
+              onClick={() => setOnlyWishlist((v) => !v)}
+              className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${
+                onlyWishlist
+                  ? 'bg-rose-500/10 border-rose-500/40 text-rose-600 dark:text-rose-400'
+                  : 'bg-white/65 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+              }`}
             >
-              <Share2 className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF]" />
-              Copiar link tienda
+              <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-current' : ''}`} />
+              Favoritos ({wishlist.length})
             </button>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="min-h-[46px] px-4 rounded-xl bg-slate-900 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold flex items-center justify-center gap-2.5 shrink-0 whitespace-nowrap"
-        >
-          <ShoppingCart className="w-4 h-4" />
-          <span>Carrito ({cartCount})</span>
-          <span className="font-mono tabular-nums opacity-90">{formatCOP(cartTotal)}</span>
-        </button>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar en catálogo físico y online…"
-            className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm text-slate-900 dark:text-white"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <CategoryDropdown
-            value={category}
-            options={categoryOptions}
-            onChange={setCategory}
-            align="right"
-          />
-          <button
-            type="button"
-            onClick={() => setOnlyWishlist((v) => !v)}
-            className={`min-h-[42px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 flex items-center gap-1.5 border ${
-              onlyWishlist
-                ? 'bg-rose-500/10 border-rose-500/40 text-rose-600 dark:text-rose-400'
-                : 'bg-white/65 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-current' : ''}`} />
-            Favoritos ({wishlist.length})
-          </button>
-        </div>
-      </div>
-
-      {/* Product Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Product Cards */}
+        {visibleProducts.length === 0 ? (
+          <div className="rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/55 dark:bg-[#0B1525]/35 p-10 text-center space-y-3">
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+              No hay productos que coincidan con tu filtro actual.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCategory('Todas');
+                setOnlyWishlist(false);
+              }}
+              className="min-h-[40px] px-4 rounded-xl bg-slate-900 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-semibold"
+            >
+              Ver todo el catálogo
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {visibleProducts.map((product) => {
           const isFav = wishlist.includes(product.id);
           const gallery = getProductGallery(product);
@@ -751,7 +940,218 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           );
         })}
-      </div>
+          </div>
+        )}
+      </section>
+
+      {/* Nosotros & Políticas de Envío (Website Content Sections) */}
+      <section className="pt-8 border-t border-slate-200/80 dark:border-[#0D1E35] grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Nosotros */}
+        <div id="web-nosotros" className="scroll-mt-20 space-y-4">
+          <p className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF]">
+            Sobre nosotros
+          </p>
+          <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white [text-wrap:balance]">
+            Compra directa en {empresa.nombre}
+          </h3>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-[65ch]">
+            Somos un comercio formal ubicado en {empresa.ciudad || 'Colombia'} con atención
+            presencial y despacho en línea. Cada artículo publicado refleja nuestro inventario real
+            para que compres con tranquilidad y respaldo directo.
+          </p>
+          <div className="grid grid-cols-2 gap-4 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] text-xs">
+            <div>
+              <p className="text-slate-500 dark:text-slate-400">Sede física</p>
+              <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
+                {[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Colombia'}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-500 dark:text-slate-400">Catálogo activo</p>
+              <p className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                {products.filter((p) => p.estado === 'Activo').length} referencias ·{' '}
+                {Math.max(0, categoryOptions.length - 1)} categorías
+              </p>
+            </div>
+            {empresa.nit && (
+              <div>
+                <p className="text-slate-500 dark:text-slate-400">Identificación comercial</p>
+                <p className="font-semibold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
+                  NIT {empresa.nit}
+                </p>
+              </div>
+            )}
+            <div>
+              <p className="text-slate-500 dark:text-slate-400">Soporte al cliente</p>
+              <p className="font-semibold text-slate-900 dark:text-white mt-0.5">
+                Atención directa por WhatsApp y web
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Envíos y Garantías */}
+        <div id="web-envios" className="scroll-mt-20 space-y-4">
+          <p className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF]">
+            Envíos y garantías
+          </p>
+          <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white [text-wrap:balance]">
+            Tarifas claras y devoluciones transparentes
+          </h3>
+          <div className="divide-y divide-slate-200/70 dark:divide-[#0D1E35] border-y border-slate-200/70 dark:border-[#0D1E35] text-sm">
+            <div className="py-3 flex items-start gap-3">
+              <Truck className="w-4 h-4 text-sky-600 dark:text-[#00C8FF] mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  Domicilio local en {shippingCfg.ciudadBase}:{' '}
+                  <span className="font-mono tabular-nums">{formatCOP(shippingCfg.domicilioLocal)}</span>
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Recogida en tienda física sin costo ($0) y despacho nacional calculado en el carrito según ciudad y distancia.
+                  {(shippingCfg.envioGratisDesde || 0) > 0
+                    ? ` Envío gratis en pedidos desde ${formatCOP(shippingCfg.envioGratisDesde || 0)}.`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            <div className="py-3 flex items-start gap-3">
+              <RotateCcw className="w-4 h-4 text-sky-600 dark:text-[#00C8FF] mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  Cambios y devoluciones
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Si el producto presenta novedad de calidad o error en el pedido, gestionamos tu cambio o devolución con trazabilidad desde tu comprobante.
+                </p>
+              </div>
+            </div>
+            <div className="py-3 flex items-start gap-3">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-[#00E87C] mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-slate-900 dark:text-white">
+                  Confirmación de pago segura
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Los pagos por Nequi o transferencia quedan reservados mientras verificamos tu recibo por WhatsApp.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Website Contact & Footer */}
+      <footer
+        id="web-contacto"
+        className="scroll-mt-20 pt-8 border-t border-slate-200/80 dark:border-[#0D1E35] space-y-6"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="space-y-2">
+            <h4 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              {empresa.nombre}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Colombia'}
+            </p>
+            {empresa.telefono && (
+              <a
+                href={`tel:${empresa.telefono.replace(/\s+/g, '')}`}
+                className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-[#00C8FF]"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#00E87C]" />
+                {empresa.telefono}
+              </a>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-slate-900 dark:text-white">
+              Canales de contacto
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {generalWaUrl && (
+                <a
+                  href={generalWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-[#00E87C] text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  WhatsApp Directo
+                </a>
+              )}
+              {onSendCustomerSupport && (
+                <button
+                  type="button"
+                  onClick={() => setSupportOpen(true)}
+                  className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <Headphones className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  Atención al Cliente
+                </button>
+              )}
+              {instagramUrl && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[38px] px-3 rounded-xl border border-pink-500/30 bg-pink-500/10 text-pink-600 dark:text-pink-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Instagram
+                </a>
+              )}
+              {facebookUrl && (
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[38px] px-3 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Facebook
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <p className="text-xs font-semibold text-slate-900 dark:text-white">
+              Navegación rápida
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+              <button type="button" onClick={() => scrollToSection('web-inicio')} className="hover:underline">
+                Inicio
+              </button>
+              <button type="button" onClick={() => scrollToSection('web-catalogo')} className="hover:underline">
+                Catálogo
+              </button>
+              <button type="button" onClick={() => scrollToSection('web-nosotros')} className="hover:underline">
+                Nosotros
+              </button>
+              <button type="button" onClick={() => scrollToSection('web-envios')} className="hover:underline">
+                Envíos
+              </button>
+              <button type="button" onClick={() => setCartOpen(true)} className="text-sky-600 dark:text-[#00C8FF] font-semibold hover:underline">
+                Ver carrito ({cartCount})
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-200/70 dark:border-[#0D1E35] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>
+            © {new Date().getFullYear()} {empresa.nombre}. Todos los derechos reservados.
+          </span>
+          <button
+            type="button"
+            onClick={() => handleCopyShareLink()}
+            className="text-left sm:text-right text-sky-600 dark:text-[#00C8FF] hover:underline font-medium"
+          >
+            Compartir sitio web de {empresa.nombre}
+          </button>
+        </div>
+      </footer>
 
       {/* Product Detail Modal */}
       {detailProduct && (() => {
