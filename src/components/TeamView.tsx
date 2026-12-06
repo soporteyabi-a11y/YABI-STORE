@@ -42,6 +42,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
   const [pass, setPass] = useState('');
   const [rol, setRol] = useState<'admin' | 'vendedor' | 'bodega'>('vendedor');
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const visibleEmployees =
     activeEmpresaId && !showAllEmpresas
@@ -52,7 +53,19 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombre.trim() || !email.trim() || pass.length < 6) return;
+    setFormError(null);
+    if (!nombre.trim()) {
+      setFormError('Ingresa el nombre completo del empleado.');
+      return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+      setFormError('Ingresa un correo electrónico válido.');
+      return;
+    }
+    if (pass.length < 6) {
+      setFormError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
     setSubmitting(true);
     try {
       await onCreateEmployee({
@@ -65,7 +78,12 @@ export const TeamView: React.FC<TeamViewProps> = ({
       setEmail('');
       setPass('');
       setRol('vendedor');
+      setFormError(null);
       setModalOpen(false);
+    } catch (err: unknown) {
+      setFormError(
+        err instanceof Error ? err.message : 'No se pudo guardar el empleado. Intenta de nuevo.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +117,10 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={() => {
+            setFormError(null);
+            setModalOpen(true);
+          }}
           className="min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
         >
           <UserPlus className="w-4 h-4" />
@@ -197,6 +218,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
             </div>
 
             <form onSubmit={handleSubmit} className="p-5 space-y-3.5 pb-safe">
+              {formError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
+                  {formError}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Nombre completo

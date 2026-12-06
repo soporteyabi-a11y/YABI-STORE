@@ -21,7 +21,8 @@ import type {
   SupportTicket,
   UserProfile,
 } from '../types/yabi';
-import {renderApiUrl, supabase} from './supabaseClient';
+import {createClient} from '@supabase/supabase-js';
+import {renderApiUrl, supabase, supabaseAnonKey, supabaseUrl} from './supabaseClient';
 import type {LiveSyncCallbacks} from './yabiDb';
 
 export interface AuthSessionUser {
@@ -934,6 +935,88 @@ async function getAccessToken(): Promise<string> {
   return token;
 }
 
+async function parseJsonSafe(resp: Response): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await resp.text();
+    if (!raw) return null;
+    return JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+async function createEmployeeDirectSupabase(payload: {
+  email: string;
+  pass: string;
+  nombre: string;
+  rol: 'admin' | 'vendedor' | 'bodega';
+  empresaId: string;
+}): Promise<string> {
+  const sb = getClient();
+  if (!supabaseUrl || !supabaseAnonKey) {
+    throw new Error('Configuración de Supabase incompleta');
+  }
+  const cleanEmail = payload.email.trim().toLowerCase();
+  const cleanName = payload.nombre.trim();
+
+  // Ephemeral client with persistSession: false keeps the admin's active session intact
+  const ephemeral = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const {data: signUpData, error: signUpErr} = await ephemeral.auth.signUp({
+    email: cleanEmail,
+    password: payload.pass,
+    options: {
+      data: {nombre: cleanName},
+    },
+  });
+
+  if (signUpErr) {
+    if (/already registered|already exists/i.test(signUpErr.message)) {
+      throw new Error('Ese correo ya está registrado en Supabase. Usa otro correo.');
+    }
+    throw new Error(signUpErr.message || 'No se pudo registrar el correo del empleado');
+  }
+
+  const newUid = signUpData.user?.id;
+  if (!newUid) {
+    throw new Error('Supabase no devolvió el ID del empleado creado.');
+  }
+  if (Array.isArray(signUpData.user?.identities) && signUpData.user.identities.length === 0) {
+    throw new Error('Ese correo ya existe en Supabase Auth. Usa otro correo.');
+  }
+
+  const {error: rpcErr} = await sb.rpc('registrar_empleado_yabi', {
+    p_uid: newUid,
+    p_empresa_id: payload.empresaId,
+    p_nombre: cleanName,
+    p_email: cleanEmail,
+    p_rol: payload.rol,
+  });
+
+  if (rpcErr) {
+    const {error: insertErr} = await sb.from('usuarios').upsert({
+      uid: newUid,
+      empresa_id: payload.empresaId,
+      nombre: cleanName,
+      email: cleanEmail,
+      rol: payload.rol,
+    });
+    if (insertErr) {
+      throw new Error(
+        'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas) en Supabase para guardar empleados directamente, o configura SUPABASE_SERVICE_ROLE_KEY en Render.'
+      );
+    }
+  }
+
+  return newUid;
+}
+
 export async function createEmployeeSupabase(payload: {
   email: string;
   pass: string;
@@ -941,45 +1024,81 @@ export async function createEmployeeSupabase(payload: {
   rol: 'admin' | 'vendedor' | 'bodega';
   empresaId: string;
 }): Promise<string> {
-  if (!renderApiUrl) {
-    throw new Error('Configura VITE_RENDER_API_URL para gestionar empleados desde Render');
+  if (renderApiUrl) {
+    try {
+      const token = await getAccessToken();
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      const resp = await fetch(`${renderApiUrl}/api/employees`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          email: payload.email.trim(),
+          password: payload.pass,
+          nombre: payload.nombre.trim(),
+          rol: payload.rol,
+          empresaId: payload.empresaId,
+        }),
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeout));
+
+      const data = await parseJsonSafe(resp);
+      if (resp.ok && typeof data?.uid === 'string') {
+        return data.uid;
+      }
+      // Validation/auth errors (400/401/403/409) should surface directly; 5xx/non-JSON falls back to Supabase direct
+      if (resp.status >= 400 && resp.status < 500 && typeof data?.error === 'string') {
+        throw new Error(data.error);
+      }
+    } catch (err: unknown) {
+      if (
+        err instanceof Error &&
+        !/Failed to fetch|NetworkError|AbortError|Load failed|CORS|Unexpected token/i.test(
+          err.message
+        )
+      ) {
+        throw err;
+      }
+    }
   }
-  const token = await getAccessToken();
-  const resp = await fetch(`${renderApiUrl}/api/employees`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      email: payload.email.trim(),
-      password: payload.pass,
-      nombre: payload.nombre.trim(),
-      rol: payload.rol,
-      empresaId: payload.empresaId,
-    }),
-  });
-  const data = (await resp.json()) as {uid?: string; error?: string};
-  if (!resp.ok || !data.uid) {
-    throw new Error(data.error || 'No se pudo crear el empleado en Render');
-  }
-  return data.uid;
+
+  return createEmployeeDirectSupabase(payload);
 }
 
 export async function deleteEmployeeSupabase(uid: string): Promise<void> {
-  if (!renderApiUrl) {
-    throw new Error('Configura VITE_RENDER_API_URL para gestionar empleados desde Render');
+  if (renderApiUrl) {
+    try {
+      const token = await getAccessToken();
+      const resp = await fetch(`${renderApiUrl}/api/employees/${encodeURIComponent(uid)}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      const data = await parseJsonSafe(resp);
+      if (resp.ok) return;
+      if (resp.status >= 400 && resp.status < 500 && typeof data?.error === 'string') {
+        throw new Error(data.error);
+      }
+    } catch (err: unknown) {
+      if (
+        err instanceof Error &&
+        !/Failed to fetch|NetworkError|AbortError|Load failed|CORS|Unexpected token/i.test(
+          err.message
+        )
+      ) {
+        throw err;
+      }
+    }
   }
-  const token = await getAccessToken();
-  const resp = await fetch(`${renderApiUrl}/api/employees/${encodeURIComponent(uid)}`, {
-    method: 'DELETE',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  const data = (await resp.json()) as {error?: string};
-  if (!resp.ok) {
-    throw new Error(data.error || 'No se pudo eliminar el empleado');
+
+  const sb = getClient();
+  const {error} = await sb.from('usuarios').delete().eq('uid', uid);
+  if (error) {
+    throw new Error(error.message || 'No se pudo eliminar el empleado');
   }
 }
 

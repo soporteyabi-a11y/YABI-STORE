@@ -643,6 +643,67 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.registrar_suscriptor_yabi(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC) TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.registrar_empleado_yabi(
+  p_uid UUID,
+  p_empresa_id TEXT,
+  p_nombre TEXT,
+  p_email TEXT,
+  p_rol TEXT DEFAULT 'vendedor'
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_caller_uid UUID := auth.uid();
+  v_caller_rol TEXT;
+  v_caller_emp TEXT;
+  v_clean_emp TEXT := NULLIF(trim(COALESCE(p_empresa_id, '')), '');
+  v_clean_name TEXT := NULLIF(trim(COALESCE(p_nombre, '')), '');
+  v_clean_email TEXT := lower(NULLIF(trim(COALESCE(p_email, '')), ''));
+BEGIN
+  IF v_caller_uid IS NULL THEN
+    RAISE EXCEPTION 'Debes iniciar sesión como administrador para crear empleados.';
+  END IF;
+
+  SELECT rol, empresa_id INTO v_caller_rol, v_caller_emp
+  FROM public.usuarios
+  WHERE uid = v_caller_uid
+  LIMIT 1;
+
+  IF v_caller_rol IS NULL OR v_caller_rol NOT IN ('superadmin', 'admin') THEN
+    RAISE EXCEPTION 'Solo administradores pueden registrar cuentas de equipo.';
+  END IF;
+
+  IF v_clean_emp IS NULL OR v_clean_name IS NULL OR v_clean_email IS NULL THEN
+    RAISE EXCEPTION 'Empresa, nombre y correo del empleado son requeridos.';
+  END IF;
+
+  IF v_caller_rol <> 'superadmin' AND v_clean_emp IS DISTINCT FROM v_caller_emp THEN
+    RAISE EXCEPTION 'No autorizado para agregar empleados en otra empresa.';
+  END IF;
+
+  IF p_rol NOT IN ('admin', 'vendedor', 'bodega') THEN
+    RAISE EXCEPTION 'Rol inválido para empleado.';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = p_uid) THEN
+    RAISE EXCEPTION 'El usuario aún no existe en Supabase Auth.';
+  END IF;
+
+  INSERT INTO public.usuarios (uid, empresa_id, nombre, email, rol)
+  VALUES (p_uid, v_clean_emp, v_clean_name, v_clean_email, p_rol)
+  ON CONFLICT (uid) DO UPDATE SET
+    empresa_id = EXCLUDED.empresa_id,
+    nombre = EXCLUDED.nombre,
+    email = EXCLUDED.email,
+    rol = EXCLUDED.rol;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.registrar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
 -- ============================================================================
 -- Row Level Security (RLS) Multi-Empresa
 -- ============================================================================
@@ -684,6 +745,39 @@ CREATE POLICY "Acceso empresa propia" ON public.empresas
 DROP POLICY IF EXISTS "Acceso usuarios empresa" ON public.usuarios;
 CREATE POLICY "Acceso usuarios empresa" ON public.usuarios
   FOR SELECT USING (uid = auth.uid() OR public.is_superadmin() OR empresa_id = public.current_user_empresa_id());
+
+DROP POLICY IF EXISTS "Gestion usuarios admin insert" ON public.usuarios;
+CREATE POLICY "Gestion usuarios admin insert" ON public.usuarios
+  FOR INSERT WITH CHECK (
+    rol IN ('admin', 'vendedor', 'bodega')
+    AND (
+      public.is_superadmin()
+      OR (
+        empresa_id = public.current_user_empresa_id()
+        AND EXISTS (
+          SELECT 1 FROM public.usuarios u
+          WHERE u.uid = auth.uid() AND u.rol IN ('superadmin', 'admin')
+        )
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS "Gestion usuarios admin delete" ON public.usuarios;
+CREATE POLICY "Gestion usuarios admin delete" ON public.usuarios
+  FOR DELETE USING (
+    uid <> auth.uid()
+    AND rol <> 'superadmin'
+    AND (
+      public.is_superadmin()
+      OR (
+        empresa_id = public.current_user_empresa_id()
+        AND EXISTS (
+          SELECT 1 FROM public.usuarios u
+          WHERE u.uid = auth.uid() AND u.rol IN ('superadmin', 'admin')
+        )
+      )
+    )
+  );
 
 DROP POLICY IF EXISTS "Gestion productos empresa" ON public.productos;
 CREATE POLICY "Gestion productos empresa" ON public.productos

@@ -1231,21 +1231,33 @@ export default function App() {
     pass: string;
     rol: 'admin' | 'vendedor' | 'bodega';
   }) => {
-    if (userProfile && isOnline) {
+    if (userProfile && isOnline && isSupabaseConfigured) {
       try {
-        await createEmployeeCloud({...payload, empresaId: empresa.id});
-        notify(`Cuenta creada en Supabase para ${payload.nombre}`, 'success');
+        const uid = await createEmployeeCloud({...payload, empresaId: empresa.id});
+        const createdEmp: UserProfile = {
+          uid,
+          nombre: payload.nombre.trim(),
+          email: payload.email.trim().toLowerCase(),
+          rol: payload.rol,
+          empresaId: empresa.id,
+        };
+        setEmployees((prev) => {
+          const next = [createdEmp, ...prev.filter((e) => e.uid !== uid)];
+          localStore.saveEmployees(next, empresa.id);
+          return next;
+        });
+        notify(`Cuenta creada en Supabase para ${createdEmp.nombre}`, 'success');
         return;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Error al crear la cuenta de empleado';
         notify(msg, 'error');
-        return;
+        throw err instanceof Error ? err : new Error(msg);
       }
     }
     const localEmp: UserProfile = {
       uid: genId('USR'),
-      nombre: payload.nombre,
-      email: payload.email,
+      nombre: payload.nombre.trim(),
+      email: payload.email.trim().toLowerCase(),
       rol: payload.rol,
       empresaId: empresa.id,
     };
@@ -1256,10 +1268,15 @@ export default function App() {
   };
 
   const handleDeleteEmployee = async (uid: string) => {
-    if (userProfile && isOnline) {
+    if (userProfile && isOnline && isSupabaseConfigured) {
       try {
         await deleteEmployeeCloud(uid);
-        notify('Cuenta eliminada vía Render + Supabase', 'info');
+        setEmployees((prev) => {
+          const next = prev.filter((e) => e.uid !== uid);
+          localStore.saveEmployees(next, empresa.id);
+          return next;
+        });
+        notify('Cuenta eliminada de Supabase', 'info');
         return;
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Error al eliminar la cuenta';
