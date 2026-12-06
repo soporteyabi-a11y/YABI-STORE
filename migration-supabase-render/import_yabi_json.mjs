@@ -193,6 +193,24 @@ async function run() {
     console.log(`✓ ${soporte.length} tickets de soporte migrados`);
   }
 
+  const resenas = (cols.resenas || []).map((r) => ({
+    id: r.id,
+    empresa_id: r.empresaId || empresaId,
+    producto_id: r.productoId || null,
+    producto_nombre: r.productoNombre || null,
+    cliente_nombre: r.clienteNombre,
+    calificacion: Math.min(5, Math.max(1, Number(r.calificacion) || 5)),
+    comentario: r.comentario,
+    estado: r.estado || 'Pendiente',
+    respuesta_admin: r.respuestaAdmin || null,
+    fecha: r.fecha,
+  }));
+  if (resenas.length) {
+    const {error} = await supabase.from('resenas').upsert(resenas);
+    if (error) throw error;
+    console.log(`✓ ${resenas.length} reseñas migradas`);
+  }
+
   console.log('Migración completada con éxito.');
 }
 

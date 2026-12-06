@@ -23,6 +23,7 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Star,
   Sun,
   Truck,
   UserCheck,
@@ -71,6 +72,9 @@ const ReceiptModal = lazy(() =>
 const ReportsView = lazy(() =>
   import('./components/ReportsView').then((m) => ({default: m.ReportsView}))
 );
+const ReviewsView = lazy(() =>
+  import('./components/ReviewsView').then((m) => ({default: m.ReviewsView}))
+);
 const SalesView = lazy(() =>
   import('./components/SalesView').then((m) => ({default: m.SalesView}))
 );
@@ -92,6 +96,7 @@ import {
   deleteBannerCloud,
   deleteEmployeeCloud,
   deleteProductCloud,
+  deleteReviewCloud,
   flushOfflineQueueCloud,
   getOfflineQueueCountAsync,
   hydrateEmpresaFromIndexedDb,
@@ -107,9 +112,11 @@ import {
   saveEmpresaConfigCloud,
   saveProductCloud,
   savePurchaseCloud,
+  saveReviewCloud,
   saveSaleCloud,
   saveSupplierCloud,
   saveTicketCloud,
+  submitPublicReviewCloud,
   subscribeEmpresaRealtime,
   subscribeEmpresasListCloud,
   updateEmployeeCloud,
@@ -128,6 +135,7 @@ import type {
   Purchase,
   Sale,
   StoreBanner,
+  StoreReview,
   Supplier,
   SupportTicket,
   ToastMessage,
@@ -194,6 +202,7 @@ const SIDEBAR_ITEMS: NavEntry[] = [
   {id: 'inventory', label: 'Productos', mobileLabel: 'Stock', icon: Package, group: 'GESTIÓN'},
   {id: 'suppliers', label: 'Proveedores', mobileLabel: 'Proveed.', icon: Truck, group: 'GESTIÓN'},
   {id: 'banners', label: 'Banners', mobileLabel: 'Banners', icon: ImageIcon, group: 'GESTIÓN'},
+  {id: 'reviews', label: 'Reseñas', mobileLabel: 'Reseñas', icon: Star, group: 'GESTIÓN'},
   {id: 'sales', label: 'Ventas', mobileLabel: 'Ventas', icon: Receipt, group: 'COMERCIAL'},
   {id: 'purchases', label: 'Compras', mobileLabel: 'Compras', icon: ShoppingCart, group: 'COMERCIAL'},
   {id: 'pos', label: 'Punto de Venta', mobileLabel: 'POS', icon: Monitor, group: 'OPERACIÓN'},
@@ -286,6 +295,11 @@ export default function App() {
   );
   const [tickets, setTickets] = useState<SupportTicket[]>(() =>
     urlIntent.isStorefront ? [] : localStore.getTickets()
+  );
+  const [reviews, setReviews] = useState<StoreReview[]>(() =>
+    urlIntent.isStorefront
+      ? localStore.getReviews().filter((r) => r.estado === 'Aprobada')
+      : localStore.getReviews()
   );
   const [emails, setEmails] = useState<EmailLog[]>(() =>
     urlIntent.isStorefront ? [] : localStore.getEmails()
@@ -656,6 +670,7 @@ export default function App() {
       setEmployees([]);
       setSales([]);
       setTickets([]);
+      setReviews(localStore.getReviews(activeEmpresaId).filter((r) => r.estado === 'Aprobada'));
       setEmails([]);
     } else {
       setCustomers(localStore.getCustomers(activeEmpresaId));
@@ -664,6 +679,7 @@ export default function App() {
       setEmployees(localStore.getEmployees(activeEmpresaId));
       setSales(localStore.getSales(activeEmpresaId));
       setTickets(localStore.getTickets(activeEmpresaId));
+      setReviews(localStore.getReviews(activeEmpresaId));
       setEmails(localStore.getEmails(activeEmpresaId));
     }
 
@@ -680,6 +696,13 @@ export default function App() {
         if (idbSnap.products) setProducts(idbSnap.products);
         if (idbSnap.banners) setBanners(idbSnap.banners);
         if (idbSnap.wishlist) setWishlist(idbSnap.wishlist);
+        if (idbSnap.reviews) {
+          setReviews(
+            hideSensitiveLocalCache
+              ? idbSnap.reviews.filter((r) => r.estado === 'Aprobada')
+              : idbSnap.reviews
+          );
+        }
         if (!hideSensitiveLocalCache) {
           if (idbSnap.customers) setCustomers(idbSnap.customers);
           if (idbSnap.suppliers) setSuppliers(idbSnap.suppliers);
@@ -709,6 +732,10 @@ export default function App() {
               if (pub.hasCloudBanners) {
                 setBanners(pub.banners);
                 localStore.saveBanners(pub.banners, activeEmpresaId);
+              }
+              if (pub.hasCloudReviews) {
+                setReviews(pub.reviews);
+                localStore.saveReviews(pub.reviews, activeEmpresaId);
               }
               setDataSource('cloud');
             }
@@ -800,6 +827,10 @@ export default function App() {
       onTickets: (list) => {
         localStore.saveTickets(list, activeEmpresaId);
         setTickets(list);
+      },
+      onReviews: (list) => {
+        localStore.saveReviews(list, activeEmpresaId);
+        setReviews(list);
       },
       onSyncStatus: (connected) => {
         setDataSource(connected ? 'cloud' : 'local');
@@ -1717,6 +1748,7 @@ export default function App() {
       setPurchases([]);
       setSales([]);
       setTickets([]);
+      setReviews([]);
       setEmails([]);
       setWishlist([]);
       notify(`Catálogo, ventas y registros de ${empresa.nombre} reiniciados en cero.`, 'success');
@@ -1989,6 +2021,122 @@ export default function App() {
     notify(`Mensaje ${ticket.id} enviado a ${empresa.nombre}`, 'success');
   };
 
+  const handleSubmitPublicReview = async (payload: {
+    productoId?: string;
+    productoNombre?: string;
+    clienteNombre: string;
+    calificacion: 1 | 2 | 3 | 4 | 5;
+    comentario: string;
+  }) => {
+    const newReview: StoreReview = {
+      id: genId('REV'),
+      empresaId: empresa.id,
+      productoId: payload.productoId,
+      productoNombre: payload.productoNombre,
+      clienteNombre: payload.clienteNombre,
+      calificacion: payload.calificacion,
+      comentario: payload.comentario,
+      estado: 'Pendiente',
+      fecha: todayISO(),
+    };
+    const next = [newReview, ...reviews];
+    setReviews(next);
+    localStore.saveReviews(next, empresa.id);
+    if (isSupabaseConfigured && isOnline) {
+      try {
+        await submitPublicReviewCloud(newReview);
+        notify('¡Gracias! Tu reseña quedó pendiente de aprobación.', 'success');
+        return;
+      } catch {
+        if (userProfile) {
+          const queue = localStore.enqueueOfflineOp({
+            id: genId('OP'),
+            empresaId: empresa.id,
+            type: 'saveReview',
+            review: newReview,
+          });
+          setPendingSyncCount(queue.length);
+        }
+        notify('Reseña guardada localmente (pendiente de aprobación).', 'info');
+        return;
+      }
+    }
+    if (userProfile) {
+      const queue = localStore.enqueueOfflineOp({
+        id: genId('OP'),
+        empresaId: empresa.id,
+        type: 'saveReview',
+        review: newReview,
+      });
+      setPendingSyncCount(queue.length);
+    }
+    notify('¡Gracias! Tu reseña quedó guardada para revisión.', 'success');
+  };
+
+  const handleSaveReview = async (review: StoreReview) => {
+    const next = reviews.some((r) => r.id === review.id)
+      ? reviews.map((r) => (r.id === review.id ? review : r))
+      : [review, ...reviews];
+    setReviews(next);
+    localStore.saveReviews(next, empresa.id);
+    if (userProfile && isSupabaseConfigured && isOnline) {
+      try {
+        await saveReviewCloud(review);
+      } catch {
+        const queue = localStore.enqueueOfflineOp({
+          id: genId('OP'),
+          empresaId: empresa.id,
+          type: 'saveReview',
+          review,
+        });
+        setPendingSyncCount(queue.length);
+      }
+    } else if (userProfile) {
+      const queue = localStore.enqueueOfflineOp({
+        id: genId('OP'),
+        empresaId: empresa.id,
+        type: 'saveReview',
+        review,
+      });
+      setPendingSyncCount(queue.length);
+    }
+    const label =
+      review.estado === 'Aprobada'
+        ? 'Reseña aprobada y publicada en tu tienda web'
+        : review.estado === 'Oculta'
+        ? 'Reseña ocultada del sitio público'
+        : 'Reseña actualizada';
+    notify(label, 'success');
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    const next = reviews.filter((r) => r.id !== reviewId);
+    setReviews(next);
+    localStore.saveReviews(next, empresa.id);
+    if (userProfile && isSupabaseConfigured && isOnline) {
+      try {
+        await deleteReviewCloud(empresa.id, reviewId);
+      } catch {
+        const queue = localStore.enqueueOfflineOp({
+          id: genId('OP'),
+          empresaId: empresa.id,
+          type: 'deleteReview',
+          reviewId,
+        });
+        setPendingSyncCount(queue.length);
+      }
+    } else if (userProfile) {
+      const queue = localStore.enqueueOfflineOp({
+        id: genId('OP'),
+        empresaId: empresa.id,
+        type: 'deleteReview',
+        reviewId,
+      });
+      setPendingSyncCount(queue.length);
+    }
+    notify('Reseña eliminada', 'info');
+  };
+
   const handleToggleWishlist = (productId: string) => {
     const next = wishlist.includes(productId)
       ? wishlist.filter((id) => id !== productId)
@@ -2058,6 +2206,11 @@ export default function App() {
     if (id === 'customers') return customers.length;
     if (id === 'inventory') return products.length;
     if (id === 'suppliers') return suppliers.length;
+    if (id === 'banners') return banners.length > 0 ? banners.length : null;
+    if (id === 'reviews') {
+      const pending = reviews.filter((r) => r.estado === 'Pendiente').length;
+      return pending > 0 ? pending : null;
+    }
     if (id === 'sales') return sales.length;
     if (id === 'purchases') return purchases.length;
     return null;
@@ -2741,6 +2894,7 @@ export default function App() {
                   banners={banners}
                   employees={employees}
                   tickets={tickets}
+                  reviews={reviews}
                   isInstallable={isInstallable}
                   isInstalled={isInstalled}
                   isIOS={isIOS}
@@ -2753,6 +2907,13 @@ export default function App() {
                   onPurgeDemoData={handlePurgeDemoData}
                   onWipeCompanyData={handleWipeCompanyData}
                   onNotify={notify}
+                />
+              )}
+              {activeTab === 'reviews' && (
+                <ReviewsView
+                  reviews={reviews}
+                  onSaveReview={handleSaveReview}
+                  onDeleteReview={handleDeleteReview}
                 />
               )}
               {activeTab === 'support' && (
@@ -2770,9 +2931,11 @@ export default function App() {
                   products={products}
                   banners={banners}
                   wishlist={wishlist}
+                  reviews={reviews}
                   initialProductKey={urlIntent.productParam}
                   initialCategory={urlIntent.categoryParam}
                   onToggleWishlist={handleToggleWishlist}
+                  onSubmitReview={handleSubmitPublicReview}
                   onPlaceOnlineOrder={(p) =>
                     handleCompleteSale({...p, origen: 'Tienda Online'})
                   }

@@ -6,6 +6,7 @@ import type {
   Purchase,
   Sale,
   StoreBanner,
+  StoreReview,
   Supplier,
   SupportTicket,
   UserProfile,
@@ -19,6 +20,7 @@ import {
   deleteBannerSupabase,
   deleteEmployeeSupabase,
   deleteProductSupabase,
+  deleteReviewSupabase,
   loadPublicStorefrontSupabase,
   loadUserContextSupabase,
   purgeDemoRecordsSupabase,
@@ -28,9 +30,11 @@ import {
   saveEmpresaConfigSupabase,
   saveProductSupabase,
   savePurchaseSupabase,
+  saveReviewSupabase,
   saveSaleSupabase,
   saveSupplierSupabase,
   saveTicketSupabase,
+  submitPublicReviewSupabase,
   subscribeEmpresaRealtimeSupabase,
   subscribeEmpresasListSupabase,
   supabaseAuth,
@@ -73,6 +77,7 @@ const LOCAL_KEYS = {
   employees: 'yabi_v2_employees',
   sales: 'yabi_v2_sales',
   tickets: 'yabi_v2_tickets',
+  reviews: 'yabi_v2_reviews',
   emails: 'yabi_v2_emails',
   wishlist: 'yabi_v2_wishlist',
   empresa: 'yabi_v2_empresa',
@@ -212,6 +217,7 @@ export interface LiveSyncCallbacks {
   onSales: (sales: Sale[]) => void;
   onEmployees: (employees: UserProfile[]) => void;
   onTickets: (tickets: SupportTicket[]) => void;
+  onReviews: (reviews: StoreReview[]) => void;
   onSyncStatus: (connected: boolean) => void;
 }
 
@@ -275,6 +281,8 @@ export type OfflineQueueItem =
   | {id: string; empresaId: string; type: 'saveBanner'; banner: StoreBanner}
   | {id: string; empresaId: string; type: 'deleteBanner'; bannerId: string}
   | {id: string; empresaId: string; type: 'saveTicket'; ticket: SupportTicket}
+  | {id: string; empresaId: string; type: 'saveReview'; review: StoreReview}
+  | {id: string; empresaId: string; type: 'deleteReview'; reviewId: string}
   | {id: string; empresaId: string; type: 'saveEmpresa'; empresa: EmpresaConfig};
 
 export async function initOfflinePersistence(): Promise<void> {
@@ -426,6 +434,15 @@ export const localStore = {
     writeLocal(scopedKey('tickets', id), data);
     void idbStore.putCollection(id, 'tickets', data);
   },
+  getReviews: (empresaId?: string) => {
+    const id = empresaId || localStore.getActiveEmpresaId();
+    return readLocal<StoreReview[]>(scopedKey('reviews', id), []);
+  },
+  saveReviews: (data: StoreReview[], empresaId?: string) => {
+    const id = empresaId || localStore.getActiveEmpresaId();
+    writeLocal(scopedKey('reviews', id), data);
+    void idbStore.putCollection(id, 'reviews', data);
+  },
   getEmails: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
     return readLocal<EmailLog[]>(scopedKey('emails', id), []);
@@ -497,6 +514,7 @@ export const localStore = {
     localStore.saveEmployees([], id);
     localStore.saveSales([], id);
     localStore.saveTickets([], id);
+    localStore.saveReviews([], id);
     localStore.saveEmails([], id);
     localStore.saveWishlist([], id);
   },
@@ -528,6 +546,7 @@ export const localStore = {
     writeLocal(LOCAL_KEYS.employees, []);
     writeLocal(LOCAL_KEYS.sales, []);
     writeLocal(LOCAL_KEYS.tickets, []);
+    writeLocal(LOCAL_KEYS.reviews, []);
     writeLocal(LOCAL_KEYS.emails, []);
   },
   clearSensitiveLocalData: async (empresaId?: string) => {
@@ -626,6 +645,7 @@ export const localStore = {
     localStore.savePurchases([], id);
     localStore.saveSales([], id);
     localStore.saveTickets([], id);
+    localStore.saveReviews([], id);
     localStore.saveEmails([], id);
     localStore.saveWishlist([], id);
   },
@@ -689,6 +709,10 @@ export async function flushOfflineQueueCloud(): Promise<number> {
         await deleteBannerSupabase(op.empresaId, op.bannerId);
       } else if (op.type === 'saveTicket') {
         await saveTicketSupabase(op.ticket);
+      } else if (op.type === 'saveReview') {
+        await saveReviewSupabase(op.review);
+      } else if (op.type === 'deleteReview') {
+        await deleteReviewSupabase(op.empresaId, op.reviewId);
       } else if (op.type === 'saveEmpresa') {
         await saveEmpresaConfigSupabase(op.empresa);
       }
@@ -723,6 +747,21 @@ export async function changeSaleStatusCloud(
 export async function saveTicketCloud(ticket: SupportTicket): Promise<void> {
   assertSupabaseConfigured();
   return saveTicketSupabase(ticket);
+}
+
+export async function submitPublicReviewCloud(review: StoreReview): Promise<void> {
+  assertSupabaseConfigured();
+  return submitPublicReviewSupabase(review);
+}
+
+export async function saveReviewCloud(review: StoreReview): Promise<void> {
+  assertSupabaseConfigured();
+  return saveReviewSupabase(review);
+}
+
+export async function deleteReviewCloud(empresaId: string, reviewId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return deleteReviewSupabase(empresaId, reviewId);
 }
 
 export async function saveEmpresaConfigCloud(empresa: EmpresaConfig): Promise<void> {

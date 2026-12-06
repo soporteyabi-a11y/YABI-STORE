@@ -6,6 +6,7 @@ import type {
   Purchase,
   Sale,
   StoreBanner,
+  StoreReview,
   Supplier,
   SupportTicket,
 } from '../types/yabi';
@@ -82,6 +83,7 @@ export function buildFullSupabaseSql(params: {
   banners: StoreBanner[];
   sales: Sale[];
   tickets: SupportTicket[];
+  reviews?: StoreReview[];
 }): string {
   const {
     empresa,
@@ -93,6 +95,7 @@ export function buildFullSupabaseSql(params: {
     banners,
     sales,
     tickets,
+    reviews = [],
   } = params;
   const empresaId = empresa.id || 'EMP001';
   const productIds = new Set(products.map((p) => p.id));
@@ -207,6 +210,19 @@ export function buildFullSupabaseSql(params: {
           : 'Abierto';
       lines.push(
         `INSERT INTO public.soporte (id, empresa_id, asunto, mensaje, prioridad, estado, fecha, creado_por, respuesta) VALUES (${sqlStrReq(t.id)}, ${sqlStrReq(t.empresaId || empresaId)}, ${sqlStrReq(t.asunto, 'Soporte')}, ${sqlStrReq(t.mensaje, '')}, ${sqlStrReq(prioridad)}, ${sqlStrReq(estado)}, ${sqlDate(t.fecha)}, ${sqlStr(t.creadoPor)}, ${sqlStr(t.respuesta)}) ON CONFLICT (id) DO UPDATE SET estado = EXCLUDED.estado, respuesta = EXCLUDED.respuesta;`
+      );
+    }
+    lines.push('');
+  }
+
+  if (reviews.length > 0) {
+    lines.push('-- Reseñas');
+    for (const r of reviews) {
+      const estado =
+        r.estado === 'Aprobada' || r.estado === 'Oculta' ? r.estado : 'Pendiente';
+      const rating = Math.min(5, Math.max(1, Math.round(Number(r.calificacion) || 5)));
+      lines.push(
+        `INSERT INTO public.resenas (id, empresa_id, producto_id, producto_nombre, cliente_nombre, calificacion, comentario, estado, respuesta_admin, fecha) VALUES (${sqlStrReq(r.id)}, ${sqlStrReq(r.empresaId || empresaId)}, ${sqlStr(r.productoId)}, ${sqlStr(r.productoNombre)}, ${sqlStrReq(r.clienteNombre, 'Cliente')}, ${rating}, ${sqlStrReq(r.comentario, '')}, ${sqlStrReq(estado)}, ${sqlStr(r.respuestaAdmin)}, ${sqlDate(r.fecha)}) ON CONFLICT (id) DO UPDATE SET estado = EXCLUDED.estado, respuesta_admin = EXCLUDED.respuesta_admin;`
       );
     }
     lines.push('');

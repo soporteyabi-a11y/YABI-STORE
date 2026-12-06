@@ -6,6 +6,7 @@ import type {
   Purchase,
   Sale,
   StoreBanner,
+  StoreReview,
   Supplier,
   SupportTicket,
   UserProfile,
@@ -21,6 +22,7 @@ export type IdbCollectionKey =
   | 'employees'
   | 'sales'
   | 'tickets'
+  | 'reviews'
   | 'emails'
   | 'wishlist';
 
@@ -34,6 +36,7 @@ export interface IdbEmpresaSnapshot {
   employees?: UserProfile[];
   sales?: Sale[];
   tickets?: SupportTicket[];
+  reviews?: StoreReview[];
   emails?: EmailLog[];
   wishlist?: string[];
 }
@@ -323,6 +326,7 @@ export const idbStore = {
           {lsSuffix: 'employees', col: 'employees'},
           {lsSuffix: 'sales', col: 'sales'},
           {lsSuffix: 'tickets', col: 'tickets'},
+          {lsSuffix: 'reviews', col: 'reviews'},
           {lsSuffix: 'emails', col: 'emails'},
           {lsSuffix: 'wishlist', col: 'wishlist'},
         ];

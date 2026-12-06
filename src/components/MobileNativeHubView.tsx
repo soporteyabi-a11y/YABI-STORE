@@ -32,6 +32,7 @@ import type {
   Purchase,
   Sale,
   StoreBanner,
+  StoreReview,
   Supplier,
   SupportTicket,
   UserProfile,
@@ -53,6 +54,7 @@ interface MobileNativeHubViewProps {
   banners: StoreBanner[];
   employees: UserProfile[];
   tickets: SupportTicket[];
+  reviews?: StoreReview[];
   isInstallable: boolean;
   isInstalled: boolean;
   isIOS: boolean;
@@ -109,6 +111,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   banners,
   employees,
   tickets,
+  reviews = [],
   isInstallable,
   isInstalled,
   isIOS,
@@ -182,6 +185,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
         banners,
         usuarios: employees,
         soporte: tickets,
+        resenas: reviews,
       },
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -209,6 +213,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
       banners,
       sales,
       tickets,
+      reviews,
     });
 
   const handleCopySchemaOnlySql = async () => {

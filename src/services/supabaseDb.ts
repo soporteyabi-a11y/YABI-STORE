@@ -18,6 +18,7 @@ import type {
   Purchase,
   Sale,
   StoreBanner,
+  StoreReview,
   Supplier,
   SupportTicket,
   UserProfile,
@@ -233,6 +234,32 @@ function mapTicket(row: Record<string, unknown>): SupportTicket {
     creadoPor: row.creado_por ? String(row.creado_por) : undefined,
     respuesta: row.respuesta ? String(row.respuesta) : undefined,
   };
+}
+
+function mapReview(row: Record<string, unknown>): StoreReview {
+  const rawRating = Math.round(Number(row.calificacion) || 5);
+  const clampedRating = Math.min(5, Math.max(1, rawRating)) as StoreReview['calificacion'];
+  const rawEstado = String(row.estado || 'Pendiente');
+  const estado: StoreReview['estado'] =
+    rawEstado === 'Aprobada' || rawEstado === 'Oculta' ? rawEstado : 'Pendiente';
+  return {
+    id: String(row.id),
+    empresaId: String(row.empresa_id || 'EMP001'),
+    productoId: row.producto_id ? String(row.producto_id) : undefined,
+    productoNombre: row.producto_nombre ? String(row.producto_nombre) : undefined,
+    clienteNombre: String(row.cliente_nombre || 'Cliente'),
+    calificacion: clampedRating,
+    comentario: String(row.comentario || ''),
+    estado,
+    respuestaAdmin: row.respuesta_admin ? String(row.respuesta_admin) : undefined,
+    fecha: String(row.fecha || '').slice(0, 10),
+  };
+}
+
+function isMissingResenasTableError(err: {code?: string; message?: string} | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === '42P01' || err.code === 'PGRST205') return true;
+  return /resenas.*does not exist|Could not find the table.*resenas/i.test(err.message || '');
 }
 
 function mapEmployee(row: Record<string, unknown>): UserProfile {
@@ -583,6 +610,11 @@ export function subscribeEmpresaRealtimeSupabase(
         isSuperAdmin
           ? sb.from('soporte').select('*').order('fecha', {ascending: false})
           : sb.from('soporte').select('*').eq('empresa_id', empresaId).order('fecha', {ascending: false}),
+        sb
+          .from('resenas')
+          .select('*')
+          .eq('empresa_id', empresaId)
+          .order('fecha', {ascending: false}),
       ]);
 
       const [empRes, prodRes, banRes] = await corePromise;
@@ -594,7 +626,7 @@ export function subscribeEmpresaRealtimeSupabase(
         callbacks.onSyncStatus(true);
       }
 
-      const [custRes, supRes, purRes, saleRes, empUsersRes, tktRes] = await adminPromise;
+      const [custRes, supRes, purRes, saleRes, empUsersRes, tktRes, revRes] = await adminPromise;
       if (disposed) return;
       if (custRes.data) callbacks.onCustomers(custRes.data.map(mapCustomer));
       if (supRes.data) callbacks.onSuppliers(supRes.data.map(mapSupplier));
@@ -602,6 +634,7 @@ export function subscribeEmpresaRealtimeSupabase(
       if (saleRes.data) callbacks.onSales(saleRes.data.map(mapSale));
       if (empUsersRes.data) callbacks.onEmployees(empUsersRes.data.map(mapEmployee));
       if (tktRes.data) callbacks.onTickets(tktRes.data.map(mapTicket));
+      if (!revRes.error && revRes.data) callbacks.onReviews(revRes.data.map(mapReview));
 
       const anyErr =
         empRes.error || prodRes.error || saleRes.error || custRes.error || purRes.error;
@@ -650,6 +683,11 @@ export function subscribeEmpresaRealtimeSupabase(
       {event: '*', schema: 'public', table: 'banners', filter: `empresa_id=eq.${empresaId}`},
       () => hydrate()
     )
+    .on(
+      'postgres_changes',
+      {event: '*', schema: 'public', table: 'resenas', filter: `empresa_id=eq.${empresaId}`},
+      () => hydrate()
+    )
     .on('postgres_changes', {event: '*', schema: 'public', table: 'soporte'}, () => hydrate())
     .on('postgres_changes', {event: '*', schema: 'public', table: 'usuarios'}, () => hydrate())
     .subscribe((status) => {
@@ -668,14 +706,22 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   empresa: EmpresaConfig | null;
   products: Product[];
   banners: StoreBanner[];
+  reviews: StoreReview[];
   hasCloudProducts: boolean;
   hasCloudBanners: boolean;
+  hasCloudReviews: boolean;
 }> {
   const sb = getClient();
-  const [empRes, prodRes, banRes] = await Promise.all([
+  const [empRes, prodRes, banRes, revRes] = await Promise.all([
     sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
     sb.from('productos').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
     sb.from('banners').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
+    sb
+      .from('resenas')
+      .select('*')
+      .eq('empresa_id', empresaId)
+      .eq('estado', 'Aprobada')
+      .order('fecha', {ascending: false}),
   ]);
   if (empRes.error) throw empRes.error;
   const loadedEmpresa = empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null;
@@ -684,16 +730,20 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
       empresa: null,
       products: [],
       banners: [],
+      reviews: [],
       hasCloudProducts: false,
       hasCloudBanners: false,
+      hasCloudReviews: false,
     };
   }
   return {
     empresa: loadedEmpresa,
     products: !prodRes.error && prodRes.data ? prodRes.data.map((r) => mapProduct(r as Record<string, unknown>)) : [],
     banners: !banRes.error && banRes.data ? banRes.data.map((r) => mapBanner(r as Record<string, unknown>)) : [],
+    reviews: !revRes.error && revRes.data ? revRes.data.map((r) => mapReview(r as Record<string, unknown>)) : [],
     hasCloudProducts: !prodRes.error,
     hasCloudBanners: !banRes.error,
+    hasCloudReviews: !revRes.error,
   };
 }
 
@@ -1022,6 +1072,61 @@ export async function saveTicketSupabase(ticket: SupportTicket): Promise<void> {
     respuesta: ticket.respuesta || null,
   });
   if (error) throw error;
+}
+
+export async function submitPublicReviewSupabase(review: StoreReview): Promise<void> {
+  const sb = getClient();
+  const {error} = await sb.from('resenas').insert({
+    id: review.id,
+    empresa_id: review.empresaId,
+    producto_id: review.productoId || null,
+    producto_nombre: review.productoNombre || null,
+    cliente_nombre: review.clienteNombre,
+    calificacion: Math.min(5, Math.max(1, Math.round(Number(review.calificacion) || 5))),
+    comentario: review.comentario,
+    estado: 'Pendiente',
+    fecha: review.fecha,
+  });
+  if (error) {
+    if (isMissingResenasTableError(error)) {
+      throw new Error('Falta ejecutar el SQL actualizado en Supabase para habilitar la tabla de reseñas.');
+    }
+    throw error;
+  }
+}
+
+export async function saveReviewSupabase(review: StoreReview): Promise<void> {
+  const sb = getClient();
+  const {error} = await sb.from('resenas').upsert({
+    id: review.id,
+    empresa_id: review.empresaId,
+    producto_id: review.productoId || null,
+    producto_nombre: review.productoNombre || null,
+    cliente_nombre: review.clienteNombre,
+    calificacion: Math.min(5, Math.max(1, Math.round(Number(review.calificacion) || 5))),
+    comentario: review.comentario,
+    estado: review.estado,
+    respuesta_admin: review.respuestaAdmin || null,
+    fecha: review.fecha,
+  });
+  if (error) {
+    if (isMissingResenasTableError(error)) {
+      throw new Error('Falta ejecutar el SQL actualizado en Supabase para guardar reseñas en la nube.');
+    }
+    throw error;
+  }
+}
+
+export async function deleteReviewSupabase(empresaId: string, reviewId: string): Promise<void> {
+  const sb = getClient();
+  const {error} = await sb
+    .from('resenas')
+    .delete()
+    .eq('id', reviewId)
+    .eq('empresa_id', empresaId);
+  if (error && !isMissingResenasTableError(error)) {
+    throw error;
+  }
 }
 
 export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise<void> {
@@ -1598,9 +1703,11 @@ export async function purgeDemoRecordsSupabase(empresaId: string): Promise<void>
 
 export async function wipeCompanyOperationsSupabase(empresaId: string): Promise<void> {
   const sb = getClient();
-  const tables = ['ventas', 'compras', 'productos', 'clientes', 'proveedores', 'banners', 'soporte'];
+  const tables = ['ventas', 'compras', 'productos', 'clientes', 'proveedores', 'banners', 'soporte', 'resenas'];
   for (const tbl of tables) {
     const {error} = await sb.from(tbl).delete().eq('empresa_id', empresaId);
-    if (error) throw error;
+    if (error && !(tbl === 'resenas' && isMissingResenasTableError(error))) {
+      throw error;
+    }
   }
 }

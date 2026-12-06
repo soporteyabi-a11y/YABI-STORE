@@ -205,11 +205,27 @@ CREATE TABLE IF NOT EXISTS public.soporte (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- 10. Reseñas de Clientes (con moderación previa por empresa)
+CREATE TABLE IF NOT EXISTS public.resenas (
+  id TEXT PRIMARY KEY,
+  empresa_id TEXT NOT NULL REFERENCES public.empresas(id) ON DELETE CASCADE,
+  producto_id TEXT,
+  producto_nombre TEXT,
+  cliente_nombre TEXT NOT NULL,
+  calificacion INTEGER NOT NULL CHECK (calificacion BETWEEN 1 AND 5),
+  comentario TEXT NOT NULL,
+  estado TEXT NOT NULL DEFAULT 'Pendiente' CHECK (estado IN ('Pendiente', 'Aprobada', 'Oculta')),
+  respuesta_admin TEXT,
+  fecha DATE NOT NULL DEFAULT CURRENT_DATE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Índices para consultas rápidas
 CREATE INDEX IF NOT EXISTS idx_productos_empresa_sku ON public.productos (empresa_id, sku);
 CREATE INDEX IF NOT EXISTS idx_ventas_empresa_fecha ON public.ventas (empresa_id, fecha DESC);
 CREATE INDEX IF NOT EXISTS idx_compras_empresa_fecha ON public.compras (empresa_id, fecha DESC);
 CREATE INDEX IF NOT EXISTS idx_soporte_empresa ON public.soporte (empresa_id);
+CREATE INDEX IF NOT EXISTS idx_resenas_empresa ON public.resenas (empresa_id, estado, fecha DESC);
 
 -- ============================================================================
 -- Helpers RLS Multi-Empresa
@@ -1249,7 +1265,8 @@ GRANT EXECUTE ON FUNCTION public.actualizar_empleado_yabi(UUID, TEXT, TEXT, TEXT
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.empresas, public.productos, public.banners TO anon, authenticated;
 GRANT INSERT ON public.soporte TO anon;
-GRANT ALL ON public.empresas, public.usuarios, public.productos, public.clientes, public.proveedores, public.compras, public.banners, public.ventas, public.soporte TO authenticated;
+GRANT SELECT, INSERT ON public.resenas TO anon, authenticated;
+GRANT ALL ON public.empresas, public.usuarios, public.productos, public.clientes, public.proveedores, public.compras, public.banners, public.ventas, public.soporte, public.resenas TO authenticated;
 
 ALTER TABLE public.empresas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.usuarios ENABLE ROW LEVEL SECURITY;
@@ -1260,6 +1277,7 @@ ALTER TABLE public.compras ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.banners ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ventas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.soporte ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.resenas ENABLE ROW LEVEL SECURITY;
 
 -- Catálogo público en Tienda Online (lectura anónima de empresas, productos y banners activos)
 DROP POLICY IF EXISTS "Lectura publica empresa storefront" ON public.empresas;
@@ -1385,6 +1403,30 @@ DROP POLICY IF EXISTS "Envio consulta publica tienda" ON public.soporte;
 CREATE POLICY "Envio consulta publica tienda" ON public.soporte
   FOR INSERT WITH CHECK (estado = 'Abierto');
 
+DROP POLICY IF EXISTS "Lectura publica resenas aprobadas" ON public.resenas;
+CREATE POLICY "Lectura publica resenas aprobadas" ON public.resenas
+  FOR SELECT USING (
+    estado = 'Aprobada'
+    OR empresa_id = public.current_user_empresa_id()
+    OR public.is_superadmin()
+  );
+
+DROP POLICY IF EXISTS "Envio publico resena tienda" ON public.resenas;
+CREATE POLICY "Envio publico resena tienda" ON public.resenas
+  FOR INSERT WITH CHECK (
+    estado = 'Pendiente'
+    AND calificacion BETWEEN 1 AND 5
+    AND EXISTS (
+      SELECT 1 FROM public.empresas e
+      WHERE e.id = empresa_id AND e.activa = true
+    )
+  );
+
+DROP POLICY IF EXISTS "Gestion resenas empresa" ON public.resenas;
+CREATE POLICY "Gestion resenas empresa" ON public.resenas
+  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
+  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+
 -- ============================================================================
 -- Storage Bucket para Productos y Banners (yabi-media) - Seguro ante permisos
 -- ============================================================================
@@ -1434,7 +1476,7 @@ DO $$
 DECLARE
   tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['empresas','productos','ventas','compras','clientes','proveedores','banners','soporte','usuarios']
+  FOREACH tbl IN ARRAY ARRAY['empresas','productos','ventas','compras','clientes','proveedores','banners','soporte','resenas','usuarios']
   LOOP
     BEGIN
       IF NOT EXISTS (

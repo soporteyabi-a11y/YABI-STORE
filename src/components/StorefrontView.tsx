@@ -17,6 +17,7 @@ import {
   Share2,
   ShieldCheck,
   ShoppingCart,
+  Star,
   Store,
   Truck,
   X,
@@ -29,6 +30,7 @@ import type {
   Product,
   Sale,
   StoreBanner,
+  StoreReview,
 } from '../types/yabi';
 import {renderApiUrl} from '../services/supabaseClient';
 import {isValidWompiPublicKey, sanitizePaymentUrl, startWompiWebCheckout} from '../services/wompiCheckout';
@@ -77,6 +79,14 @@ interface StorefrontViewProps {
     asunto: string;
     mensaje: string;
   }) => Promise<void>;
+  reviews?: StoreReview[];
+  onSubmitReview?: (payload: {
+    productoId?: string;
+    productoNombre?: string;
+    clienteNombre: string;
+    calificacion: 1 | 2 | 3 | 4 | 5;
+    comentario: string;
+  }) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -111,6 +121,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   onToggleWishlist,
   onPlaceOnlineOrder,
   onSendCustomerSupport,
+  reviews = [],
+  onSubmitReview,
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
@@ -156,6 +168,20 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [supSubject, setSupSubject] = useState('');
   const [supMsg, setSupMsg] = useState('');
   const [sendingSupport, setSendingSupport] = useState(false);
+
+  const [reviewName, setReviewName] = useState('');
+  const [reviewRating, setReviewRating] = useState<1 | 2 | 3 | 4 | 5>(5);
+  const [reviewProductId, setReviewProductId] = useState('');
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSentNotice, setReviewSentNotice] = useState(false);
+
+  const [modalReviewOpen, setModalReviewOpen] = useState(false);
+  const [modalReviewName, setModalReviewName] = useState('');
+  const [modalReviewRating, setModalReviewRating] = useState<1 | 2 | 3 | 4 | 5>(5);
+  const [modalReviewComment, setModalReviewComment] = useState('');
+  const [submittingModalReview, setSubmittingModalReview] = useState(false);
+  const [modalReviewSent, setModalReviewSent] = useState(false);
 
   const waPhone = empresa.whatsapp || empresa.telefono || '';
   const hasWompiCheckout = isValidWompiPublicKey(empresa.wompiPublicKey) && Boolean(renderApiUrl);
@@ -282,6 +308,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   const openDetailModal = (product: Product) => {
     setDetailImgIdx(cardImgIdx[product.id] || 0);
+    setModalReviewOpen(false);
+    setModalReviewSent(false);
     setDetailProduct(product);
   };
 
@@ -291,6 +319,86 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     const active = products.filter((p) => p.estado === 'Activo');
     return active.find((p) => p.destacado) || active[0] || null;
   }, [products]);
+  const approvedReviews = useMemo(
+    () =>
+      reviews
+        .filter((r) => r.estado === 'Aprobada')
+        .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')),
+    [reviews]
+  );
+  const storeRatingSummary = useMemo(() => {
+    const count = approvedReviews.length;
+    const avg =
+      count > 0
+        ? approvedReviews.reduce((acc, r) => acc + r.calificacion, 0) / count
+        : 0;
+    return {avg, count};
+  }, [approvedReviews]);
+  const productRatingsMap = useMemo(() => {
+    const map = new Map<string, {avg: number; count: number; items: StoreReview[]}>();
+    for (const r of approvedReviews) {
+      if (!r.productoId) continue;
+      const cur = map.get(r.productoId) || {avg: 0, count: 0, items: []};
+      cur.items.push(r);
+      cur.count += 1;
+      map.set(r.productoId, cur);
+    }
+    for (const [pid, entry] of map.entries()) {
+      entry.avg = entry.items.reduce((acc, item) => acc + item.calificacion, 0) / entry.count;
+      map.set(pid, entry);
+    }
+    return map;
+  }, [approvedReviews]);
+
+  const handlePublicReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSubmitReview || !reviewName.trim() || !reviewComment.trim()) return;
+    setSubmittingReview(true);
+    try {
+      const targetProd = reviewProductId
+        ? products.find((p) => p.id === reviewProductId)
+        : undefined;
+      await onSubmitReview({
+        productoId: targetProd?.id,
+        productoNombre: targetProd?.nombre,
+        clienteNombre: reviewName.trim(),
+        calificacion: reviewRating,
+        comentario: reviewComment.trim(),
+      });
+      setReviewName('');
+      setReviewRating(5);
+      setReviewProductId('');
+      setReviewComment('');
+      setReviewSentNotice(true);
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleModalReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSubmitReview || !detailProduct || !modalReviewName.trim() || !modalReviewComment.trim()) {
+      return;
+    }
+    setSubmittingModalReview(true);
+    try {
+      await onSubmitReview({
+        productoId: detailProduct.id,
+        productoNombre: detailProduct.nombre,
+        clienteNombre: modalReviewName.trim(),
+        calificacion: modalReviewRating,
+        comentario: modalReviewComment.trim(),
+      });
+      setModalReviewName('');
+      setModalReviewRating(5);
+      setModalReviewComment('');
+      setModalReviewOpen(false);
+      setModalReviewSent(true);
+    } finally {
+      setSubmittingModalReview(false);
+    }
+  };
+
   const scrollToSection = (sectionId: string) => {
     if (typeof document === 'undefined') return;
     const el = document.getElementById(sectionId);
@@ -511,7 +619,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           {[
             {id: 'web-inicio', label: 'Inicio'},
             {id: 'web-catalogo', label: 'Catálogo'},
-            {id: 'web-nosotros', label: 'Nosotros'},
+            {id: 'web-resenas', label: 'Reseñas'},
             {id: 'web-envios', label: 'Envíos'},
             {id: 'web-contacto', label: 'Contacto'},
           ].map((navItem) => (
@@ -796,6 +904,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           const currentSrc = gallery[activeIdx];
           const cartQty = cart.find((i) => i.product.id === product.id)?.qty || 0;
           const isPressed = pressedProductId === product.id;
+          const prodRating = productRatingsMap.get(product.id);
           return (
             <div
               key={product.id}
@@ -895,6 +1004,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5 line-clamp-2">
                     {product.nombre}
                   </h3>
+                  {prodRating && (
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {prodRating.avg.toFixed(1)}
+                      </span>
+                      <span className="text-slate-400">({prodRating.count})</span>
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white">
@@ -942,6 +1060,222 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         })}
           </div>
         )}
+      </section>
+
+      {/* Customer Reviews Section (#web-resenas) */}
+      <section
+        id="web-resenas"
+        className="scroll-mt-20 pt-8 border-t border-slate-200/80 dark:border-[#0D1E35] space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF]">
+              Opiniones verificadas
+            </p>
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white [text-wrap:balance]">
+              Lo que opinan nuestros clientes
+            </h3>
+          </div>
+          {storeRatingSummary.count > 0 && (
+            <div className="flex items-center gap-2 text-sm font-mono tabular-nums text-slate-700 dark:text-slate-200">
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <Star
+                    key={s}
+                    className={`w-4 h-4 ${
+                      s <= Math.round(storeRatingSummary.avg)
+                        ? 'fill-amber-400 text-amber-400'
+                        : 'text-slate-300 dark:text-slate-700'
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {storeRatingSummary.avg.toFixed(1)}
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                · {storeRatingSummary.count} reseña{storeRatingSummary.count === 1 ? '' : 's'}
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Approved Reviews List */}
+          <div className="lg:col-span-7 space-y-3">
+            {approvedReviews.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/55 dark:bg-[#0B1525]/35 p-6 space-y-1.5">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Aún no hay reseñas publicadas
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[55ch]">
+                  Sé el primero en compartir tu experiencia con {empresa.nombre}. Las opiniones se publican tras una breve verificación.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {approvedReviews.slice(0, 8).map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 p-4 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`w-3.5 h-3.5 ${
+                                star <= rev.calificacion
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-slate-300 dark:text-slate-700'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                          {rev.fecha}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {rev.comentario}
+                      </p>
+                    </div>
+                    <div className="space-y-1.5 pt-2 border-t border-slate-200/60 dark:border-[#0D1E35]/80">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {rev.clienteNombre}
+                      </p>
+                      {rev.productoNombre && (
+                        <p className="text-[11px] text-sky-600 dark:text-[#00C8FF] truncate">
+                          Producto: {rev.productoNombre}
+                        </p>
+                      )}
+                      {rev.respuestaAdmin && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug pt-1">
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">
+                            {empresa.nombre}:{' '}
+                          </span>
+                          {rev.respuestaAdmin}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Public Review Submission Form */}
+          <form
+            onSubmit={handlePublicReviewSubmit}
+            className="lg:col-span-5 rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#0B1525]/55 p-5 space-y-3.5"
+          >
+            <div>
+              <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                Dejar mi reseña
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Tu opinión ayuda a otros compradores. Se revisa antes de publicarse.
+              </p>
+            </div>
+
+            {reviewSentNotice && (
+              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:text-[#00E87C]">
+                ¡Gracias! Recibimos tu reseña y será publicada en cuanto el equipo la apruebe.
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Calificación
+              </span>
+              <div className="flex items-center gap-1.5">
+                {([1, 2, 3, 4, 5] as const).map((starVal) => (
+                  <button
+                    key={starVal}
+                    type="button"
+                    onClick={() => setReviewRating(starVal)}
+                    aria-label={`${starVal} estrella${starVal === 1 ? '' : 's'}`}
+                    className="w-10 h-10 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 flex items-center justify-center hover:border-amber-400 transition-colors"
+                  >
+                    <Star
+                      className={`w-5 h-5 ${
+                        starVal <= reviewRating
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-slate-300 dark:text-slate-600'
+                      }`}
+                    />
+                  </button>
+                ))}
+                <span className="ml-2 text-xs font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200">
+                  {reviewRating} / 5
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Tu nombre
+              </label>
+              <input
+                type="text"
+                required
+                value={reviewName}
+                onChange={(e) => {
+                  setReviewSentNotice(false);
+                  setReviewName(e.target.value);
+                }}
+                placeholder="Ej: Laura Martínez"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 text-sm text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                ¿Sobre qué opinas? (opcional)
+              </label>
+              <select
+                value={reviewProductId}
+                onChange={(e) => setReviewProductId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 text-sm text-slate-900 dark:text-white"
+              >
+                <option value="">Experiencia general con {empresa.nombre}</option>
+                {products
+                  .filter((p) => p.estado === 'Activo')
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nombre}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Tu comentario
+              </label>
+              <textarea
+                required
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => {
+                  setReviewSentNotice(false);
+                  setReviewComment(e.target.value);
+                }}
+                placeholder="Cuéntanos cómo fue la calidad, atención o envío…"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 text-sm text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submittingReview || !onSubmitReview}
+              className="w-full min-h-[42px] rounded-xl bg-sky-600 hover:bg-sky-500 dark:bg-[#00C8FF] dark:hover:bg-[#33D4FF] text-white dark:text-[#050A14] text-sm font-bold disabled:opacity-50"
+            >
+              {submittingReview ? 'Enviando reseña…' : 'Enviar reseña'}
+            </button>
+          </form>
+        </div>
       </section>
 
       {/* Nosotros & Políticas de Envío (Website Content Sections) */}
@@ -1126,6 +1460,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button type="button" onClick={() => scrollToSection('web-catalogo')} className="hover:underline">
                 Catálogo
               </button>
+              <button type="button" onClick={() => scrollToSection('web-resenas')} className="hover:underline">
+                Reseñas
+              </button>
               <button type="button" onClick={() => scrollToSection('web-nosotros')} className="hover:underline">
                 Nosotros
               </button>
@@ -1300,6 +1637,131 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {/* Product Approved Reviews & Quick Form */}
+                {(() => {
+                  const detailRating = productRatingsMap.get(detailProduct.id);
+                  const prodReviews = detailRating?.items || [];
+                  return (
+                    <div className="pt-4 border-t border-slate-200/80 dark:border-[#0D1E35] space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                          {detailRating ? (
+                            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                              {detailRating.avg.toFixed(1)} · {detailRating.count} reseña
+                              {detailRating.count === 1 ? '' : 's'}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500 dark:text-slate-400">
+                              Sin reseñas aprobadas aún
+                            </span>
+                          )}
+                        </div>
+                        {onSubmitReview && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setModalReviewSent(false);
+                              setModalReviewOpen((o) => !o);
+                            }}
+                            className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF] hover:underline"
+                          >
+                            {modalReviewOpen ? 'Cancelar' : 'Escribir reseña'}
+                          </button>
+                        )}
+                      </div>
+
+                      {modalReviewSent && (
+                        <p className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-[#00E87C]">
+                          Reseña enviada para revisión. Se publicará al ser aprobada.
+                        </p>
+                      )}
+
+                      {modalReviewOpen && (
+                        <form
+                          onSubmit={handleModalReviewSubmit}
+                          className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 p-3.5 space-y-2.5"
+                        >
+                          <div className="flex items-center gap-1">
+                            {([1, 2, 3, 4, 5] as const).map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => setModalReviewRating(s)}
+                                aria-label={`${s} estrellas`}
+                                className="p-1"
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    s <= modalReviewRating
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-slate-300 dark:text-slate-600'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                          <input
+                            type="text"
+                            required
+                            value={modalReviewName}
+                            onChange={(e) => setModalReviewName(e.target.value)}
+                            placeholder="Tu nombre"
+                            className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                          />
+                          <textarea
+                            required
+                            rows={2}
+                            value={modalReviewComment}
+                            onChange={(e) => setModalReviewComment(e.target.value)}
+                            placeholder={`¿Qué te pareció ${detailProduct.nombre}?`}
+                            className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                          />
+                          <button
+                            type="submit"
+                            disabled={submittingModalReview}
+                            className="w-full min-h-[36px] rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold disabled:opacity-50"
+                          >
+                            {submittingModalReview ? 'Enviando…' : 'Enviar reseña'}
+                          </button>
+                        </form>
+                      )}
+
+                      {prodReviews.length > 0 && (
+                        <div className="space-y-2">
+                          {prodReviews.slice(0, 3).map((rev) => (
+                            <div
+                              key={rev.id}
+                              className="rounded-xl border border-slate-200/70 dark:border-[#0D1E35] bg-slate-50/60 dark:bg-[#070E1A]/45 p-3 space-y-1"
+                            >
+                              <div className="flex items-center justify-between gap-2 text-xs">
+                                <span className="font-semibold text-slate-900 dark:text-white">
+                                  {rev.clienteNombre}
+                                </span>
+                                <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-amber-500">
+                                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                  {rev.calificacion}
+                                </span>
+                              </div>
+                              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                {rev.comentario}
+                              </p>
+                              {rev.respuestaAdmin && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                    {empresa.nombre}:{' '}
+                                  </span>
+                                  {rev.respuestaAdmin}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>

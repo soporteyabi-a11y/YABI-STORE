@@ -12,6 +12,7 @@ export type AppTab =
   | 'reports'
   | 'subscription'
   | 'config'
+  | 'reviews'
   | 'support'
   | 'storefront';
 
@@ -139,6 +140,19 @@ export interface SupportTicket {
   fecha: string;
   creadoPor?: string;
   respuesta?: string;
+}
+
+export interface StoreReview {
+  id: string;
+  empresaId: string;
+  productoId?: string;
+  productoNombre?: string;
+  clienteNombre: string;
+  calificacion: 1 | 2 | 3 | 4 | 5;
+  comentario: string;
+  estado: 'Pendiente' | 'Aprobada' | 'Oculta';
+  respuestaAdmin?: string;
+  fecha: string;
 }
 
 export interface EmailLog {
