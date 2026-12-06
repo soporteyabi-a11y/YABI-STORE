@@ -1,6 +1,8 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowDownRight,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -182,6 +184,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [modalReviewComment, setModalReviewComment] = useState('');
   const [submittingModalReview, setSubmittingModalReview] = useState(false);
   const [modalReviewSent, setModalReviewSent] = useState(false);
+  const [navCatOpen, setNavCatOpen] = useState(false);
+  const navCatRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!navCatOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      if (navCatRef.current && !navCatRef.current.contains(e.target as Node)) {
+        setNavCatOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNavCatOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [navCatOpen]);
 
   const waPhone = empresa.whatsapp || empresa.telefono || '';
   const hasWompiCheckout = isValidWompiPublicKey(empresa.wompiPublicKey) && Boolean(renderApiUrl);
@@ -615,10 +639,83 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-6 overflow-x-auto text-sm font-medium text-slate-600 dark:text-slate-300">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <a
+            href="#web-inicio"
+            onClick={(e) => {
+              e.preventDefault();
+              scrollToSection('web-inicio');
+            }}
+            className="py-1.5 whitespace-nowrap shrink-0 hover:text-slate-900 dark:hover:text-[#00C8FF] hover:underline underline-offset-4 transition-colors"
+          >
+            Inicio
+          </a>
+
+          <div ref={navCatRef} className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={navCatOpen}
+              onClick={() => setNavCatOpen((prev) => !prev)}
+              className={`py-1.5 whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors hover:text-slate-900 dark:hover:text-[#00C8FF] ${
+                category !== 'Todas' || navCatOpen
+                  ? 'text-sky-600 dark:text-[#00C8FF] font-semibold'
+                  : ''
+              }`}
+            >
+              <span>{category === 'Todas' ? 'Categorías' : category}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                  navCatOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {navCatOpen && (
+              <div
+                role="menu"
+                aria-label="Menú desplegable por categoría"
+                className="absolute left-0 top-full mt-2 z-50 min-w-[230px] w-max max-w-[calc(100vw-2rem)] sm:w-64 max-h-80 overflow-y-auto rounded-2xl border border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-0.5"
+              >
+                {categoryOptions.map((opt) => {
+                  const selected = opt.name === category;
+                  return (
+                    <button
+                      key={opt.name}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setCategory(opt.name);
+                        setNavCatOpen(false);
+                        scrollToSection('web-catalogo');
+                      }}
+                      className={`w-full min-h-[38px] px-3 py-2 rounded-xl text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors ${
+                        selected
+                          ? 'bg-sky-500/12 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] font-semibold'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-[#0E1A2E]/75'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <Check
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            selected ? 'opacity-100' : 'opacity-0'
+                          }`}
+                        />
+                        <span className="truncate">
+                          {opt.name === 'Todas' ? 'Todas las categorías' : opt.name}
+                        </span>
+                      </span>
+                      <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 shrink-0">
+                        {opt.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {[
-            {id: 'web-inicio', label: 'Inicio'},
-            {id: 'web-catalogo', label: 'Catálogo'},
             {id: 'web-resenas', label: 'Reseñas'},
             {id: 'web-envios', label: 'Envíos'},
             {id: 'web-contacto', label: 'Contacto'},

@@ -449,8 +449,8 @@ export const PosView: React.FC<PosViewProps> = ({
     <div className="lg:grid lg:grid-cols-12 lg:gap-6 items-start">
       {/* Left Column: Product Grid & Quick Search */}
       <div className="lg:col-span-7 space-y-4 pb-36 lg:pb-6">
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -465,6 +465,7 @@ export const PosView: React.FC<PosViewProps> = ({
             options={categoryOptions}
             onChange={setCategory}
             align="right"
+            className="flex-1 sm:flex-initial"
           />
           <button
             type="button"
