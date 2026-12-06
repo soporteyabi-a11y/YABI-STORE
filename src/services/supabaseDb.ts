@@ -93,7 +93,8 @@ function mapProduct(row: Record<string, unknown>): Product {
     proveedor: row.proveedor ? String(row.proveedor) : undefined,
     img: orderedImgs[0] || undefined,
     imgs: orderedImgs.length > 0 ? orderedImgs : undefined,
-    estado: (row.estado as Product['estado']) || 'Activo',
+    estado:
+      String(row.estado || '').trim().toLowerCase() === 'inactivo' ? 'Inactivo' : 'Activo',
     desc: row.descripcion ? String(row.descripcion) : undefined,
     destacado: Boolean(row.destacado),
   };
@@ -714,7 +715,7 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   const sb = getClient();
   const [empRes, prodRes, banRes, revRes] = await Promise.all([
     sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
-    sb.from('productos').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
+    sb.from('productos').select('*').eq('empresa_id', empresaId).neq('estado', 'Inactivo'),
     sb.from('banners').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
     sb
       .from('resenas')
@@ -1196,7 +1197,7 @@ export async function saveProductSupabase(empresaId: string, product: Product): 
         .filter(Boolean)
     )
   );
-  const baseRow = {
+  const coreRow = {
     id: product.id,
     empresa_id: empresaId,
     nombre: product.nombre,
@@ -1210,16 +1211,29 @@ export async function saveProductSupabase(empresaId: string, product: Product): 
     img: cleanImgs[0] || null,
     estado: product.estado,
     descripcion: product.desc || null,
-    destacado: Boolean(product.destacado),
   };
   const {error} = await sb.from('productos').upsert({
-    ...baseRow,
+    ...coreRow,
+    destacado: Boolean(product.destacado),
     imgs: cleanImgs,
   });
   if (error) {
-    if (/imgs/i.test(error.message || '')) {
-      const {error: fallbackErr} = await sb.from('productos').upsert(baseRow);
-      if (fallbackErr) throw fallbackErr;
+    if (/imgs|destacado/i.test(error.message || '')) {
+      const hasImgs = !/imgs/i.test(error.message || '');
+      const hasDestacado = !/destacado/i.test(error.message || '');
+      const {error: fallbackErr} = await sb.from('productos').upsert({
+        ...coreRow,
+        ...(hasDestacado ? {destacado: Boolean(product.destacado)} : {}),
+        ...(hasImgs ? {imgs: cleanImgs} : {}),
+      });
+      if (fallbackErr) {
+        if (/imgs|destacado/i.test(fallbackErr.message || '')) {
+          const {error: minimalErr} = await sb.from('productos').upsert(coreRow);
+          if (minimalErr) throw minimalErr;
+          return;
+        }
+        throw fallbackErr;
+      }
       return;
     }
     throw error;

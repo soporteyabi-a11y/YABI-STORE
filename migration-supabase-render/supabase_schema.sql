@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS public.productos (
 );
 
 ALTER TABLE public.productos ADD COLUMN IF NOT EXISTS imgs JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.productos ADD COLUMN IF NOT EXISTS destacado BOOLEAN NOT NULL DEFAULT false;
 
 -- 4. Clientes
 CREATE TABLE IF NOT EXISTS public.clientes (

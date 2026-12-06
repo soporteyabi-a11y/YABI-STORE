@@ -339,8 +339,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   const activeBanner = banners.find((b) => b.estado === 'Activo');
   const shippingCfg = useMemo(() => resolveShippingConfig(empresa), [empresa]);
+  const isProductActive = (p: Product) =>
+    (p.estado || 'Activo').trim().toLowerCase() !== 'inactivo';
   const featuredProduct = useMemo(() => {
-    const active = products.filter((p) => p.estado === 'Activo');
+    const active = products.filter(isProductActive);
     return active.find((p) => p.destacado) || active[0] || null;
   }, [products]);
   const approvedReviews = useMemo(
@@ -432,7 +434,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   };
 
   const categoryOptions = useMemo<CategoryOption[]>(() => {
-    const active = products.filter((p) => p.estado === 'Activo');
+    const active = products.filter(isProductActive);
     const counts = new Map<string, number>();
     for (const p of active) {
       const catName = (p.cat || 'General').trim() || 'General';
@@ -449,7 +451,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const visibleProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (p.estado !== 'Activo') return false;
+      if (!isProductActive(p)) return false;
       if (onlyWishlist && !wishlist.includes(p.id)) return false;
       const catName = (p.cat || 'General').trim() || 'General';
       if (category !== 'Todas' && catName !== category) return false;

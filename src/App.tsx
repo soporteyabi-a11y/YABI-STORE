@@ -726,8 +726,20 @@ export default function App() {
               setEmpresa(pub.empresa);
               localStore.saveEmpresa(pub.empresa);
               if (pub.hasCloudProducts) {
-                setProducts(pub.products);
-                localStore.saveProducts(pub.products, activeEmpresaId);
+                const pendingProds = localStore
+                  .getOfflineQueue()
+                  .filter(
+                    (op): op is Extract<typeof op, {type: 'saveProduct'}> =>
+                      op.type === 'saveProduct' && op.empresaId === activeEmpresaId
+                  )
+                  .map((op) => op.product);
+                const cloudIds = new Set(pub.products.map((p) => p.id));
+                const mergedProducts = [
+                  ...pendingProds.filter((p) => !cloudIds.has(p.id)),
+                  ...pub.products,
+                ];
+                setProducts(mergedProducts);
+                localStore.saveProducts(mergedProducts, activeEmpresaId);
               }
               if (pub.hasCloudBanners) {
                 setBanners(pub.banners);
@@ -1350,11 +1362,12 @@ export default function App() {
       : [product, ...products];
     setProducts(next);
     localStore.saveProducts(next, empresa.id);
-    if (userProfile) {
+    if (userProfile && isSupabaseConfigured) {
       if (isOnline) {
         try {
           await saveProductCloud(empresa.id, product);
-        } catch {
+        } catch (err: unknown) {
+          const errMsg = err instanceof Error ? err.message : String(err || '');
           const queue = localStore.enqueueOfflineOp({
             id: genId('OP'),
             empresaId: empresa.id,
@@ -1362,6 +1375,18 @@ export default function App() {
             product,
           });
           setPendingSyncCount(queue.length);
+          if (/row-level security|permission|rls|not authorized|401|403|jwt|policy|column/i.test(errMsg)) {
+            notify(
+              `Guardado solo localmente. Supabase rechazó la publicación: ${errMsg}`,
+              'error'
+            );
+            return;
+          }
+          notify(
+            'Guardado localmente. Se sincronizará a tu tienda en la nube al restablecer conexión.',
+            'info'
+          );
+          return;
         }
       } else {
         const queue = localStore.enqueueOfflineOp({
@@ -1371,7 +1396,15 @@ export default function App() {
           product,
         });
         setPendingSyncCount(queue.length);
+        notify('Producto guardado offline. Se publicará en línea al volver a conectarte.', 'info');
+        return;
       }
+    } else if (isSupabaseConfigured && !userProfile) {
+      notify(
+        'Producto guardado solo en este navegador. Inicia sesión con tu cuenta de tienda para publicarlo en tu tienda web.',
+        'info'
+      );
+      return;
     }
     notify(exists ? 'Producto actualizado' : 'Producto creado', 'success');
   };

@@ -614,6 +614,21 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-sm text-slate-900 dark:text-white"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Visibilidad en Tienda Online
+                  </label>
+                  <select
+                    value={form.estado}
+                    onChange={(e) =>
+                      setForm({...form, estado: e.target.value === 'Inactivo' ? 'Inactivo' : 'Activo'})
+                    }
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  >
+                    <option value="Activo">Activo (visible en Tienda Online y POS)</option>
+                    <option value="Inactivo">Inactivo (oculto en la tienda)</option>
+                  </select>
+                </div>
                 <div className="sm:col-span-2 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
