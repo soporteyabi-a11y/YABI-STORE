@@ -158,6 +158,8 @@ async function run() {
     fecha: v.fecha,
     hora: v.hora || null,
     estado: v.estado || 'Pagada',
+    motivo_devolucion: v.motivoDevolucion || null,
+    stock_reingresado: Boolean(v.stockReingresado),
     transportadora: v.transportadora || null,
     guia: v.guia || null,
     vendedor: v.vendedor || null,

@@ -1,13 +1,32 @@
 import React, {useMemo, useState} from 'react';
-import {Printer, Search, Truck, X} from 'lucide-react';
+import {CheckCircle2, PackageCheck, Printer, RotateCcw, Search, Truck, X} from 'lucide-react';
 import type {Sale} from '../types/yabi';
 import {formatCOP} from '../utils/format';
 
 interface SalesViewProps {
   sales: Sale[];
-  onUpdateSale: (sale: Sale) => Promise<void>;
+  onUpdateSale: (
+    sale: Sale,
+    options?: {restock?: boolean; motivo?: string}
+  ) => Promise<void>;
   onInspectSale: (sale: Sale) => void;
 }
+
+const DEVOLUCION_REASONS = [
+  'Cliente insatisfecho',
+  'Error en venta / producto',
+  'Producto defectuoso / garantía',
+  'Cambio de producto / referencia',
+  'Otro motivo',
+] as const;
+
+const CANCELACION_REASONS = [
+  'Pago Nequi / transferencia no recibido',
+  'Error al registrar el pedido',
+  'Cliente canceló antes del envío',
+  'Sin stock disponible',
+  'Otro motivo',
+] as const;
 
 export const SalesView: React.FC<SalesViewProps> = ({
   sales,
@@ -21,11 +40,21 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [guia, setGuia] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [returnSale, setReturnSale] = useState<Sale | null>(null);
+  const [returnMode, setReturnMode] = useState<'Devuelta' | 'Cancelada'>('Devuelta');
+  const [returnReason, setReturnReason] = useState<string>(DEVOLUCION_REASONS[0]);
+  const [returnNote, setReturnNote] = useState('');
+  const [returnRestock, setReturnRestock] = useState(true);
+  const [savingReturn, setSavingReturn] = useState(false);
+
   const metrics = useMemo(() => {
-    const valid = sales.filter((s) => s.estado !== 'Cancelada');
+    const valid = sales.filter(
+      (s) => s.estado !== 'Cancelada' && s.estado !== 'Devuelta'
+    );
     const totalBilled = valid.reduce((sum, s) => sum + s.total, 0);
     const paid = sales.filter((s) => s.estado === 'Pagada');
     const pending = sales.filter((s) => s.estado === 'Pendiente');
+    const returned = sales.filter((s) => s.estado === 'Devuelta');
     const canceled = sales.filter((s) => s.estado === 'Cancelada');
     return {
       totalBilled,
@@ -33,6 +62,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
       paidSum: paid.reduce((sum, s) => sum + s.total, 0),
       pendingCount: pending.length,
       pendingSum: pending.reduce((sum, s) => sum + s.total, 0),
+      returnedCount: returned.length,
+      returnedSum: returned.reduce((sum, s) => sum + s.total, 0),
       canceledCount: canceled.length,
     };
   }, [sales]);
@@ -47,7 +78,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
         s.orden.toLowerCase().includes(q) ||
         s.cliente.toLowerCase().includes(q) ||
         s.producto.toLowerCase().includes(q) ||
-        (s.guia || '').toLowerCase().includes(q)
+        (s.guia || '').toLowerCase().includes(q) ||
+        (s.motivoDevolucion || '').toLowerCase().includes(q)
       );
     });
   }, [sales, search, statusFilter]);
@@ -56,6 +88,26 @@ export const SalesView: React.FC<SalesViewProps> = ({
     setTrackingSale(sale);
     setTransportadora(sale.transportadora || 'Interrapidísimo');
     setGuia(sale.guia || '');
+  };
+
+  const openReturnModal = (sale: Sale, mode: 'Devuelta' | 'Cancelada') => {
+    setReturnSale(sale);
+    setReturnMode(mode);
+    setReturnReason(
+      mode === 'Cancelada' ? CANCELACION_REASONS[0] : DEVOLUCION_REASONS[0]
+    );
+    setReturnNote('');
+    setReturnRestock(true);
+  };
+
+  const handleSwitchReturnMode = (mode: 'Devuelta' | 'Cancelada') => {
+    setReturnMode(mode);
+    setReturnReason(
+      mode === 'Cancelada' ? CANCELACION_REASONS[0] : DEVOLUCION_REASONS[0]
+    );
+    if (mode === 'Cancelada') {
+      setReturnRestock(true);
+    }
   };
 
   const handleSaveTracking = async (e: React.FormEvent) => {
@@ -74,10 +126,36 @@ export const SalesView: React.FC<SalesViewProps> = ({
     }
   };
 
+  const handleConfirmReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!returnSale) return;
+    setSavingReturn(true);
+    try {
+      const cleanNote = returnNote.trim();
+      const fullReason = cleanNote ? `${returnReason}: ${cleanNote}` : returnReason;
+      const shouldRestock = returnMode === 'Cancelada' ? true : returnRestock;
+      await onUpdateSale(
+        {
+          ...returnSale,
+          estado: returnMode,
+          motivoDevolucion: fullReason,
+          stockReingresado: shouldRestock,
+        },
+        {
+          restock: shouldRestock,
+          motivo: fullReason,
+        }
+      );
+      setReturnSale(null);
+    } finally {
+      setSavingReturn(false);
+    }
+  };
+
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
         <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#00C8FF] p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Total facturado
@@ -105,7 +183,16 @@ export const SalesView: React.FC<SalesViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#FF4D6D] p-4">
+        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-purple-500 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Devueltas ({metrics.returnedCount})
+          </p>
+          <p className="mt-1 text-xl font-bold font-mono tabular-nums text-purple-600 dark:text-purple-400">
+            {formatCOP(metrics.returnedSum)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#FF4D6D] p-4 col-span-2 md:col-span-1">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Canceladas
           </p>
@@ -129,7 +216,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['Todas', 'Pagada', 'Pendiente', 'Cancelada'] as const).map((st) => (
+          {(['Todas', 'Pagada', 'Pendiente', 'Devuelta', 'Cancelada'] as const).map((st) => (
             <button
               key={st}
               type="button"
@@ -184,8 +271,15 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         {s.pago} · {s.origen || 'POS'}
                       </p>
                     </td>
-                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 max-w-[220px] truncate">
-                      {s.producto}
+                    <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 max-w-[240px]">
+                      <p className="truncate">{s.producto}</p>
+                      {(s.estado === 'Devuelta' || s.estado === 'Cancelada') &&
+                        (s.motivoDevolucion || s.stockReingresado) && (
+                          <p className="text-[11px] text-purple-600 dark:text-purple-300 truncate mt-0.5">
+                            {s.motivoDevolucion || s.estado}
+                            {s.stockReingresado ? ' · Stock reingresado' : ''}
+                          </p>
+                        )}
                     </td>
                     <td className="px-3 py-3.5 text-center font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {s.qty}
@@ -211,14 +305,22 @@ export const SalesView: React.FC<SalesViewProps> = ({
                       <select
                         value={s.estado}
                         aria-label={`Estado de orden ${s.orden}`}
-                        onChange={(e) =>
-                          onUpdateSale({...s, estado: e.target.value as Sale['estado']})
-                        }
+                        onChange={(e) => {
+                          const nextState = e.target.value as Sale['estado'];
+                          if (nextState === s.estado) return;
+                          if (nextState === 'Devuelta' || nextState === 'Cancelada') {
+                            openReturnModal(s, nextState);
+                            return;
+                          }
+                          void onUpdateSale({...s, estado: nextState});
+                        }}
                         className={`h-8 px-2.5 rounded-lg border text-xs font-semibold bg-transparent ${
                           s.estado === 'Pagada'
                             ? 'border-emerald-500/40 text-emerald-600 dark:text-[#00E87C]'
                             : s.estado === 'Pendiente'
                             ? 'border-amber-500/40 text-amber-600 dark:text-amber-400'
+                            : s.estado === 'Devuelta'
+                            ? 'border-purple-500/40 text-purple-600 dark:text-purple-400'
                             : 'border-rose-500/40 text-rose-600 dark:text-[#FF4D6D]'
                         }`}
                       >
@@ -228,6 +330,9 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         <option value="Pendiente" className="bg-white dark:bg-[#0B1525]">
                           Pendiente
                         </option>
+                        <option value="Devuelta" className="bg-white dark:bg-[#0B1525]">
+                          Devuelta
+                        </option>
                         <option value="Cancelada" className="bg-white dark:bg-[#0B1525]">
                           Cancelada
                         </option>
@@ -235,6 +340,28 @@ export const SalesView: React.FC<SalesViewProps> = ({
                     </td>
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        {s.estado === 'Pendiente' && (
+                          <button
+                            type="button"
+                            onClick={() => void onUpdateSale({...s, estado: 'Pagada'})}
+                            title="Confirmar pago recibido y marcar como Pagada"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] hover:bg-emerald-500/20 text-xs font-semibold inline-flex items-center gap-1"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Aprobar
+                          </button>
+                        )}
+                        {(s.estado === 'Pagada' || s.estado === 'Pendiente') && (
+                          <button
+                            type="button"
+                            onClick={() => openReturnModal(s, 'Devuelta')}
+                            title="Registrar devolución o cancelación y devolver stock"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-purple-500/35 bg-purple-500/10 text-purple-700 dark:text-purple-300 hover:bg-purple-500/20 text-xs font-semibold inline-flex items-center gap-1"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            Devolver
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => openTrackingModal(s)}
@@ -261,6 +388,160 @@ export const SalesView: React.FC<SalesViewProps> = ({
           </table>
         </div>
       </div>
+
+      {/* Return / Cancel Modal */}
+      {returnSale && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-purple-500" />
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  {returnMode === 'Devuelta' ? 'Registrar devolución' : 'Cancelar orden'} · {returnSale.orden}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReturnSale(null)}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmReturn} className="p-5 space-y-4 pb-safe">
+              <div className="rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] p-3 text-xs space-y-1">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Cliente:</span>
+                  <span className="font-semibold text-slate-900 dark:text-white truncate">
+                    {returnSale.cliente}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Productos ({returnSale.qty} uds):</span>
+                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    {returnSale.producto}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 dark:text-slate-400">Valor orden:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">
+                    {formatCOP(returnSale.total)}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                  Tipo de gestión
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchReturnMode('Devuelta')}
+                    className={`min-h-[40px] rounded-xl border text-xs font-semibold transition-colors ${
+                      returnMode === 'Devuelta'
+                        ? 'border-purple-500 bg-purple-500/15 text-purple-700 dark:text-purple-300'
+                        : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Devolución
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchReturnMode('Cancelada')}
+                    className={`min-h-[40px] rounded-xl border text-xs font-semibold transition-colors ${
+                      returnMode === 'Cancelada'
+                        ? 'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                        : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Cancelación
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                  Motivo
+                </label>
+                <div className="space-y-1.5">
+                  {(returnMode === 'Cancelada' ? CANCELACION_REASONS : DEVOLUCION_REASONS).map(
+                    (reason) => (
+                      <label
+                        key={reason}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          returnReason === reason
+                            ? 'border-[#00C8FF] bg-[#00C8FF]/10 text-slate-900 dark:text-white font-semibold'
+                            : 'border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="returnReason"
+                          checked={returnReason === reason}
+                          onChange={() => setReturnReason(reason)}
+                          className="accent-[#00C8FF]"
+                        />
+                        <span>{reason}</span>
+                      </label>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+                  Observación adicional (opcional)
+                </label>
+                <input
+                  value={returnNote}
+                  onChange={(e) => setReturnNote(e.target.value)}
+                  placeholder="Ej. Producto sellado, cambio de referencia o error de cobro…"
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={returnMode === 'Cancelada' ? true : returnRestock}
+                  disabled={returnMode === 'Cancelada'}
+                  onChange={(e) => setReturnRestock(e.target.checked)}
+                  className="mt-0.5 accent-emerald-500"
+                />
+                <span className="text-slate-700 dark:text-slate-200">
+                  <strong className="inline-flex items-center gap-1 text-emerald-700 dark:text-[#00E87C]">
+                    <PackageCheck className="w-3.5 h-3.5" />
+                    Reingresar {returnSale.qty} unidad(es) al inventario
+                  </strong>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    {returnMode === 'Cancelada'
+                      ? 'Al cancelar la compra las unidades reservadas vuelven automáticamente al stock.'
+                      : 'Desmarca solo si el producto regresó averiado y no puede volver a venderse.'}
+                  </span>
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={savingReturn}
+                className={`w-full min-h-[46px] rounded-xl text-sm font-bold text-white transition-colors ${
+                  returnMode === 'Cancelada'
+                    ? 'bg-rose-600 hover:bg-rose-500'
+                    : 'bg-purple-600 hover:bg-purple-500'
+                }`}
+              >
+                {savingReturn
+                  ? 'Procesando…'
+                  : returnMode === 'Cancelada'
+                  ? 'Confirmar cancelación y reingresar stock'
+                  : 'Confirmar devolución'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Tracking / Guía Modal */}
       {trackingSale && (

@@ -115,7 +115,9 @@ export interface Sale {
   pago: PaymentMethod;
   fecha: string;
   hora?: string;
-  estado: 'Pagada' | 'Pendiente' | 'Cancelada';
+  estado: 'Pagada' | 'Pendiente' | 'Cancelada' | 'Devuelta';
+  motivoDevolucion?: string;
+  stockReingresado?: boolean;
   transportadora?: string;
   guia?: string;
   vendedor?: string;

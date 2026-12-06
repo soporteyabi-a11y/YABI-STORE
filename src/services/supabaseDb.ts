@@ -166,6 +166,8 @@ function mapSale(row: Record<string, unknown>): Sale {
     fecha: String(row.fecha || '').slice(0, 10),
     hora: row.hora ? String(row.hora) : undefined,
     estado: (row.estado as Sale['estado']) || 'Pagada',
+    motivoDevolucion: row.motivo_devolucion ? String(row.motivo_devolucion) : undefined,
+    stockReingresado: Boolean(row.stock_reingresado),
     transportadora: row.transportadora ? String(row.transportadora) : undefined,
     guia: row.guia ? String(row.guia) : undefined,
     vendedor: row.vendedor ? String(row.vendedor) : undefined,
@@ -652,7 +654,7 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
 
 export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<void> {
   const sb = getClient();
-  const {error} = await sb.from('ventas').upsert({
+  const baseRow = {
     id: sale.id,
     empresa_id: empresaId,
     orden: sale.orden,
@@ -675,8 +677,59 @@ export async function saveSaleSupabase(empresaId: string, sale: Sale): Promise<v
     vendedor: sale.vendedor || null,
     notas: sale.notas || null,
     origen: sale.origen || 'POS',
+  };
+  const {error} = await sb.from('ventas').upsert({
+    ...baseRow,
+    motivo_devolucion: sale.motivoDevolucion || null,
+    stock_reingresado: Boolean(sale.stockReingresado),
   });
-  if (error) throw error;
+  if (error) {
+    if (/motivo_devolucion|stock_reingresado/i.test(error.message || '')) {
+      const {error: fallbackErr} = await sb.from('ventas').upsert(baseRow);
+      if (fallbackErr) throw fallbackErr;
+      return;
+    }
+    throw error;
+  }
+}
+
+export async function changeSaleStatusSupabase(
+  empresaId: string,
+  sale: Sale,
+  restock: boolean,
+  motivo?: string,
+  updatedStocks?: {id: string; stock: number}[]
+): Promise<void> {
+  const sb = getClient();
+  const {error: rpcErr} = await sb.rpc('cambiar_estado_venta_yabi', {
+    p_empresa_id: empresaId,
+    p_venta_id: sale.id,
+    p_nuevo_estado: sale.estado,
+    p_reingresar_stock: restock,
+    p_motivo: motivo || null,
+  });
+
+  if (!rpcErr) return;
+
+  const msg = rpcErr.message || '';
+  const missingRpc =
+    /cambiar_estado_venta_yabi|could not find the function|schema cache/i.test(msg);
+  if (!missingRpc) {
+    throw rpcErr;
+  }
+
+  await saveSaleSupabase(empresaId, sale);
+  if (updatedStocks && updatedStocks.length > 0) {
+    await Promise.all(
+      updatedStocks.map((st) =>
+        sb
+          .from('productos')
+          .update({stock: Math.max(0, st.stock), updated_at: new Date().toISOString()})
+          .eq('id', st.id)
+          .eq('empresa_id', empresaId)
+      )
+    );
+  }
 }
 
 export async function commitSaleSupabase(

@@ -24,23 +24,31 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   }, [sales, channelFilter]);
 
   const stats = useMemo(() => {
-    const revenue = filteredSales.reduce((sum, s) => sum + s.total, 0);
-    const totalCost = filteredSales.reduce((sum, s) => {
+    const activeSales = filteredSales.filter(
+      (s) => s.estado !== 'Cancelada' && s.estado !== 'Devuelta'
+    );
+    const paidSales = activeSales.filter((s) => s.estado === 'Pagada');
+    const pendingSales = activeSales.filter((s) => s.estado === 'Pendiente');
+    const returnedOrCanceled = filteredSales.filter(
+      (s) => s.estado === 'Cancelada' || s.estado === 'Devuelta'
+    );
+    const revenue = activeSales.reduce((sum, s) => sum + s.total, 0);
+    const totalCost = activeSales.reduce((sum, s) => {
       if (typeof s.costoTotal === 'number') return sum + s.costoTotal;
       const prod = products.find((p) => p.id === s.productoId);
       return sum + (prod ? prod.costo * s.qty : Math.round(s.total * 0.55));
     }, 0);
     const profit = Math.max(0, revenue - totalCost);
     const marginPct = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
-    const avgTicket = filteredSales.length > 0 ? Math.round(revenue / filteredSales.length) : 0;
+    const avgTicket = activeSales.length > 0 ? Math.round(revenue / activeSales.length) : 0;
 
     const byPayment = new Map<string, number>();
-    for (const s of filteredSales) {
+    for (const s of activeSales) {
       byPayment.set(s.pago, (byPayment.get(s.pago) || 0) + s.total);
     }
 
     const byProduct = new Map<string, {name: string; qty: number; total: number}>();
-    for (const s of filteredSales) {
+    for (const s of activeSales) {
       if (s.items && s.items.length > 0) {
         for (const it of s.items) {
           const cur = byProduct.get(it.nombre) || {name: it.nombre, qty: 0, total: 0};
@@ -62,7 +70,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
     const paymentBreakdown = Array.from(byPayment.entries()).sort((a, b) => b[1] - a[1]);
 
-    return {revenue, profit, marginPct, avgTicket, topProducts, paymentBreakdown};
+    return {
+      revenue,
+      profit,
+      marginPct,
+      avgTicket,
+      topProducts,
+      paymentBreakdown,
+      paidSum: paidSales.reduce((sum, s) => sum + s.total, 0),
+      pendingSum: pendingSales.reduce((sum, s) => sum + s.total, 0),
+      excludedCount: returnedOrCanceled.length,
+    };
   }, [filteredSales, products]);
 
   const handleExportCSV = () => {
@@ -209,10 +227,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Sales Ledger */}
       <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Historial de ventas ({filteredSales.length})
           </h3>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Cobradas: {formatCOP(stats.paidSum)} · Pendientes: {formatCOP(stats.pendingSum)}
+            {stats.excludedCount > 0 ? ` · ${stats.excludedCount} devueltas/canceladas excluidas` : ''}
+          </p>
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {filteredSales.length === 0 ? (
@@ -226,7 +248,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/40"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                       {s.orden}
                     </span>
@@ -236,6 +258,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <span>{s.origen || 'POS'}</span>
                     <span aria-hidden="true">·</span>
                     <span>{s.pago}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        s.estado === 'Pagada'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-[#00E87C]'
+                          : s.estado === 'Pendiente'
+                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          : s.estado === 'Devuelta'
+                          ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
+                          : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {s.estado}
+                    </span>
                   </div>
                   <p className="text-sm font-medium text-slate-900 dark:text-white truncate mt-0.5">
                     {s.producto} — {s.cliente}

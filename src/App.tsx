@@ -1,7 +1,8 @@
-import React, {Suspense, lazy, useCallback, useEffect, useState} from 'react';
+import React, {Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowLeft,
   BarChart3,
+  Bell,
   Building2,
   Camera,
   Check,
@@ -84,6 +85,7 @@ const TeamView = lazy(() =>
 );
 import {checkWompiTransactionStatus} from './services/wompiCheckout';
 import {
+  changeSaleStatusCloud,
   cloneEmpresaStarterCloud,
   commitSaleCloud,
   createEmployeeCloud,
@@ -130,7 +132,50 @@ import type {
   ToastMessage,
   UserProfile,
 } from './types/yabi';
-import {currentTimeHM, downloadCSV, genId, todayISO} from './utils/format';
+import {currentTimeHM, downloadCSV, formatCOP, genId, todayISO} from './utils/format';
+
+interface OrderNotification {
+  id: string;
+  saleId: string;
+  orden: string;
+  cliente: string;
+  total: number;
+  pago: PaymentMethod;
+  fecha: string;
+  hora?: string;
+  read: boolean;
+}
+
+function playOrderNotificationChime(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const notes = [880, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+      gain.gain.setValueAtTime(0.001, now + idx * 0.13);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.13 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.13);
+      osc.stop(now + idx * 0.13 + 0.26);
+    });
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 700);
+  } catch {
+    // ignore browser autoplay audio restrictions
+  }
+}
 
 interface NavEntry {
   id: AppTab;
@@ -254,6 +299,13 @@ export default function App() {
   const [receiptSale, setReceiptSale] = useState<Sale | null>(null);
   const [receiptCash, setReceiptCash] = useState<number | undefined>(undefined);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [orderNotifications, setOrderNotifications] = useState<OrderNotification[]>([]);
+  const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() =>
+    typeof Notification !== 'undefined' ? Notification.permission : 'default'
+  );
+  const seenSalesScopeRef = useRef<string | null>(null);
+  const seenSaleIdsRef = useRef<Set<string>>(new Set());
 
   const isOnline = useOnlineStatus();
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
@@ -263,8 +315,63 @@ export default function App() {
     setToasts((prev) => [...prev.slice(-2), {id, text, tone}]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3200);
+    }, 3600);
   }, []);
+
+  const pushOnlineOrderNotification = useCallback(
+    (incoming: Sale) => {
+      setOrderNotifications((prev) => {
+        if (prev.some((n) => n.saleId === incoming.id)) return prev;
+        return [
+          {
+            id: incoming.id,
+            saleId: incoming.id,
+            orden: incoming.orden,
+            cliente: incoming.cliente,
+            total: incoming.total,
+            pago: incoming.pago,
+            fecha: incoming.fecha,
+            hora: incoming.hora,
+            read: false,
+          },
+          ...prev,
+        ].slice(0, 20);
+      });
+      notify(
+        `Nuevo pedido online ${incoming.orden} · ${incoming.cliente} (${formatCOP(incoming.total)} · ${incoming.pago}). Verifica el pago antes de entregar.`,
+        'success'
+      );
+      playOrderNotificationChime();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification(`Nuevo pedido online ${incoming.orden}`, {
+            body: `${incoming.cliente} · ${formatCOP(incoming.total)} (${incoming.pago})`,
+          });
+        } catch {
+          // ignore notification API errors in restricted contexts
+        }
+      }
+    },
+    [notify]
+  );
+
+  const handleRequestBrowserNotifications = async () => {
+    if (typeof Notification === 'undefined') {
+      notify('Tu navegador no admite notificaciones externas; verás los avisos aquí en el panel.', 'info');
+      return;
+    }
+    try {
+      const res = await Notification.requestPermission();
+      setNotifPermission(res);
+      if (res === 'granted') {
+        notify('Alertas de nuevos pedidos activadas en este dispositivo.', 'success');
+      } else {
+        notify('Puedes revisar siempre los pedidos pendientes en la campana del panel.', 'info');
+      }
+    } catch {
+      notify('No se pudo solicitar permiso de notificaciones.', 'info');
+    }
+  };
 
   const handleLogout = useCallback(async () => {
     await yabiAuth.logout();
@@ -666,6 +773,22 @@ export default function App() {
           .getSales(activeEmpresaId)
           .filter((s) => s.pendingSync && !cloudIds.has(s.id));
         const merged = localPending.length > 0 ? [...localPending, ...list] : list;
+
+        const scopeKey = `${userProfile.uid}:${activeEmpresaId}`;
+        if (seenSalesScopeRef.current !== scopeKey) {
+          seenSalesScopeRef.current = scopeKey;
+          seenSaleIdsRef.current = new Set(merged.map((s) => s.id));
+        } else {
+          for (const incoming of merged) {
+            if (!seenSaleIdsRef.current.has(incoming.id)) {
+              seenSaleIdsRef.current.add(incoming.id);
+              if (incoming.origen === 'Tienda Online') {
+                pushOnlineOrderNotification(incoming);
+              }
+            }
+          }
+        }
+
         localStore.saveSales(merged, activeEmpresaId);
         setSales(merged);
       },
@@ -950,38 +1073,151 @@ export default function App() {
 
     setReceiptCash(payload.cashReceived);
     setReceiptSale(sale);
-    notify(`Venta ${orderNum} registrada`, 'success');
+    if (isOnlineOrder && userProfile) {
+      seenSaleIdsRef.current.add(sale.id);
+      pushOnlineOrderNotification(sale);
+    }
+    notify(
+      isOnlineOrder
+        ? `Pedido ${orderNum} reservado como Pendiente`
+        : `Venta ${orderNum} registrada`,
+      'success'
+    );
     return sale;
   };
 
-  const handleUpdateSale = async (updatedSale: Sale) => {
-    const next = sales.map((s) => (s.id === updatedSale.id ? updatedSale : s));
-    setSales(next);
-    localStore.saveSales(next, empresa.id);
-    if (userProfile) {
-      if (isOnline) {
-        try {
-          await saveSaleCloud(empresa.id, updatedSale);
-        } catch {
-          const queue = localStore.enqueueOfflineOp({
-            id: genId('OP'),
-            empresaId: empresa.id,
-            type: 'saveSale',
-            sale: updatedSale,
-          });
-          setPendingSyncCount(queue.length);
+  const handleUpdateSale = async (
+    updatedSale: Sale,
+    options?: {restock?: boolean; motivo?: string}
+  ) => {
+    const prevSale = sales.find((s) => s.id === updatedSale.id);
+    const statusChanged = Boolean(prevSale && prevSale.estado !== updatedSale.estado);
+    const wasReturned =
+      prevSale?.estado === 'Cancelada' || prevSale?.estado === 'Devuelta';
+    const willBeReturned =
+      updatedSale.estado === 'Cancelada' || updatedSale.estado === 'Devuelta';
+    const shouldRestock =
+      updatedSale.estado === 'Cancelada'
+        ? true
+        : updatedSale.estado === 'Devuelta'
+        ? options?.restock !== false
+        : false;
+
+    const nextSale: Sale = {...updatedSale};
+    const updatedStocks: {id: string; stock: number}[] = [];
+    let totalUnitsMoved = 0;
+
+    if (statusChanged && prevSale) {
+      const deltas = new Map<string, number>();
+      const lineItems =
+        updatedSale.items && updatedSale.items.length > 0
+          ? updatedSale.items
+          : updatedSale.productoId
+          ? [{productoId: updatedSale.productoId, qty: updatedSale.qty}]
+          : [];
+
+      if (!wasReturned && willBeReturned && shouldRestock && !prevSale.stockReingresado) {
+        for (const item of lineItems) {
+          if (!item.productoId || item.qty <= 0) continue;
+          deltas.set(item.productoId, (deltas.get(item.productoId) || 0) + item.qty);
+          totalUnitsMoved += item.qty;
         }
-      } else {
-        const queue = localStore.enqueueOfflineOp({
-          id: genId('OP'),
-          empresaId: empresa.id,
-          type: 'saveSale',
-          sale: updatedSale,
+        nextSale.stockReingresado = true;
+      } else if (wasReturned && !willBeReturned && prevSale.stockReingresado) {
+        for (const item of lineItems) {
+          if (!item.productoId || item.qty <= 0) continue;
+          deltas.set(item.productoId, (deltas.get(item.productoId) || 0) - item.qty);
+          totalUnitsMoved += item.qty;
+        }
+        nextSale.stockReingresado = false;
+      } else if (!willBeReturned) {
+        nextSale.stockReingresado = false;
+        nextSale.motivoDevolucion = undefined;
+      }
+
+      if (willBeReturned && options?.motivo) {
+        nextSale.motivoDevolucion = options.motivo;
+      }
+
+      if (deltas.size > 0) {
+        const nextProducts = products.map((p) => {
+          const delta = deltas.get(p.id);
+          if (!delta) return p;
+          const nextStock = Math.max(0, p.stock + delta);
+          updatedStocks.push({id: p.id, stock: nextStock});
+          return {...p, stock: nextStock};
         });
-        setPendingSyncCount(queue.length);
+        setProducts(nextProducts);
+        localStore.saveProducts(nextProducts, empresa.id);
       }
     }
-    notify(`Orden ${updatedSale.orden} actualizada`, 'success');
+
+    const next = sales.map((s) => (s.id === nextSale.id ? nextSale : s));
+    setSales(next);
+    localStore.saveSales(next, empresa.id);
+
+    if (userProfile) {
+      const enqueueOp = () => {
+        const queue = statusChanged
+          ? localStore.enqueueOfflineOp({
+              id: genId('OP'),
+              empresaId: empresa.id,
+              type: 'changeSaleStatus',
+              sale: nextSale,
+              restock: shouldRestock,
+              motivo: options?.motivo || nextSale.motivoDevolucion,
+              updatedStocks,
+            })
+          : localStore.enqueueOfflineOp({
+              id: genId('OP'),
+              empresaId: empresa.id,
+              type: 'saveSale',
+              sale: nextSale,
+            });
+        setPendingSyncCount(queue.length);
+      };
+
+      if (isOnline && isSupabaseConfigured) {
+        try {
+          if (statusChanged) {
+            await changeSaleStatusCloud(
+              empresa.id,
+              nextSale,
+              shouldRestock,
+              options?.motivo || nextSale.motivoDevolucion,
+              updatedStocks
+            );
+          } else {
+            await saveSaleCloud(empresa.id, nextSale);
+          }
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : '';
+          if (/check constraint|ventas_estado_check|Devuelta/i.test(msg)) {
+            notify(
+              'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) en Supabase para guardar devoluciones en la nube.',
+              'error'
+            );
+          }
+          enqueueOp();
+        }
+      } else {
+        enqueueOp();
+      }
+    }
+
+    if (statusChanged && !wasReturned && willBeReturned && totalUnitsMoved > 0) {
+      notify(
+        `Orden ${nextSale.orden} (${nextSale.estado}) · +${totalUnitsMoved} ud(s) devueltas al inventario`,
+        'success'
+      );
+    } else if (statusChanged && wasReturned && !willBeReturned && totalUnitsMoved > 0) {
+      notify(
+        `Orden ${nextSale.orden} reactivada (${nextSale.estado}) · -${totalUnitsMoved} ud(s) descontadas del inventario`,
+        'info'
+      );
+    } else {
+      notify(`Orden ${nextSale.orden} actualizada`, 'success');
+    }
   };
 
   const handleSaveProduct = async (product: Product) => {
@@ -1752,6 +1988,22 @@ export default function App() {
     {id: 'storefront', label: 'Ver Tienda', icon: ShoppingBag},
   ];
 
+  const pendingOnlineOrders = useMemo(
+    () => sales.filter((s) => s.origen === 'Tienda Online' && s.estado === 'Pendiente'),
+    [sales]
+  );
+
+  const unreadNotificationsCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const n of orderNotifications) {
+      if (!n.read) ids.add(n.saleId);
+    }
+    for (const p of pendingOnlineOrders) {
+      ids.add(p.id);
+    }
+    return ids.size;
+  }, [orderNotifications, pendingOnlineOrders]);
+
   const isPublicCustomerView = publicStoreMode && !userProfile && activeTab === 'storefront';
 
   return (
@@ -2008,6 +2260,145 @@ export default function App() {
 
             {!isPublicCustomerView && (
               <>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setNotifMenuOpen((o) => !o)}
+                    aria-label="Notificaciones de pedidos en línea"
+                    title="Pedidos online y alertas"
+                    className={`relative min-h-[36px] min-w-[36px] px-2.5 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                      unreadNotificationsCount > 0
+                        ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-300'
+                        : 'border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-slate-700 dark:text-slate-200 hover:border-[#00C8FF]'
+                    }`}
+                  >
+                    <Bell className="w-4 h-4" />
+                    {unreadNotificationsCount > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-[#050A14] text-[10px] font-mono font-extrabold flex items-center justify-center">
+                        {unreadNotificationsCount}
+                      </span>
+                    )}
+                  </button>
+
+                  {notifMenuOpen && (
+                    <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] shadow-2xl z-50 overflow-hidden">
+                      <div className="px-4 py-3 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                            Pedidos Tienda Online
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {pendingOnlineOrders.length} pendiente(s) por validar pago
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {notifPermission === 'default' && (
+                            <button
+                              type="button"
+                              onClick={handleRequestBrowserNotifications}
+                              className="px-2 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-[#00C8FF] text-[10px] font-semibold"
+                            >
+                              Activar avisos
+                            </button>
+                          )}
+                          {orderNotifications.some((n) => !n.read) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOrderNotifications((prev) =>
+                                  prev.map((n) => ({...n, read: true}))
+                                )
+                              }
+                              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-[10px] font-medium text-slate-500 dark:text-slate-300"
+                            >
+                              Leídas
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-[#0D1E35]">
+                        {pendingOnlineOrders.length === 0 && orderNotifications.length === 0 ? (
+                          <p className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                            Cuando un cliente compre en tu tienda online recibirás una alerta aquí al instante.
+                          </p>
+                        ) : (
+                          <>
+                            {pendingOnlineOrders.map((po) => (
+                              <button
+                                key={po.id}
+                                type="button"
+                                onClick={() => {
+                                  setOrderNotifications((prev) =>
+                                    prev.map((n) =>
+                                      n.saleId === po.id ? {...n, read: true} : n
+                                    )
+                                  );
+                                  setNotifMenuOpen(false);
+                                  setActiveTab('sales');
+                                }}
+                                className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-[#0E1A2E]/60 transition-colors flex items-start justify-between gap-2.5"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                    {po.orden} · {po.cliente}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                    {po.producto} · {po.pago}
+                                  </p>
+                                  <p className="text-[10px] text-amber-600 dark:text-amber-300 mt-0.5 font-medium">
+                                    Verificar comprobante antes de aprobar o entregar
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0">
+                                  <p className="text-xs font-mono font-bold text-slate-900 dark:text-white">
+                                    {formatCOP(po.total)}
+                                  </p>
+                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[9px] font-bold uppercase">
+                                    Pendiente
+                                  </span>
+                                </div>
+                              </button>
+                            ))}
+                            {orderNotifications
+                              .filter(
+                                (n) => !pendingOnlineOrders.some((po) => po.id === n.saleId)
+                              )
+                              .map((n) => (
+                                <button
+                                  key={n.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setOrderNotifications((prev) =>
+                                      prev.map((x) =>
+                                        x.id === n.id ? {...x, read: true} : x
+                                      )
+                                    );
+                                    setNotifMenuOpen(false);
+                                    setActiveTab('sales');
+                                  }}
+                                  className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-[#0E1A2E]/60 transition-colors flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                      {n.orden} · {n.cliente}
+                                    </p>
+                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      {n.pago} · {n.fecha} {n.hora || ''}
+                                    </p>
+                                  </div>
+                                  <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                                    {formatCOP(n.total)}
+                                  </span>
+                                </button>
+                              ))}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setScannerOpen(true)}

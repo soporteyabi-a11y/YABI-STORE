@@ -162,7 +162,9 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
       const empStaffCount = employees.filter((u) => u.empresaId === emp.id).length;
 
       if (isCurrent) {
-        const validSales = activeSales.filter((s) => s.estado !== 'Cancelada');
+        const validSales = activeSales.filter(
+          (s) => s.estado !== 'Cancelada' && s.estado !== 'Devuelta'
+        );
         return {
           empresa: emp,
           isCurrent: true,

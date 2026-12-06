@@ -45,7 +45,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onQuickRestock,
 }) => {
   const stats = useMemo(() => {
-    const validSales = sales.filter((s) => s.estado !== 'Cancelada');
+    const validSales = sales.filter(
+      (s) => s.estado !== 'Cancelada' && s.estado !== 'Devuelta'
+    );
     const paidSales = sales.filter((s) => s.estado === 'Pagada');
     const pendingSales = sales.filter((s) => s.estado === 'Pendiente');
     const paidRevenue = paidSales.reduce((acc, s) => acc + s.total, 0);
@@ -345,6 +347,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           ? 'bg-[#00C8FF]'
                           : sale.estado === 'Pendiente'
                           ? 'bg-amber-400'
+                          : sale.estado === 'Devuelta'
+                          ? 'bg-purple-500'
                           : 'bg-rose-500'
                       }`}
                     />
@@ -364,6 +368,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C]'
                         : sale.estado === 'Pendiente'
                         ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                        : sale.estado === 'Devuelta'
+                        ? 'border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-300'
                         : 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-[#FF4D6D]'
                     }`}
                   >

@@ -185,10 +185,12 @@ export function buildFullSupabaseSql(params: {
     lines.push('-- Ventas');
     for (const v of sales) {
       const estado =
-        v.estado === 'Pendiente' || v.estado === 'Cancelada' ? v.estado : 'Pagada';
+        v.estado === 'Pendiente' || v.estado === 'Cancelada' || v.estado === 'Devuelta'
+          ? v.estado
+          : 'Pagada';
       const origen = v.origen === 'Tienda Online' ? 'Tienda Online' : 'POS';
       lines.push(
-        `INSERT INTO public.ventas (id, empresa_id, orden, cliente_id, cliente, producto_id, producto, items, precio, qty, descuento, total, costo_total, pago, fecha, hora, estado, transportadora, guia, vendedor, notas, origen) VALUES (${sqlStrReq(v.id)}, ${sqlStrReq(empresaId)}, ${sqlStrReq(v.orden, v.id)}, ${sqlStr(v.clienteId)}, ${sqlStrReq(v.cliente, 'Mostrador')}, ${sqlStr(v.productoId)}, ${sqlStrReq(v.producto, 'Producto')}, ${sqlJsonb(v.items || [])}, ${sqlNum(v.precio, 0)}, ${sqlInt(Math.max(1, v.qty || 1), 1)}, ${sqlNum(v.desc, 0)}, ${sqlNum(v.total, 0)}, ${sqlNum(v.costoTotal, 0)}, ${sqlStrReq(v.pago, 'Efectivo')}, ${sqlDate(v.fecha)}, ${sqlStr(v.hora)}, ${sqlStrReq(estado)}, ${sqlStr(v.transportadora)}, ${sqlStr(v.guia)}, ${sqlStr(v.vendedor)}, ${sqlStr(v.notas)}, ${sqlStrReq(origen)}) ON CONFLICT (id) DO UPDATE SET estado = EXCLUDED.estado, transportadora = EXCLUDED.transportadora, guia = EXCLUDED.guia, notas = EXCLUDED.notas;`
+        `INSERT INTO public.ventas (id, empresa_id, orden, cliente_id, cliente, producto_id, producto, items, precio, qty, descuento, total, costo_total, pago, fecha, hora, estado, motivo_devolucion, stock_reingresado, transportadora, guia, vendedor, notas, origen) VALUES (${sqlStrReq(v.id)}, ${sqlStrReq(empresaId)}, ${sqlStrReq(v.orden, v.id)}, ${sqlStr(v.clienteId)}, ${sqlStrReq(v.cliente, 'Mostrador')}, ${sqlStr(v.productoId)}, ${sqlStrReq(v.producto, 'Producto')}, ${sqlJsonb(v.items || [])}, ${sqlNum(v.precio, 0)}, ${sqlInt(Math.max(1, v.qty || 1), 1)}, ${sqlNum(v.desc, 0)}, ${sqlNum(v.total, 0)}, ${sqlNum(v.costoTotal, 0)}, ${sqlStrReq(v.pago, 'Efectivo')}, ${sqlDate(v.fecha)}, ${sqlStr(v.hora)}, ${sqlStrReq(estado)}, ${sqlStr(v.motivoDevolucion)}, ${sqlBool(v.stockReingresado)}, ${sqlStr(v.transportadora)}, ${sqlStr(v.guia)}, ${sqlStr(v.vendedor)}, ${sqlStr(v.notas)}, ${sqlStrReq(origen)}) ON CONFLICT (id) DO UPDATE SET estado = EXCLUDED.estado, motivo_devolucion = EXCLUDED.motivo_devolucion, stock_reingresado = EXCLUDED.stock_reingresado, transportadora = EXCLUDED.transportadora, guia = EXCLUDED.guia, notas = EXCLUDED.notas;`
       );
     }
     lines.push('');

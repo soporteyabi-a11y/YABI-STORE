@@ -13,6 +13,7 @@ import type {
 import {idbStore, type IdbEmpresaSnapshot} from './indexedDbStore';
 import {isSupabaseConfigured} from './supabaseClient';
 import {
+  changeSaleStatusSupabase,
   commitSaleSupabase,
   createEmployeeSupabase,
   deleteBannerSupabase,
@@ -252,6 +253,15 @@ export type OfflineQueueItem =
       customerInfo?: {tel?: string; email?: string; ciudad?: string; dir?: string};
     }
   | {id: string; empresaId: string; type: 'saveSale'; sale: Sale}
+  | {
+      id: string;
+      empresaId: string;
+      type: 'changeSaleStatus';
+      sale: Sale;
+      restock: boolean;
+      motivo?: string;
+      updatedStocks?: {id: string; stock: number}[];
+    }
   | {id: string; empresaId: string; type: 'saveProduct'; product: Product}
   | {id: string; empresaId: string; type: 'deleteProduct'; productId: string}
   | {id: string; empresaId: string; type: 'saveCustomer'; customer: Customer}
@@ -489,7 +499,9 @@ export const localStore = {
   getEmpresaSnapshot: (emp: EmpresaConfig): LocalEmpresaSnapshot => {
     const prods = localStore.getProducts(emp.id);
     const custs = localStore.getCustomers(emp.id);
-    const empSales = localStore.getSales(emp.id).filter((s) => s.estado !== 'Cancelada');
+    const empSales = localStore
+      .getSales(emp.id)
+      .filter((s) => s.estado !== 'Cancelada' && s.estado !== 'Devuelta');
     return {
       empresa: emp,
       productsCount: prods.length,
@@ -646,6 +658,14 @@ export async function flushOfflineQueueCloud(): Promise<number> {
         );
       } else if (op.type === 'saveSale') {
         await saveSaleSupabase(op.empresaId, {...op.sale, pendingSync: false});
+      } else if (op.type === 'changeSaleStatus') {
+        await changeSaleStatusSupabase(
+          op.empresaId,
+          {...op.sale, pendingSync: false},
+          op.restock,
+          op.motivo,
+          op.updatedStocks
+        );
       } else if (op.type === 'saveProduct') {
         await saveProductSupabase(op.empresaId, op.product);
       } else if (op.type === 'deleteProduct') {
@@ -681,6 +701,17 @@ export async function flushOfflineQueueCloud(): Promise<number> {
 export async function saveSaleCloud(empresaId: string, sale: Sale): Promise<void> {
   assertSupabaseConfigured();
   return saveSaleSupabase(empresaId, sale);
+}
+
+export async function changeSaleStatusCloud(
+  empresaId: string,
+  sale: Sale,
+  restock: boolean,
+  motivo?: string,
+  updatedStocks?: {id: string; stock: number}[]
+): Promise<void> {
+  assertSupabaseConfigured();
+  return changeSaleStatusSupabase(empresaId, sale, restock, motivo, updatedStocks);
 }
 
 export async function saveTicketCloud(ticket: SupportTicket): Promise<void> {

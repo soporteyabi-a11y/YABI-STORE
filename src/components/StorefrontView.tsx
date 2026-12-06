@@ -373,6 +373,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             'info'
           );
         }
+      } else if (
+        effectivePaymentMethod === 'Nequi' ||
+        effectivePaymentMethod === 'Transferencia'
+      ) {
+        onNotify(
+          'Pedido reservado como Pendiente. Realiza la transferencia y envía tu comprobante por WhatsApp.',
+          'info'
+        );
       }
     } finally {
       setSubmitting(false);
@@ -1040,58 +1048,67 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             </button>
                           </div>
                         )}
-                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                          Al confirmar podrás enviar tu soporte directo por WhatsApp.
+                        <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 font-medium">
+                          Pago manual: confirmar solo reserva tu pedido como Pendiente (no descuenta dinero automático de tu Nequi). Transfiere al número o llave y envía el comprobante por WhatsApp.
                         </p>
                       </div>
                     )}
-                  {effectivePaymentMethod === 'Transferencia' &&
-                    (empresa.bancoInfo || empresa.llaveBreB) && (
-                      <div className="mt-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2.5 text-[11px] text-slate-700 dark:text-slate-200 space-y-1.5">
-                        {empresa.bancoInfo && (
-                          <div className="flex items-center justify-between gap-2">
-                            <span>
-                              <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(empresa.bancoInfo || '');
-                                  onNotify('Cuenta copiada', 'success');
-                                } catch {
-                                  onNotify(empresa.bancoInfo || '', 'info');
-                                }
-                              }}
-                              className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
-                            >
-                              Copiar
-                            </button>
-                          </div>
-                        )}
-                        {empresa.llaveBreB && (
-                          <div className="flex items-center justify-between gap-2">
-                            <span>
-                              <strong>Llave Bre-B:</strong> {empresa.llaveBreB}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(empresa.llaveBreB || '');
-                                  onNotify('Llave Bre-B copiada', 'success');
-                                } catch {
-                                  onNotify(empresa.llaveBreB || '', 'info');
-                                }
-                              }}
-                              className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
-                            >
-                              Copiar
-                            </button>
-                          </div>
-                        )}
+                  {effectivePaymentMethod === 'Nequi' &&
+                    !empresa.nequiNumero &&
+                    !empresa.llaveBreB && (
+                      <div className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-300">
+                        Pago manual: al confirmar se reserva tu pedido como Pendiente. Escríbenos por WhatsApp para recibir el número Nequi y enviar tu comprobante.
                       </div>
                     )}
+                  {effectivePaymentMethod === 'Transferencia' && (
+                    <div className="mt-1.5 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2.5 text-[11px] text-slate-700 dark:text-slate-200 space-y-1.5">
+                      {empresa.bancoInfo && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span>
+                            <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(empresa.bancoInfo || '');
+                                onNotify('Cuenta copiada', 'success');
+                              } catch {
+                                onNotify(empresa.bancoInfo || '', 'info');
+                              }
+                            }}
+                            className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                          >
+                            Copiar
+                          </button>
+                        </div>
+                      )}
+                      {empresa.llaveBreB && (
+                        <div className="flex items-center justify-between gap-2">
+                          <span>
+                            <strong>Llave Bre-B:</strong> {empresa.llaveBreB}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(empresa.llaveBreB || '');
+                                onNotify('Llave Bre-B copiada', 'success');
+                              } catch {
+                                onNotify(empresa.llaveBreB || '', 'info');
+                              }
+                            }}
+                            className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                          >
+                            Copiar
+                          </button>
+                        </div>
+                      )}
+                      <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 font-medium">
+                        Pago manual: al confirmar tu orden queda Pendiente; transfiere y envía el recibo por WhatsApp para validar el pago.
+                      </p>
+                    </div>
+                  )}
                   {(effectivePaymentMethod === 'Bold' ||
                     effectivePaymentMethod === 'MercadoPago' ||
                     effectivePaymentMethod === 'Wompi' ||

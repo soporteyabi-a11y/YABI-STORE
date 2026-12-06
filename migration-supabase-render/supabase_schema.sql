@@ -151,7 +151,9 @@ CREATE TABLE IF NOT EXISTS public.ventas (
   pago TEXT NOT NULL,
   fecha DATE NOT NULL DEFAULT CURRENT_DATE,
   hora TEXT,
-  estado TEXT NOT NULL DEFAULT 'Pagada' CHECK (estado IN ('Pagada', 'Pendiente', 'Cancelada')),
+  estado TEXT NOT NULL DEFAULT 'Pagada' CHECK (estado IN ('Pagada', 'Pendiente', 'Cancelada', 'Devuelta')),
+  motivo_devolucion TEXT,
+  stock_reingresado BOOLEAN NOT NULL DEFAULT false,
   transportadora TEXT,
   guia TEXT,
   vendedor TEXT,
@@ -159,6 +161,27 @@ CREATE TABLE IF NOT EXISTS public.ventas (
   origen TEXT NOT NULL DEFAULT 'POS' CHECK (origen IN ('POS', 'Tienda Online')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS motivo_devolucion TEXT;
+ALTER TABLE public.ventas ADD COLUMN IF NOT EXISTS stock_reingresado BOOLEAN NOT NULL DEFAULT false;
+
+DO $$
+DECLARE
+  c_name TEXT;
+BEGIN
+  FOR c_name IN
+    SELECT conname FROM pg_constraint
+    WHERE conrelid = 'public.ventas'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%estado%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.ventas DROP CONSTRAINT %I', c_name);
+  END LOOP;
+  ALTER TABLE public.ventas
+    ADD CONSTRAINT ventas_estado_check CHECK (estado IN ('Pagada', 'Pendiente', 'Cancelada', 'Devuelta'));
+EXCEPTION WHEN OTHERS THEN
+  RAISE NOTICE 'No se pudo actualizar constraint de estado en ventas: %', SQLERRM;
+END $$;
 
 -- 9. Tickets de Soporte
 CREATE TABLE IF NOT EXISTS public.soporte (
@@ -262,7 +285,7 @@ BEGIN
     IF NOT public.is_superadmin() AND v_empresa_id IS DISTINCT FROM public.current_user_empresa_id() THEN
       RAISE EXCEPTION 'No autorizado para operar en esta empresa';
     END IF;
-    IF v_estado NOT IN ('Pagada', 'Pendiente', 'Cancelada') THEN
+    IF v_estado NOT IN ('Pagada', 'Pendiente', 'Cancelada', 'Devuelta') THEN
       v_estado := 'Pagada';
     END IF;
   ELSE
@@ -464,6 +487,111 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.registrar_venta_pos(JSONB, JSONB) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.cambiar_estado_venta_yabi(
+  p_empresa_id TEXT,
+  p_venta_id TEXT,
+  p_nuevo_estado TEXT,
+  p_reingresar_stock BOOLEAN DEFAULT true,
+  p_motivo TEXT DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_sale RECORD;
+  v_was_returned BOOLEAN;
+  v_will_be_returned BOOLEAN;
+  v_should_restock BOOLEAN;
+  v_item JSONB;
+  v_prod_id TEXT;
+  v_qty INTEGER;
+  v_clean_motivo TEXT := NULLIF(trim(COALESCE(p_motivo, '')), '');
+BEGIN
+  IF v_uid IS NULL OR (NOT public.is_superadmin() AND p_empresa_id IS DISTINCT FROM public.current_user_empresa_id()) THEN
+    RAISE EXCEPTION 'No autorizado para modificar ventas de esta empresa';
+  END IF;
+
+  IF p_nuevo_estado NOT IN ('Pagada', 'Pendiente', 'Cancelada', 'Devuelta') THEN
+    RAISE EXCEPTION 'Estado de venta inválido';
+  END IF;
+
+  SELECT * INTO v_sale
+  FROM public.ventas
+  WHERE id = p_venta_id AND empresa_id = p_empresa_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Orden no encontrada';
+  END IF;
+
+  v_was_returned := v_sale.estado IN ('Cancelada', 'Devuelta');
+  v_will_be_returned := p_nuevo_estado IN ('Cancelada', 'Devuelta');
+  v_should_restock := CASE
+    WHEN p_nuevo_estado = 'Cancelada' THEN true
+    WHEN p_nuevo_estado = 'Devuelta' THEN COALESCE(p_reingresar_stock, true)
+    ELSE false
+  END;
+
+  IF NOT v_was_returned AND v_will_be_returned AND v_should_restock AND COALESCE(v_sale.stock_reingresado, false) IS NOT TRUE THEN
+    IF jsonb_typeof(COALESCE(v_sale.items, '[]'::jsonb)) = 'array' AND jsonb_array_length(COALESCE(v_sale.items, '[]'::jsonb)) > 0 THEN
+      FOR v_item IN SELECT * FROM jsonb_array_elements(v_sale.items)
+      LOOP
+        v_prod_id := NULLIF(trim(COALESCE(v_item->>'productoId', '')), '');
+        v_qty := GREATEST(0, COALESCE((v_item->>'qty')::integer, 0));
+        IF v_prod_id IS NOT NULL AND v_qty > 0 THEN
+          UPDATE public.productos
+          SET stock = stock + v_qty,
+              updated_at = now()
+          WHERE id = v_prod_id AND empresa_id = p_empresa_id;
+        END IF;
+      END LOOP;
+    ELSIF v_sale.producto_id IS NOT NULL AND COALESCE(v_sale.qty, 0) > 0 THEN
+      UPDATE public.productos
+      SET stock = stock + v_sale.qty,
+          updated_at = now()
+      WHERE id = v_sale.producto_id AND empresa_id = p_empresa_id;
+    END IF;
+  ELSIF v_was_returned AND NOT v_will_be_returned AND COALESCE(v_sale.stock_reingresado, false) IS TRUE THEN
+    IF jsonb_typeof(COALESCE(v_sale.items, '[]'::jsonb)) = 'array' AND jsonb_array_length(COALESCE(v_sale.items, '[]'::jsonb)) > 0 THEN
+      FOR v_item IN SELECT * FROM jsonb_array_elements(v_sale.items)
+      LOOP
+        v_prod_id := NULLIF(trim(COALESCE(v_item->>'productoId', '')), '');
+        v_qty := GREATEST(0, COALESCE((v_item->>'qty')::integer, 0));
+        IF v_prod_id IS NOT NULL AND v_qty > 0 THEN
+          UPDATE public.productos
+          SET stock = GREATEST(0, stock - v_qty),
+              updated_at = now()
+          WHERE id = v_prod_id AND empresa_id = p_empresa_id;
+        END IF;
+      END LOOP;
+    ELSIF v_sale.producto_id IS NOT NULL AND COALESCE(v_sale.qty, 0) > 0 THEN
+      UPDATE public.productos
+      SET stock = GREATEST(0, stock - v_sale.qty),
+          updated_at = now()
+      WHERE id = v_sale.producto_id AND empresa_id = p_empresa_id;
+    END IF;
+  END IF;
+
+  UPDATE public.ventas
+  SET estado = p_nuevo_estado,
+      motivo_devolucion = CASE
+        WHEN v_will_be_returned THEN COALESCE(v_clean_motivo, motivo_devolucion)
+        ELSE NULL
+      END,
+      stock_reingresado = CASE
+        WHEN NOT v_was_returned AND v_will_be_returned THEN v_should_restock
+        WHEN v_was_returned AND v_will_be_returned THEN COALESCE(stock_reingresado, false)
+        ELSE false
+      END
+  WHERE id = p_venta_id AND empresa_id = p_empresa_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.cambiar_estado_venta_yabi(TEXT, TEXT, TEXT, BOOLEAN, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.recibir_compra(
   p_empresa_id TEXT,
