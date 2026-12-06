@@ -101,8 +101,8 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
         <div
           role="listbox"
           aria-label="Seleccionar categoría"
-          className={`absolute top-full mt-2 z-40 min-w-[230px] w-full sm:w-64 max-h-72 overflow-y-auto rounded-2xl border border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-0.5 ${
-            align === 'right' ? 'right-0' : 'left-0'
+          className={`absolute top-full mt-2 z-50 min-w-[230px] w-max max-w-[calc(100vw-2rem)] sm:w-64 max-h-72 overflow-y-auto rounded-2xl border border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-0.5 ${
+            align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'
           }`}
         >
           {options.map((opt) => {
