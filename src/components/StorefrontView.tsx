@@ -751,8 +751,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
       {/* Hero Section */}
       <section id="web-inicio" className="scroll-mt-20 space-y-6">
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch lg:min-h-[340px]">
-          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center gap-6">
+        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-6 p-6 sm:p-8 lg:p-9 flex flex-col justify-center gap-6">
             <div className="space-y-3">
               <p className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF]">
                 {activeBanner
@@ -815,20 +815,41 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          <div className="lg:col-span-5 relative min-h-[240px] lg:min-h-[340px] bg-slate-100/80 dark:bg-[#070E1A]/90 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
+          <div className="lg:col-span-6 relative flex flex-col justify-center bg-slate-100/80 dark:bg-[#070E1A]/90 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
             {activeBanner?.img ? (
-              <div className="relative w-full h-[240px] sm:h-[280px] lg:h-full lg:absolute lg:inset-0">
-                <img
-                  src={activeBanner.img}
-                  alt={activeBanner.titulo || empresa.nombre}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-center"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent flex items-end p-5">
-                  <div className="text-white space-y-0.5">
-                    <p className="text-xs font-medium text-sky-300">Destacado</p>
-                    <p className="text-sm font-semibold">{activeBanner.titulo}</p>
+              <div className="flex flex-col w-full h-full justify-between">
+                <div className="relative w-full aspect-video bg-slate-950/5 dark:bg-[#050A14] overflow-hidden">
+                  <img
+                    src={activeBanner.img}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-35 dark:opacity-30 pointer-events-none select-none"
+                  />
+                  <img
+                    src={activeBanner.img}
+                    alt={activeBanner.titulo || empresa.nombre}
+                    referrerPolicy="no-referrer"
+                    className="relative z-10 w-full h-full object-contain object-center"
+                  />
+                </div>
+                <div className="px-4 py-2.5 border-t border-slate-200/70 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/95 flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex items-center gap-2 text-xs">
+                    <span className="font-semibold text-sky-600 dark:text-[#00C8FF] shrink-0">
+                      Destacado
+                    </span>
+                    <span className="text-slate-400" aria-hidden="true">·</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-100 truncate">
+                      {activeBanner.titulo}
+                    </span>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('web-catalogo')}
+                    className="text-xs font-semibold text-sky-600 dark:text-[#00C8FF] hover:underline whitespace-nowrap shrink-0"
+                  >
+                    Ver productos →
+                  </button>
                 </div>
               </div>
             ) : featuredProduct ? (
@@ -838,22 +859,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   setModalImgPressed(false);
                   openDetailModal(featuredProduct);
                 }}
-                className="w-full h-full p-5 flex flex-col justify-between text-left group hover:bg-slate-200/40 dark:hover:bg-[#0B1525]/70 transition-colors"
+                className="w-full h-full p-4 sm:p-5 flex flex-col justify-between gap-3 text-left group hover:bg-slate-200/40 dark:hover:bg-[#0B1525]/70 transition-colors"
               >
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Producto destacado · {featuredProduct.cat}</span>
-                  <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="truncate">Producto destacado · {featuredProduct.cat}</span>
+                  <span className="font-mono tabular-nums font-bold text-slate-900 dark:text-white shrink-0">
                     {formatCOP(featuredProduct.precio)}
                   </span>
                 </div>
-                <div className="h-44 sm:h-52 w-full my-2">
+                <div className="relative w-full aspect-video rounded-xl overflow-hidden">
                   <ProductImage
                     src={getProductGallery(featuredProduct)[0]}
                     alt={featuredProduct.nombre}
                     category={featuredProduct.cat}
                     fit="contain"
+                    flush
                     className="w-full h-full"
-                    imgClassName="group-hover:scale-[1.04] transition-transform duration-200"
+                    imgClassName="group-hover:scale-[1.03] transition-transform duration-200"
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -1020,7 +1042,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   : 'border-slate-200/80 dark:border-[#0D1E35] shadow-[0_4px_14px_-4px_rgba(15,23,42,0.12)] hover:-translate-y-1.5 hover:border-sky-500/70 dark:hover:border-[#00C8FF]/70 hover:shadow-[0_20px_38px_-10px_rgba(0,200,255,0.30),0_10px_18px_-6px_rgba(2,6,23,0.35)]'
               }`}
             >
-              <div className="relative aspect-[5/4] bg-slate-100 dark:bg-[#070E1A] overflow-hidden group">
+              <div className="relative aspect-video bg-slate-100 dark:bg-[#070E1A] overflow-hidden group">
                 <button
                   type="button"
                   onClick={() => {
@@ -1034,11 +1056,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     alt={product.nombre}
                     category={product.cat}
                     fit="contain"
+                    flush
                     className="w-full h-full"
                     imgClassName={
                       isPressed
-                        ? 'scale-[1.08] -translate-y-1 drop-shadow-[0_18px_28px_rgba(0,200,255,0.35)]'
-                        : 'group-hover/card:scale-[1.07] group-hover/card:-translate-y-1 group-hover/card:drop-shadow-[0_18px_28px_rgba(0,200,255,0.28)]'
+                        ? 'scale-[1.04] -translate-y-0.5 drop-shadow-[0_14px_24px_rgba(0,200,255,0.32)]'
+                        : 'group-hover/card:scale-[1.03] group-hover/card:-translate-y-0.5 group-hover/card:drop-shadow-[0_14px_24px_rgba(0,200,255,0.24)]'
                     }
                   />
                 </button>
@@ -1596,7 +1619,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         const activeSrc = gallery[safeIdx];
         return (
           <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-0 sm:p-4">
-            <div className="w-full sm:max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
               <div
                 onPointerDown={() => setModalImgPressed(true)}
                 onPointerUp={() => setModalImgPressed(false)}
@@ -1605,18 +1628,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 onTouchStart={() => setModalImgPressed(true)}
                 onTouchEnd={() => setModalImgPressed(false)}
                 onTouchCancel={() => setModalImgPressed(false)}
-                className="relative h-72 sm:h-96 bg-slate-100 dark:bg-[#070E1A] overflow-hidden group select-none touch-manipulation"
+                className="relative aspect-video w-full bg-slate-100 dark:bg-[#070E1A] overflow-hidden group select-none touch-manipulation"
               >
                 <ProductImage
                   src={activeSrc}
                   alt={detailProduct.nombre}
                   category={detailProduct.cat}
                   fit="contain"
+                  flush
                   className="w-full h-full"
                   imgClassName={
                     modalImgPressed
-                      ? 'scale-[1.07] -translate-y-1.5 drop-shadow-[0_22px_34px_rgba(0,200,255,0.38)]'
-                      : 'group-hover:scale-[1.05] group-hover:-translate-y-1 group-hover:drop-shadow-[0_20px_30px_rgba(0,200,255,0.28)]'
+                      ? 'scale-[1.04] drop-shadow-[0_18px_30px_rgba(0,200,255,0.35)]'
+                      : 'group-hover:scale-[1.03] group-hover:drop-shadow-[0_16px_26px_rgba(0,200,255,0.25)]'
                   }
                 />
                 <button
@@ -1659,7 +1683,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       key={url + idx}
                       type="button"
                       onClick={() => setDetailImgIdx(idx)}
-                      className={`w-14 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
+                      className={`w-24 aspect-video rounded-xl overflow-hidden border-2 shrink-0 transition-all ${
                         idx === safeIdx
                           ? 'border-[#00C8FF] ring-2 ring-[#00C8FF]/30'
                           : 'border-slate-200 dark:border-slate-800 opacity-70 hover:opacity-100'
@@ -1669,6 +1693,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         src={url}
                         alt={`${detailProduct.nombre} vista ${idx + 1}`}
                         category={detailProduct.cat}
+                        fit="contain"
+                        flush
                         className="w-full h-full"
                       />
                     </button>

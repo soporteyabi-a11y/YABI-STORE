@@ -8,6 +8,7 @@ interface ProductImageProps {
   className?: string;
   imgClassName?: string;
   fit?: 'cover' | 'contain';
+  flush?: boolean;
 }
 
 function getCategoryIcon(category: string) {
@@ -27,6 +28,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   className = '',
   imgClassName = '',
   fit = 'cover',
+  flush = false,
 }) => {
   const [failed, setFailed] = useState(false);
   const Icon = getCategoryIcon(category);
@@ -65,7 +67,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
           alt={alt}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={`relative z-10 w-full h-full object-contain p-2 sm:p-2.5 drop-shadow-[0_10px_18px_rgba(2,6,23,0.22)] transition-all duration-200 ease-out ${imgClassName}`}
+          className={`relative z-10 w-full h-full object-contain ${flush ? '' : 'p-2 sm:p-2.5'} drop-shadow-[0_10px_18px_rgba(2,6,23,0.22)] transition-all duration-200 ease-out ${imgClassName}`}
           loading="lazy"
           decoding="async"
         />

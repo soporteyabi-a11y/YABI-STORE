@@ -50,6 +50,7 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          navigateFallbackDenylist: [/^\/\.well-known\//, /^\/ard\.json$/, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
@@ -81,6 +82,31 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+        },
+      },
+      {
+        name: 'serve-well-known-ard',
+        configureServer(server) {
+          server.middlewares.use('/.well-known/ard.json', (_req, res, next) => {
+            const ardPath = path.resolve(rootDir, 'public/.well-known/ard.json');
+            if (fs.existsSync(ardPath)) {
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(fs.readFileSync(ardPath, 'utf-8'));
+              return;
+            }
+            next();
+          });
+        },
+        configurePreviewServer(server) {
+          server.middlewares.use('/.well-known/ard.json', (_req, res, next) => {
+            const ardPath = path.resolve(rootDir, 'dist/.well-known/ard.json');
+            if (fs.existsSync(ardPath)) {
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(fs.readFileSync(ardPath, 'utf-8'));
+              return;
+            }
+            next();
+          });
         },
       },
     ],

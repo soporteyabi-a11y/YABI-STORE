@@ -83,8 +83,7 @@ export const BannersView: React.FC<BannersViewProps> = ({
             Publicidad Activa y Banners de Tienda
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Los banners activos se muestran en la cabecera de tu Tienda Online y se almacenan en{' '}
-            <span className="font-mono">empresas/{empresaId}/banners</span>.
+            Los banners activos se muestran en la cabecera de tu Tienda Online en formato panorámico 16:9 (recomendado 1280×720 o 1920×1080 px).
           </p>
         </div>
 
@@ -151,18 +150,17 @@ export const BannersView: React.FC<BannersViewProps> = ({
               key={b.id}
               className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] overflow-hidden flex flex-col"
             >
-              <div className="relative h-40 bg-slate-100 dark:bg-[#070E1A]">
+              <div className="relative aspect-video bg-slate-100 dark:bg-[#070E1A] overflow-hidden">
                 <img
                   src={b.img}
                   alt={b.titulo}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4">
-                  <p className="text-sm font-bold text-white truncate">{b.titulo}</p>
-                  <p className="text-xs text-slate-200 truncate">{b.subtitulo}</p>
-                </div>
+              </div>
+              <div className="px-4 pt-3 pb-1">
+                <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{b.titulo}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{b.subtitulo}</p>
               </div>
               <div className="px-4 py-3 flex items-center justify-between gap-3">
                 <span
