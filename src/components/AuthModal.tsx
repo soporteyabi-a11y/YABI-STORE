@@ -9,6 +9,8 @@ interface AuthModalProps {
   defaultEmpresa?: EmpresaConfig;
   currentUser?: UserProfile | null;
   initialMode?: 'login' | 'register';
+  forceRecoveryMode?: boolean;
+  onRecoveryComplete?: () => void;
   onLogout?: () => Promise<void>;
   onSaveLocalEmpresa?: (updated: EmpresaConfig) => Promise<void>;
   onEnterLocalPanel?: () => void;
@@ -29,6 +31,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   defaultEmpresa,
   currentUser,
   initialMode = 'login',
+  forceRecoveryMode = false,
+  onRecoveryComplete,
   onLogout,
   onSaveLocalEmpresa,
   onEnterLocalPanel,
@@ -40,6 +44,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [selectedPlan, setSelectedPlan] = useState<NonNullable<EmpresaConfig['plan']>>('Pro');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [storeName, setStoreName] = useState('');
   const [loading, setLoading] = useState(false);
@@ -56,11 +62,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (open) {
       setMode(initialMode);
       setStoreName('');
+      setNewPassword('');
+      setConfirmPassword('');
       setError('');
       setInfoMsg('');
       setNeedsConfirmHelp(false);
     }
-  }, [open, initialMode]);
+  }, [open, initialMode, forceRecoveryMode]);
 
   if (!open) return null;
 
@@ -207,11 +215,47 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
     setLoading(true);
+    setError('');
     try {
       await yabiAuth.resetPassword(email);
+      setInfoMsg(
+        'Te enviamos el enlace de recuperación a tu correo. Al abrirlo regresarás a esta app para crear tu nueva contraseña.'
+      );
       onNotify('Correo de recuperación enviado', 'info');
     } catch {
       setError('No pudimos enviar el correo de recuperación.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateRecoveredPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (newPassword.length < 6) {
+      setError('La nueva contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await yabiAuth.updatePassword(newPassword);
+      if (typeof window !== 'undefined' && /access_token|type=recovery/i.test(window.location.hash)) {
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+      }
+      onNotify('Contraseña actualizada correctamente. Ya puedes operar tu cuenta.', 'success');
+      onRecoveryComplete?.();
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      const msg = (err as {message?: string})?.message || '';
+      setError(
+        msg ||
+          'No pudimos guardar la nueva contraseña. Solicita un nuevo enlace de recuperación e inténtalo de nuevo.'
+      );
     } finally {
       setLoading(false);
     }
@@ -223,15 +267,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35]">
           <div>
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Conectar cuenta YA&apos;BI Store
+              {forceRecoveryMode ? 'Crear nueva contraseña' : "Conectar cuenta YA'BI Store"}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Motor activo: {backendLabel}
+              {forceRecoveryMode
+                ? 'Recuperación segura de acceso'
+                : `Motor activo: ${backendLabel}`}
             </p>
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              if (forceRecoveryMode) onRecoveryComplete?.();
+              onClose();
+            }}
             className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-[#0E1A2E]"
             aria-label="Cerrar inicio de sesión"
           >
@@ -239,6 +288,68 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </div>
 
+        {forceRecoveryMode ? (
+          <form onSubmit={handleUpdateRecoveredPassword} className="p-5 space-y-4">
+            <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 text-xs text-sky-900 dark:text-sky-200">
+              Verificamos tu enlace de recuperación. Escribe tu nueva contraseña para recuperar el acceso completo a tu negocio.
+            </div>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-600 dark:text-red-400">
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Nueva contraseña (mínimo 6 caracteres)
+              </label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                autoFocus
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Confirmar nueva contraseña
+              </label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+            </div>
+
+            <div className="pt-2 flex gap-3 pb-safe">
+              <button
+                type="button"
+                onClick={() => {
+                  onRecoveryComplete?.();
+                  onClose();
+                }}
+                className="flex-1 min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 min-h-[46px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2"
+              >
+                <KeyRound className="w-4 h-4" />
+                {loading ? 'Guardando…' : 'Guardar contraseña'}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
         {currentUser && (
           <div className="mx-5 mt-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-3">
             <div className="min-w-0 text-xs">
@@ -467,6 +578,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
           )}
         </form>
+          </>
+        )}
       </div>
     </div>
   );

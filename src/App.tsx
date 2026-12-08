@@ -110,6 +110,7 @@ import {
   localStore,
   purgeDemoDataCloud,
   receivePurchaseCloud,
+  restoreCompanyBackupCloud,
   saveBannerCloud,
   saveCustomerCloud,
   saveEmpresaConfigCloud,
@@ -144,6 +145,7 @@ import type {
   ToastMessage,
   UserProfile,
 } from './types/yabi';
+import {mergeRecordsById, type YabiBackupBundle} from './utils/backupRestore';
 import {currentTimeHM, downloadCSV, formatCOP, genId, todayISO} from './utils/format';
 import {evaluateSubscriptionStatus, formatShortDateEs} from './utils/subscriptionTrial';
 
@@ -313,6 +315,9 @@ export default function App() {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [passwordRecoveryOpen, setPasswordRecoveryOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? /type=recovery/i.test(window.location.hash) : false
+  );
   const [scannerOpen, setScannerOpen] = useState(false);
   const [emailsOpen, setEmailsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -577,83 +582,88 @@ export default function App() {
     let unsubAuth: (() => void) | null = null;
 
     try {
-      unsubAuth = yabiAuth.subscribe(async (fbUser) => {
-        if (unsubEmpresas) {
-          unsubEmpresas();
-          unsubEmpresas = null;
-        }
-        if (fbUser) {
-          if (localStore.getProducts(activeEmpresaId).length === 0) {
-            setLoading(true);
+      unsubAuth = yabiAuth.subscribe(
+        async (fbUser) => {
+          if (unsubEmpresas) {
+            unsubEmpresas();
+            unsubEmpresas = null;
           }
-          try {
-            const ctx = await loadUserContext(fbUser.uid);
-            if (ctx.setupWarning) {
-              notify(ctx.setupWarning, 'error');
+          if (fbUser) {
+            if (localStore.getProducts(activeEmpresaId).length === 0) {
+              setLoading(true);
             }
-            setUnlinkedAccount(Boolean(ctx.unlinkedAccount));
-            const fallbackRole: UserProfile['rol'] =
-              ctx.ownerSuggested || ctx.empresa.id === 'EMP001' ? 'superadmin' : 'admin';
-            const resolvedProfile: UserProfile = ctx.profile || {
-              uid: fbUser.uid,
-              nombre: fbUser.displayName || fbUser.email || 'Usuario YA’BI',
-              email: fbUser.email || '',
-              rol: fallbackRole,
-              empresaId: ctx.empresa.id,
-            };
-            const isSuper = resolvedProfile.rol === 'superadmin';
-            const preferredId =
-              urlIntent.isStorefront && urlIntent.empresaParam && isSuper
-                ? urlIntent.empresaParam
-                : isSuper
-                ? localStore.getActiveEmpresaId() || ctx.empresa.id
-                : ctx.empresa.id;
-
-            setUserProfile(resolvedProfile);
-            setActiveEmpresaId(preferredId);
-            setEmpresa(
-              preferredId === ctx.empresa.id
-                ? ctx.empresa
-                : {...ctx.empresa, id: preferredId}
-            );
-            if (!urlIntent.isStorefront) {
-              setPublicStoreMode(false);
-              setActiveTab((prev) => (prev === 'storefront' ? 'dashboard' : prev));
-            }
-
-            unsubEmpresas = subscribeEmpresasListCloud(
-              isSuper,
-              ctx.empresa.id,
-              (list) => {
-                if (list.length > 0) {
-                  setEmpresas(list);
-                }
+            try {
+              const ctx = await loadUserContext(fbUser.uid);
+              if (ctx.setupWarning) {
+                notify(ctx.setupWarning, 'error');
               }
-            );
-          } catch {
+              setUnlinkedAccount(Boolean(ctx.unlinkedAccount));
+              const fallbackRole: UserProfile['rol'] =
+                ctx.ownerSuggested || ctx.empresa.id === 'EMP001' ? 'superadmin' : 'admin';
+              const resolvedProfile: UserProfile = ctx.profile || {
+                uid: fbUser.uid,
+                nombre: fbUser.displayName || fbUser.email || 'Usuario YA’BI',
+                email: fbUser.email || '',
+                rol: fallbackRole,
+                empresaId: ctx.empresa.id,
+              };
+              const isSuper = resolvedProfile.rol === 'superadmin';
+              const preferredId =
+                urlIntent.isStorefront && urlIntent.empresaParam && isSuper
+                  ? urlIntent.empresaParam
+                  : isSuper
+                  ? localStore.getActiveEmpresaId() || ctx.empresa.id
+                  : ctx.empresa.id;
+
+              setUserProfile(resolvedProfile);
+              setActiveEmpresaId(preferredId);
+              setEmpresa(
+                preferredId === ctx.empresa.id
+                  ? ctx.empresa
+                  : {...ctx.empresa, id: preferredId}
+              );
+              if (!urlIntent.isStorefront) {
+                setPublicStoreMode(false);
+                setActiveTab((prev) => (prev === 'storefront' ? 'dashboard' : prev));
+              }
+
+              unsubEmpresas = subscribeEmpresasListCloud(
+                isSuper,
+                ctx.empresa.id,
+                (list) => {
+                  if (list.length > 0) {
+                    setEmpresas(list);
+                  }
+                }
+              );
+            } catch {
+              setLoading(false);
+            }
+          } else {
+            setUserProfile(null);
+            setUnlinkedAccount(false);
+            const localList = localStore.getEmpresas();
+            const storedId = urlIntent.empresaParam || localStore.getActiveEmpresaId();
+            const validId = urlIntent.empresaParam
+              ? urlIntent.empresaParam
+              : localList.some((e) => e.id === storedId)
+              ? storedId
+              : localList[0]?.id || 'EMP001';
+            localStore.saveActiveEmpresaId(validId);
+            setEmpresas(localList);
+            setActiveEmpresaId(validId);
+            setDataSource('local');
             setLoading(false);
+            if (!urlIntent.isAdminPanel) {
+              setPublicStoreMode(true);
+              setActiveTab('storefront');
+            }
           }
-        } else {
-          setUserProfile(null);
-          setUnlinkedAccount(false);
-          const localList = localStore.getEmpresas();
-          const storedId = urlIntent.empresaParam || localStore.getActiveEmpresaId();
-          const validId = urlIntent.empresaParam
-            ? urlIntent.empresaParam
-            : localList.some((e) => e.id === storedId)
-            ? storedId
-            : localList[0]?.id || 'EMP001';
-          localStore.saveActiveEmpresaId(validId);
-          setEmpresas(localList);
-          setActiveEmpresaId(validId);
-          setDataSource('local');
-          setLoading(false);
-          if (!urlIntent.isAdminPanel) {
-            setPublicStoreMode(true);
-            setActiveTab('storefront');
-          }
+        },
+        () => {
+          setPasswordRecoveryOpen(true);
         }
-      });
+      );
     } catch {
       setLoading(false);
     }
@@ -1831,6 +1841,91 @@ export default function App() {
       const msg = err instanceof Error ? err.message : 'Error al vaciar los registros';
       notify(msg, 'error');
     }
+  };
+
+  const handleRestoreJsonBackup = async (bundle: YabiBackupBundle) => {
+    const incomingProducts = bundle.collections.productos;
+    const incomingCustomers = bundle.collections.clientes;
+    const incomingSuppliers = bundle.collections.proveedores;
+    const incomingPurchases = bundle.collections.compras;
+    const incomingBanners = bundle.collections.banners;
+    const incomingSales = bundle.collections.ventas;
+    const incomingTickets = bundle.collections.soporte.map((t) => ({
+      ...t,
+      empresaId: empresa.id,
+    }));
+    const incomingReviews = bundle.collections.resenas.map((r) => ({
+      ...r,
+      empresaId: empresa.id,
+    }));
+
+    const nextProducts = mergeRecordsById(products, incomingProducts);
+    const nextCustomers = mergeRecordsById(customers, incomingCustomers);
+    const nextSuppliers = mergeRecordsById(suppliers, incomingSuppliers);
+    const nextPurchases = mergeRecordsById(purchases, incomingPurchases);
+    const nextBanners = mergeRecordsById(banners, incomingBanners);
+    const nextSales = mergeRecordsById(sales, incomingSales);
+    const nextTickets = mergeRecordsById(tickets, incomingTickets);
+    const nextReviews = mergeRecordsById(reviews, incomingReviews);
+
+    setProducts(nextProducts);
+    setCustomers(nextCustomers);
+    setSuppliers(nextSuppliers);
+    setPurchases(nextPurchases);
+    setBanners(nextBanners);
+    setSales(nextSales);
+    setTickets(nextTickets);
+    setReviews(nextReviews);
+
+    localStore.saveProducts(nextProducts, empresa.id);
+    localStore.saveCustomers(nextCustomers, empresa.id);
+    localStore.saveSuppliers(nextSuppliers, empresa.id);
+    localStore.savePurchases(nextPurchases, empresa.id);
+    localStore.saveBanners(nextBanners, empresa.id);
+    localStore.saveSales(nextSales, empresa.id);
+    localStore.saveTickets(nextTickets, empresa.id);
+    localStore.saveReviews(nextReviews, empresa.id);
+
+    const totalIncoming =
+      incomingProducts.length +
+      incomingCustomers.length +
+      incomingSuppliers.length +
+      incomingPurchases.length +
+      incomingBanners.length +
+      incomingSales.length +
+      incomingTickets.length +
+      incomingReviews.length;
+
+    if (userProfile && isOnline && isSupabaseConfigured) {
+      try {
+        const res = await restoreCompanyBackupCloud(empresa.id, {
+          products: incomingProducts,
+          customers: incomingCustomers,
+          suppliers: incomingSuppliers,
+          purchases: incomingPurchases,
+          banners: incomingBanners,
+          sales: incomingSales,
+          tickets: incomingTickets,
+          reviews: incomingReviews,
+        });
+        notify(
+          `Respaldo restaurado en ${empresa.nombre}: ${res.restoredCount} registros sincronizados en Supabase${
+            res.failedCount > 0 ? ` (${res.failedCount} omitidos)` : ''
+          }.`,
+          res.failedCount > 0 ? 'info' : 'success'
+        );
+        return;
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Error al subir respaldo a la nube';
+        notify(`${msg}. Datos restaurados en el almacenamiento local.`, 'info');
+        return;
+      }
+    }
+
+    notify(
+      `Respaldo restaurado localmente en ${empresa.nombre} (${totalIncoming} registros fusionados).`,
+      'success'
+    );
   };
 
   const handleSwitchEmpresa = (targetId: string) => {
@@ -3113,6 +3208,7 @@ export default function App() {
                   onLogout={handleLogout}
                   onPurgeDemoData={handlePurgeDemoData}
                   onWipeCompanyData={handleWipeCompanyData}
+                  onRestoreJsonBackup={handleRestoreJsonBackup}
                   onNotify={notify}
                 />
               )}
@@ -3322,12 +3418,14 @@ export default function App() {
 
       {/* Modals */}
       <Suspense fallback={null}>
-        {authModalOpen && (
+        {(authModalOpen || passwordRecoveryOpen) && (
           <AuthModal
-            open={authModalOpen}
+            open={authModalOpen || passwordRecoveryOpen}
             defaultEmpresa={empresa}
             currentUser={userProfile}
             initialMode={authModalMode}
+            forceRecoveryMode={passwordRecoveryOpen}
+            onRecoveryComplete={() => setPasswordRecoveryOpen(false)}
             onLogout={handleLogout}
             onSaveLocalEmpresa={handleSaveEmpresa}
             onEnterLocalPanel={() => {
@@ -3335,7 +3433,10 @@ export default function App() {
               setPublicStoreMode(false);
               setActiveTab('dashboard');
             }}
-            onClose={() => setAuthModalOpen(false)}
+            onClose={() => {
+              setAuthModalOpen(false);
+              setPasswordRecoveryOpen(false);
+            }}
             onSuccess={() => {
               setPublicStoreMode(false);
               setActiveTab('dashboard');

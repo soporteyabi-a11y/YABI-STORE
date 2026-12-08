@@ -15,9 +15,11 @@ import {
   Sun,
   Trash2,
   Truck,
+  Upload,
 } from 'lucide-react';
 import {isSupabaseConfigured} from '../services/yabiDb';
 import {renderApiUrl} from '../services/supabaseClient';
+import {parseYabiBackupJson, type YabiBackupBundle} from '../utils/backupRestore';
 import {buildFullSupabaseSql, SUPABASE_SCHEMA_SQL} from '../utils/supabaseSqlExport';
 import {
   COLOMBIA_CITIES,
@@ -66,6 +68,7 @@ interface MobileNativeHubViewProps {
   onLogout: () => Promise<void>;
   onPurgeDemoData?: () => Promise<void>;
   onWipeCompanyData?: () => Promise<void>;
+  onRestoreJsonBackup?: (bundle: YabiBackupBundle) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -123,6 +126,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   onLogout,
   onPurgeDemoData,
   onWipeCompanyData,
+  onRestoreJsonBackup,
   onNotify,
 }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -132,6 +136,8 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   const [purgingDemo, setPurgingDemo] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [wipingAll, setWipingAll] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<YabiBackupBundle | null>(null);
+  const [restoringBackup, setRestoringBackup] = useState(false);
   const [zoneDept, setZoneDept] = useState<string>(COLOMBIA_DEPARTMENTS[0] || 'Antioquia');
   const [zoneRate, setZoneRate] = useState<string>('18000');
 
@@ -200,6 +206,31 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     onNotify('Respaldo JSON completo descargado para migrar a Supabase / Render', 'success');
+  };
+
+  const handleSelectBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = parseYabiBackupJson(text);
+      setPendingRestore(parsed);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo leer el archivo JSON.';
+      onNotify(msg, 'error');
+    }
+  };
+
+  const handleConfirmRestoreBackup = async () => {
+    if (!pendingRestore || !onRestoreJsonBackup) return;
+    setRestoringBackup(true);
+    try {
+      await onRestoreJsonBackup(pendingRestore);
+      setPendingRestore(null);
+    } finally {
+      setRestoringBackup(false);
+    }
   };
 
   const generateSqlText = () =>
@@ -390,10 +421,64 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#0E1A2E] text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
-              JSON CLI
+              Descargar JSON
             </button>
+            {onRestoreJsonBackup && (
+              <label className="min-h-[44px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/20 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
+                <Upload className="w-4 h-4" />
+                Restaurar JSON
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleSelectBackupFile}
+                  className="hidden"
+                />
+              </label>
+            )}
           </div>
         </div>
+
+        {pendingRestore && (
+          <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="text-xs space-y-1">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  Vista previa de restauración en {empresa.nombre} ({empresa.id})
+                </p>
+                <p className="text-slate-600 dark:text-slate-300">
+                  Origen: {pendingRestore.sourceEmpresaNombre || 'Respaldo JSON'}{' '}
+                  {pendingRestore.sourceEmpresaId ? `(${pendingRestore.sourceEmpresaId})` : ''} · Se fusionarán{' '}
+                  <strong>{pendingRestore.collections.productos.length}</strong> productos,{' '}
+                  <strong>{pendingRestore.collections.clientes.length}</strong> clientes,{' '}
+                  <strong>{pendingRestore.collections.proveedores.length}</strong> proveedores,{' '}
+                  <strong>{pendingRestore.collections.compras.length}</strong> compras,{' '}
+                  <strong>{pendingRestore.collections.ventas.length}</strong> ventas,{' '}
+                  <strong>{pendingRestore.collections.banners.length}</strong> banners,{' '}
+                  <strong>{pendingRestore.collections.soporte.length}</strong> tickets y{' '}
+                  <strong>{pendingRestore.collections.resenas.length}</strong> reseñas sin borrar registros existentes.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={restoringBackup}
+                  onClick={() => setPendingRestore(null)}
+                  className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={restoringBackup}
+                  onClick={handleConfirmRestoreBackup}
+                  className="min-h-[38px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold disabled:opacity-50"
+                >
+                  {restoringBackup ? 'Restaurando…' : 'Confirmar restauración'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
           <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">

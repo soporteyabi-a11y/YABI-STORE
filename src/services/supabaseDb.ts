@@ -286,7 +286,10 @@ function mapEmployee(row: Record<string, unknown>): UserProfile {
 }
 
 export const supabaseAuth = {
-  subscribe: (cb: (user: AuthSessionUser | null) => void): (() => void) => {
+  subscribe: (
+    cb: (user: AuthSessionUser | null) => void,
+    onPasswordRecovery?: () => void
+  ): (() => void) => {
     const sb = getClient();
     const toUser = (u: {id: string; email?: string; user_metadata?: Record<string, unknown>} | null): AuthSessionUser | null =>
       u
@@ -298,7 +301,10 @@ export const supabaseAuth = {
         : null;
 
     sb.auth.getSession().then(({data}) => cb(toUser(data.session?.user ?? null)));
-    const {data} = sb.auth.onAuthStateChange((_event, session) => {
+    const {data} = sb.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        onPasswordRecovery?.();
+      }
       cb(toUser(session?.user ?? null));
     });
     return () => data.subscription.unsubscribe();
@@ -441,6 +447,13 @@ export const supabaseAuth = {
         : undefined;
     const {error} = await sb.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: redirectOrigin,
+    });
+    if (error) throw error;
+  },
+  updatePassword: async (newPassword: string): Promise<void> => {
+    const sb = getClient();
+    const {error} = await sb.auth.updateUser({
+      password: newPassword,
     });
     if (error) throw error;
   },
@@ -1741,4 +1754,52 @@ export async function wipeCompanyOperationsSupabase(empresaId: string): Promise<
       throw error;
     }
   }
+}
+
+export async function restoreCompanyBackupSupabase(
+  empresaId: string,
+  payload: {
+    products: Product[];
+    customers: Customer[];
+    suppliers: Supplier[];
+    purchases: Purchase[];
+    banners: StoreBanner[];
+    sales: Sale[];
+    tickets: SupportTicket[];
+    reviews: StoreReview[];
+  }
+): Promise<{restoredCount: number; failedCount: number}> {
+  let restoredCount = 0;
+  let failedCount = 0;
+
+  const runTasks = async (tasks: (() => Promise<void>)[]) => {
+    const chunkSize = 8;
+    for (let i = 0; i < tasks.length; i += chunkSize) {
+      const results = await Promise.allSettled(
+        tasks.slice(i, i + chunkSize).map((fn) => fn())
+      );
+      for (const r of results) {
+        if (r.status === 'fulfilled') restoredCount += 1;
+        else failedCount += 1;
+      }
+    }
+  };
+
+  // Phase 1: Master entities (referenced by purchases & sales)
+  await runTasks([
+    ...payload.products.map((p) => () => saveProductSupabase(empresaId, p)),
+    ...payload.customers.map((c) => () => saveCustomerSupabase(empresaId, c)),
+    ...payload.suppliers.map((s) => () => saveSupplierSupabase(empresaId, s)),
+    ...payload.banners.map((b) => () => saveBannerSupabase(empresaId, b)),
+  ]);
+
+  // Phase 2: Transactional entities & feedback
+  await runTasks([
+    ...payload.purchases.map((c) => () => savePurchaseSupabase(empresaId, c)),
+    ...payload.sales.map((v) => () => saveSaleSupabase(empresaId, v)),
+    ...payload.tickets.map((t) => () => saveTicketSupabase({...t, empresaId})),
+    ...payload.reviews.map((r) => () => saveReviewSupabase({...r, empresaId})),
+  ]);
+
+  return {restoredCount, failedCount};
 }

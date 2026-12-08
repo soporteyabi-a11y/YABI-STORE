@@ -25,6 +25,7 @@ import {
   loadUserContextSupabase,
   purgeDemoRecordsSupabase,
   receivePurchaseSupabase,
+  restoreCompanyBackupSupabase,
   saveBannerSupabase,
   saveCustomerSupabase,
   saveEmpresaConfigSupabase,
@@ -124,12 +125,15 @@ function assertSupabaseConfigured() {
 }
 
 export const yabiAuth = {
-  subscribe: (cb: (user: AuthSessionUser | null) => void): (() => void) => {
+  subscribe: (
+    cb: (user: AuthSessionUser | null) => void,
+    onPasswordRecovery?: () => void
+  ): (() => void) => {
     if (!isSupabaseConfigured) {
       cb(null);
       return () => {};
     }
-    return supabaseAuth.subscribe(cb);
+    return supabaseAuth.subscribe(cb, onPasswordRecovery);
   },
   login: async (email: string, pass: string) => {
     assertSupabaseConfigured();
@@ -175,6 +179,10 @@ export const yabiAuth = {
   resetPassword: async (email: string) => {
     assertSupabaseConfigured();
     await supabaseAuth.resetPassword(email);
+  },
+  updatePassword: async (newPassword: string) => {
+    assertSupabaseConfigured();
+    await supabaseAuth.updatePassword(newPassword);
   },
   claimOwnerAccount: async (payload: {
     nombreTienda?: string;
@@ -917,4 +925,21 @@ export async function purgeDemoDataCloud(empresaId: string): Promise<void> {
 export async function wipeCompanyOperationsCloud(empresaId: string): Promise<void> {
   assertSupabaseConfigured();
   return wipeCompanyOperationsSupabase(empresaId);
+}
+
+export async function restoreCompanyBackupCloud(
+  empresaId: string,
+  payload: {
+    products: Product[];
+    customers: Customer[];
+    suppliers: Supplier[];
+    purchases: Purchase[];
+    banners: StoreBanner[];
+    sales: Sale[];
+    tickets: SupportTicket[];
+    reviews: StoreReview[];
+  }
+): Promise<{restoredCount: number; failedCount: number}> {
+  assertSupabaseConfigured();
+  return restoreCompanyBackupSupabase(empresaId, payload);
 }
