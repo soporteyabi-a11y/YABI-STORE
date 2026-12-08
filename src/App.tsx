@@ -309,7 +309,6 @@ export default function App() {
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
-  const [authRegisterKind, setAuthRegisterKind] = useState<'owner' | 'subscriber'>('owner');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [emailsOpen, setEmailsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -2771,7 +2770,6 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setAuthModalMode('login');
-                  setAuthRegisterKind('owner');
                   setAuthModalOpen(true);
                 }}
                 className="inline-flex min-h-[36px] px-3 sm:px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
@@ -3007,7 +3005,6 @@ export default function App() {
                   }}
                   onOpenSubscribe={() => {
                     setAuthModalMode('register');
-                    setAuthRegisterKind('subscriber');
                     setAuthModalOpen(true);
                   }}
                   onNotify={notify}
@@ -3132,7 +3129,6 @@ export default function App() {
             defaultEmpresa={empresa}
             currentUser={userProfile}
             initialMode={authModalMode}
-            initialRegisterKind={authRegisterKind}
             onLogout={handleLogout}
             onSaveLocalEmpresa={handleSaveEmpresa}
             onEnterLocalPanel={() => {

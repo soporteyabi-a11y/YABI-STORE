@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Check, Copy, Crown, KeyRound, LogIn, LogOut, Mail, UserPlus, X} from 'lucide-react';
+import {Check, Copy, KeyRound, LogIn, LogOut, Mail, UserPlus, X} from 'lucide-react';
 import {isSupabaseConfigured, yabiAuth} from '../services/yabiDb';
 import type {EmpresaConfig, UserProfile} from '../types/yabi';
 
@@ -8,7 +8,6 @@ interface AuthModalProps {
   defaultEmpresa?: EmpresaConfig;
   currentUser?: UserProfile | null;
   initialMode?: 'login' | 'register';
-  initialRegisterKind?: 'owner' | 'subscriber';
   onLogout?: () => Promise<void>;
   onSaveLocalEmpresa?: (updated: EmpresaConfig) => Promise<void>;
   onEnterLocalPanel?: () => void;
@@ -17,12 +16,18 @@ interface AuthModalProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
+const PLAN_SUMMARIES: Record<NonNullable<EmpresaConfig['plan']>, string> = {
+  Básico: 'Hasta 150 productos · 1 usuario / caja · Recibos térmicos 80mm.',
+  Plata: 'Hasta 600 productos · 3 empleados · Tienda Online + Banners.',
+  Pro: 'Productos ilimitados · Hasta 10 empleados · Sincronización nube + App.',
+  Oro: 'Todo lo del Plan Pro · Empleados ilimitados · Multi-bodega y respaldo.',
+};
+
 export const AuthModal: React.FC<AuthModalProps> = ({
   open,
   defaultEmpresa,
   currentUser,
   initialMode = 'login',
-  initialRegisterKind = 'owner',
   onLogout,
   onSaveLocalEmpresa,
   onEnterLocalPanel,
@@ -31,12 +36,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onNotify,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [registerKind, setRegisterKind] = useState<'owner' | 'subscriber'>(initialRegisterKind);
   const [selectedPlan, setSelectedPlan] = useState<NonNullable<EmpresaConfig['plan']>>('Pro');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [storeName, setStoreName] = useState(defaultEmpresa?.nombre || "DIGITAL YA'BI");
+  const [storeName, setStoreName] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -50,15 +54,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   useEffect(() => {
     if (open) {
       setMode(initialMode);
-      setRegisterKind(initialRegisterKind);
-      setStoreName(
-        initialRegisterKind === 'owner' ? defaultEmpresa?.nombre || "DIGITAL YA'BI" : ''
-      );
+      setStoreName('');
       setError('');
       setInfoMsg('');
       setNeedsConfirmHelp(false);
     }
-  }, [open, defaultEmpresa, initialMode, initialRegisterKind]);
+  }, [open, initialMode]);
 
   if (!open) return null;
 
@@ -115,39 +116,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             await onSaveLocalEmpresa({
               ...defaultEmpresa,
               nombre: storeName.trim(),
-              plan: registerKind === 'owner' ? 'Oro' : selectedPlan,
+              plan: selectedPlan,
               activa: true,
             });
           }
           onNotify(
-            `${storeName.trim()} activada localmente en Plan ${
-              registerKind === 'owner' ? 'Oro ($0)' : selectedPlan
-            }. Agrega VITE_SUPABASE_URL para sincronizar en la nube.`,
+            `${storeName.trim()} activada localmente en Plan ${selectedPlan}. Agrega VITE_SUPABASE_URL para sincronizar en la nube.`,
             'info'
           );
           onClose();
           return;
         }
-        const res =
-          registerKind === 'owner'
-            ? await yabiAuth.registerOwner({
-                email: email.trim(),
-                password,
-                nombreDueno: ownerName.trim(),
-                nombreTienda: storeName.trim(),
-                nit: defaultEmpresa?.nit,
-                direccion: defaultEmpresa?.direccion,
-                ciudad: defaultEmpresa?.ciudad,
-                telefono: defaultEmpresa?.telefono,
-                iva: defaultEmpresa?.iva ?? 0,
-              })
-            : await yabiAuth.registerSubscriber({
-                email: email.trim(),
-                password,
-                nombreAdmin: ownerName.trim(),
-                nombreTienda: storeName.trim(),
-                plan: selectedPlan,
-              });
+        const res = await yabiAuth.registerSubscriber({
+          email: email.trim(),
+          password,
+          nombreAdmin: ownerName.trim(),
+          nombreTienda: storeName.trim(),
+          plan: selectedPlan,
+        });
         if (res.needsEmailConfirmation) {
           setNeedsConfirmHelp(true);
           setInfoMsg(
@@ -156,12 +142,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setMode('login');
           onNotify('Revisa tu correo para confirmar tu cuenta', 'info');
         } else {
-          onNotify(
-            registerKind === 'owner'
-              ? `${storeName.trim()} registrada como Propietario con Plan Oro ($0)`
-              : `${storeName.trim()} activada en Plan ${selectedPlan}`,
-            'success'
-          );
+          onNotify(`${storeName.trim()} activada en Plan ${selectedPlan}`, 'success');
           onSuccess();
           onClose();
         }
@@ -171,11 +152,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         if (lower.includes('already registered') || lower.includes('user already')) {
           setError('Este correo ya está registrado. Cambia a "Iniciar sesión" e ingresa con tu contraseña.');
           setMode('login');
-        } else if (lower.includes('ya existe un propietario')) {
-          setError(
-            'El dueño principal ya está registrado. Cambia arriba a "Suscripción (Nueva tienda)" para crear un cliente nuevo.'
-          );
-          setRegisterKind('subscriber');
         } else if (lower.includes('rate limit') || lower.includes('security purposes')) {
           setError('Demasiados intentos seguidos en Supabase. Espera 60 segundos e intenta de nuevo.');
         } else {
@@ -364,57 +340,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {mode === 'register' && (
             <>
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100/80 dark:bg-[#070E1A]/80 border border-slate-200 dark:border-[#0D1E35]">
-                <button
-                  type="button"
-                  onClick={() => setRegisterKind('owner')}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors ${
-                    registerKind === 'owner'
-                      ? 'bg-sky-600 text-white'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Plan de suscripción
+                </label>
+                <select
+                  value={selectedPlan}
+                  onChange={(e) =>
+                    setSelectedPlan(e.target.value as NonNullable<EmpresaConfig['plan']>)
+                  }
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 >
-                  Dueño (Oro $0)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRegisterKind('subscriber')}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-colors ${
-                    registerKind === 'subscriber'
-                      ? 'bg-sky-600 text-white'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  Suscripción (Nueva tienda)
-                </button>
+                  <option value="Básico">Básico ($49.000/mes)</option>
+                  <option value="Plata">Plata ($89.000/mes)</option>
+                  <option value="Pro">Pro ($149.000/mes)</option>
+                  <option value="Oro">Oro ($249.000/mes)</option>
+                </select>
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {PLAN_SUMMARIES[selectedPlan]}
+                </p>
               </div>
-
-              {registerKind === 'owner' ? (
-                <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center gap-2.5 text-xs text-sky-700 dark:text-[#00C8FF]">
-                  <Crown className="w-4 h-4 shrink-0" />
-                  <span>
-                    Cuenta <strong>Propietario (superadmin)</strong> con <strong>Plan Oro ($0/mes)</strong> sin cobro de suscripción.
-                  </span>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Plan de suscripción
-                  </label>
-                  <select
-                    value={selectedPlan}
-                    onChange={(e) =>
-                      setSelectedPlan(e.target.value as NonNullable<EmpresaConfig['plan']>)
-                    }
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  >
-                    <option value="Básico">Básico ($49.000/mes)</option>
-                    <option value="Plata">Plata ($89.000/mes)</option>
-                    <option value="Pro">Pro ($149.000/mes)</option>
-                    <option value="Oro">Oro ($249.000/mes)</option>
-                  </select>
-                </div>
-              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -424,13 +369,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="text"
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
-                  placeholder={registerKind === 'owner' ? "DIGITAL YA'BI" : 'Nombre de la tienda'}
+                  placeholder="Ej. Mi Tienda o Comercializadora"
                   className="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {registerKind === 'owner' ? 'Tu nombre (Dueño)' : 'Nombre del administrador'}
+                  Nombre completo del responsable
                 </label>
                 <input
                   type="text"
@@ -499,9 +444,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {loading
                 ? 'Verificando…'
                 : mode === 'register'
-                ? registerKind === 'owner'
-                  ? 'Crear Plan Oro ($0)'
-                  : `Activar Plan ${selectedPlan}`
+                ? `Activar Plan ${selectedPlan}`
                 : 'Iniciar sesión'}
             </button>
           </div>
