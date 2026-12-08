@@ -89,6 +89,7 @@ interface StorefrontViewProps {
     calificacion: 1 | 2 | 3 | 4 | 5;
     comentario: string;
   }) => Promise<void>;
+  onOpenSubscribe?: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -125,6 +126,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   onSendCustomerSupport,
   reviews = [],
   onSubmitReview,
+  onOpenSubscribe,
   onNotify,
 }) => {
   const [search, setSearch] = useState('');
@@ -1602,13 +1604,24 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           <span>
             © {new Date().getFullYear()} {empresa.nombre}. Todos los derechos reservados.
           </span>
-          <button
-            type="button"
-            onClick={() => handleCopyShareLink()}
-            className="text-left sm:text-right text-sky-600 dark:text-[#00C8FF] hover:underline font-medium"
-          >
-            Compartir sitio web de {empresa.nombre}
-          </button>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            {onOpenSubscribe && (
+              <button
+                type="button"
+                onClick={onOpenSubscribe}
+                className="text-left text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-[#00C8FF] hover:underline font-medium"
+              >
+                ¿Tienes un negocio? Crear tienda / Suscripción
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleCopyShareLink()}
+              className="text-left sm:text-right text-sky-600 dark:text-[#00C8FF] hover:underline font-medium"
+            >
+              Compartir sitio web de {empresa.nombre}
+            </button>
+          </div>
         </div>
       </footer>
 

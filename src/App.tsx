@@ -218,6 +218,7 @@ function readInitialUrlIntent() {
   if (typeof window === 'undefined') {
     return {
       isStorefront: false,
+      isAdminPanel: false,
       empresaParam: null as string | null,
       productParam: null as string | null,
       categoryParam: null as string | null,
@@ -228,6 +229,7 @@ function readInitialUrlIntent() {
   const hashMatch = /^tienda=([A-Za-z0-9_-]+)/i.exec(hashStr);
   const pathMatch = /^\/tienda\/([A-Za-z0-9_-]+)/i.exec(window.location.pathname || '');
   const vista = (params.get('vista') || '').toLowerCase();
+  const isAdminPanel = vista === 'panel' || vista === 'admin' || params.has('panel');
   const isStorefront =
     Boolean(pathMatch) ||
     Boolean(hashMatch) ||
@@ -242,22 +244,21 @@ function readInitialUrlIntent() {
     (hashMatch ? hashMatch[1].toUpperCase() : null);
   const productParam = params.get('producto')?.trim() || null;
   const categoryParam = params.get('cat')?.trim() || null;
-  return {isStorefront, empresaParam, productParam, categoryParam};
+  return {isStorefront, isAdminPanel, empresaParam, productParam, categoryParam};
 }
 
 export default function App() {
   const [urlIntent, setUrlIntent] = useState(() => readInitialUrlIntent());
   const [activeTab, setActiveTab] = useState<AppTab>(() =>
-    urlIntent.isStorefront ? 'storefront' : 'dashboard'
+    urlIntent.isAdminPanel ? 'dashboard' : 'storefront'
   );
-  const [publicStoreMode, setPublicStoreMode] = useState<boolean>(() => urlIntent.isStorefront);
+  const [publicStoreMode, setPublicStoreMode] = useState<boolean>(() => !urlIntent.isAdminPanel);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('yabi_theme');
-      if (saved === 'light') return false;
-      return true;
+      return saved === 'dark';
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -278,35 +279,37 @@ export default function App() {
 
   const [products, setProducts] = useState<Product[]>(() => localStore.getProducts());
   const [customers, setCustomers] = useState<Customer[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getCustomers()
+    !urlIntent.isAdminPanel ? [] : localStore.getCustomers()
   );
   const [suppliers, setSuppliers] = useState<Supplier[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getSuppliers()
+    !urlIntent.isAdminPanel ? [] : localStore.getSuppliers()
   );
   const [purchases, setPurchases] = useState<Purchase[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getPurchases()
+    !urlIntent.isAdminPanel ? [] : localStore.getPurchases()
   );
   const [banners, setBanners] = useState<StoreBanner[]>(() => localStore.getBanners());
   const [employees, setEmployees] = useState<UserProfile[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getEmployees()
+    !urlIntent.isAdminPanel ? [] : localStore.getEmployees()
   );
   const [sales, setSales] = useState<Sale[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getSales()
+    !urlIntent.isAdminPanel ? [] : localStore.getSales()
   );
   const [tickets, setTickets] = useState<SupportTicket[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getTickets()
+    !urlIntent.isAdminPanel ? [] : localStore.getTickets()
   );
   const [reviews, setReviews] = useState<StoreReview[]>(() =>
-    urlIntent.isStorefront
+    !urlIntent.isAdminPanel
       ? localStore.getReviews().filter((r) => r.estado === 'Aprobada')
       : localStore.getReviews()
   );
   const [emails, setEmails] = useState<EmailLog[]>(() =>
-    urlIntent.isStorefront ? [] : localStore.getEmails()
+    !urlIntent.isAdminPanel ? [] : localStore.getEmails()
   );
   const [wishlist, setWishlist] = useState<string[]>(() => localStore.getWishlist());
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [authRegisterKind, setAuthRegisterKind] = useState<'owner' | 'subscriber'>('owner');
   const [scannerOpen, setScannerOpen] = useState(false);
   const [emailsOpen, setEmailsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -398,13 +401,17 @@ export default function App() {
     setTickets([]);
     setEmails([]);
     await localStore.clearSensitiveLocalData(activeEmpresaId);
+    setPublicStoreMode(true);
+    setActiveTab('storefront');
     notify('Sesión cerrada y caché local protegida.', 'info');
   }, [activeEmpresaId, notify]);
 
   useEffect(() => {
     const root = document.documentElement;
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (darkMode) {
       root.classList.add('dark');
+      if (themeMeta) themeMeta.setAttribute('content', '#050a14');
       try {
         localStorage.setItem('yabi_theme', 'dark');
       } catch {
@@ -412,6 +419,7 @@ export default function App() {
       }
     } else {
       root.classList.remove('dark');
+      if (themeMeta) themeMeta.setAttribute('content', '#f8fafc');
       try {
         localStorage.setItem('yabi_theme', 'light');
       } catch {
@@ -603,6 +611,10 @@ export default function App() {
                 ? ctx.empresa
                 : {...ctx.empresa, id: preferredId}
             );
+            if (!urlIntent.isStorefront) {
+              setPublicStoreMode(false);
+              setActiveTab((prev) => (prev === 'storefront' ? 'dashboard' : prev));
+            }
 
             unsubEmpresas = subscribeEmpresasListCloud(
               isSuper,
@@ -631,6 +643,10 @@ export default function App() {
           setActiveEmpresaId(validId);
           setDataSource('local');
           setLoading(false);
+          if (!urlIntent.isAdminPanel) {
+            setPublicStoreMode(true);
+            setActiveTab('storefront');
+          }
         }
       });
     } catch {
@@ -1820,6 +1836,7 @@ export default function App() {
     setActiveEmpresaId(targetId);
     setUrlIntent({
       isStorefront: true,
+      isAdminPanel: false,
       empresaParam: targetId,
       productParam: null,
       categoryParam: null,
@@ -2752,7 +2769,11 @@ export default function App() {
             ) : (
               <button
                 type="button"
-                onClick={() => setAuthModalOpen(true)}
+                onClick={() => {
+                  setAuthModalMode('login');
+                  setAuthRegisterKind('owner');
+                  setAuthModalOpen(true);
+                }}
                 className="inline-flex min-h-[36px] px-3 sm:px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -2984,6 +3005,11 @@ export default function App() {
                       creadoPor: `${nombre} (${contacto})`,
                     });
                   }}
+                  onOpenSubscribe={() => {
+                    setAuthModalMode('register');
+                    setAuthRegisterKind('subscriber');
+                    setAuthModalOpen(true);
+                  }}
                   onNotify={notify}
                 />
               )}
@@ -3105,10 +3131,20 @@ export default function App() {
             open={authModalOpen}
             defaultEmpresa={empresa}
             currentUser={userProfile}
+            initialMode={authModalMode}
+            initialRegisterKind={authRegisterKind}
             onLogout={handleLogout}
             onSaveLocalEmpresa={handleSaveEmpresa}
+            onEnterLocalPanel={() => {
+              setAuthModalOpen(false);
+              setPublicStoreMode(false);
+              setActiveTab('dashboard');
+            }}
             onClose={() => setAuthModalOpen(false)}
-            onSuccess={() => {}}
+            onSuccess={() => {
+              setPublicStoreMode(false);
+              setActiveTab('dashboard');
+            }}
             onNotify={notify}
           />
         )}

@@ -7,8 +7,11 @@ interface AuthModalProps {
   open: boolean;
   defaultEmpresa?: EmpresaConfig;
   currentUser?: UserProfile | null;
+  initialMode?: 'login' | 'register';
+  initialRegisterKind?: 'owner' | 'subscriber';
   onLogout?: () => Promise<void>;
   onSaveLocalEmpresa?: (updated: EmpresaConfig) => Promise<void>;
+  onEnterLocalPanel?: () => void;
   onClose: () => void;
   onSuccess: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
@@ -18,14 +21,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   open,
   defaultEmpresa,
   currentUser,
+  initialMode = 'login',
+  initialRegisterKind = 'owner',
   onLogout,
   onSaveLocalEmpresa,
+  onEnterLocalPanel,
   onClose,
   onSuccess,
   onNotify,
 }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [registerKind, setRegisterKind] = useState<'owner' | 'subscriber'>('owner');
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [registerKind, setRegisterKind] = useState<'owner' | 'subscriber'>(initialRegisterKind);
   const [selectedPlan, setSelectedPlan] = useState<NonNullable<EmpresaConfig['plan']>>('Pro');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,14 +49,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (open) {
+      setMode(initialMode);
+      setRegisterKind(initialRegisterKind);
       setStoreName(
-        registerKind === 'owner' ? defaultEmpresa?.nombre || "DIGITAL YA'BI" : ''
+        initialRegisterKind === 'owner' ? defaultEmpresa?.nombre || "DIGITAL YA'BI" : ''
       );
       setError('');
       setInfoMsg('');
       setNeedsConfirmHelp(false);
     }
-  }, [open, defaultEmpresa, registerKind]);
+  }, [open, defaultEmpresa, initialMode, initialRegisterKind]);
 
   if (!open) return null;
 
@@ -480,7 +488,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={onClose}
               className="flex-1 min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              Seguir en local
+              Cerrar
             </button>
             <button
               type="submit"
@@ -497,6 +505,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 : 'Iniciar sesión'}
             </button>
           </div>
+          {!isSupabaseConfigured && onEnterLocalPanel && (
+            <button
+              type="button"
+              onClick={onEnterLocalPanel}
+              className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-[#00C8FF]"
+            >
+              Entrar al panel en modo local (sin Supabase)
+            </button>
+          )}
         </form>
       </div>
     </div>
