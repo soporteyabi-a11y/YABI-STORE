@@ -23,6 +23,7 @@ import type {
   SupportTicket,
   UserProfile,
 } from '../types/yabi';
+import {optimizeImageForUpload} from '../utils/imageOptimizer';
 import {createClient} from '@supabase/supabase-js';
 import {renderApiUrl, supabase, supabaseAnonKey, supabaseUrl} from './supabaseClient';
 import type {LiveSyncCallbacks} from './yabiDb';
@@ -1699,12 +1700,16 @@ export async function uploadImageToSupabaseStorage(
   onProgress?: (pct: number) => void
 ): Promise<string> {
   const sb = getClient();
-  if (onProgress) onProgress(25);
-  const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (onProgress) onProgress(15);
+  const preparedFile =
+    file.size > 320 * 1024 ? (await optimizeImageForUpload(file, folder)).file : file;
+  if (onProgress) onProgress(45);
+  const cleanName = preparedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const filePath = `empresas/${empresaId}/${folder}/${Date.now()}_${cleanName}`;
-  const {error} = await sb.storage.from('yabi-media').upload(filePath, file, {
+  const {error} = await sb.storage.from('yabi-media').upload(filePath, preparedFile, {
     upsert: true,
-    contentType: file.type || 'image/jpeg',
+    cacheControl: '31536000',
+    contentType: preparedFile.type || 'image/webp',
   });
   if (error) throw error;
   if (onProgress) onProgress(100);

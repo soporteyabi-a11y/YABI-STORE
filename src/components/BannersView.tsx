@@ -3,6 +3,11 @@ import {Eye, EyeOff, Image as ImageIcon, Link2, Plus, Trash2, Upload} from 'luci
 import {uploadImageToStorage} from '../services/yabiDb';
 import type {StoreBanner} from '../types/yabi';
 import {genId} from '../utils/format';
+import {
+  fileToDataUrl,
+  formatBytesShort,
+  optimizeImageForUpload,
+} from '../utils/imageOptimizer';
 
 interface BannersViewProps {
   empresaId: string;
@@ -32,19 +37,24 @@ export const BannersView: React.FC<BannersViewProps> = ({
     if (!file) return;
     setUploading(true);
     try {
+      const optimized = await optimizeImageForUpload(file, 'banners');
+      const savingsNote = optimized.wasOptimized
+        ? ` (${formatBytesShort(optimized.originalBytes)} → ${formatBytesShort(optimized.optimizedBytes)})`
+        : '';
       if (isCloudConnected) {
-        const url = await uploadImageToStorage(empresaId, 'banners', file);
+        const url = await uploadImageToStorage(empresaId, 'banners', optimized.file);
         setImg(url);
-        onNotify('Banner subido a Supabase Storage', 'success');
+        onNotify(`Banner optimizado y subido a Supabase${savingsNote}`, 'success');
       } else {
-        const reader = new FileReader();
-        reader.onload = () => setImg(String(reader.result || ''));
-        reader.readAsDataURL(file);
+        const dataUrl = await fileToDataUrl(optimized.file);
+        setImg(dataUrl);
+        onNotify(`Banner optimizado en modo local${savingsNote}`, 'info');
       }
     } catch {
       onNotify('Error al subir imagen a Storage', 'error');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -114,13 +124,13 @@ export const BannersView: React.FC<BannersViewProps> = ({
                 type="text"
                 value={img}
                 onChange={(e) => setImg(e.target.value)}
-                placeholder="Enlace de imagen (https://...) para no usar almacenamiento"
+                placeholder="Enlace de imagen (https://...) o sube tu archivo (se optimiza automáticamente)"
                 className="w-full h-11 pl-9 pr-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
               />
             </div>
             <label className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
               <Upload className="w-4 h-4 text-[#00C8FF]" />
-              <span>{uploading ? 'Subiendo…' : 'O subir archivo'}</span>
+              <span>{uploading ? 'Optimizando…' : 'Subir foto'}</span>
               <input type="file" accept="image/*" onChange={handleUploadFile} className="hidden" />
             </label>
             <button

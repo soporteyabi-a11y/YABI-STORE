@@ -3,6 +3,11 @@ import {AlertTriangle, Edit3, Link2, Minus, Plus, Search, Star, Trash2, Upload, 
 import type {Product} from '../types/yabi';
 import {uploadImageToStorage} from '../services/yabiDb';
 import {formatCOP, genId} from '../utils/format';
+import {
+  fileToDataUrl,
+  formatBytesShort,
+  optimizeImageForUpload,
+} from '../utils/imageOptimizer';
 import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage} from './ProductImage';
 
@@ -96,15 +101,21 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     if (!file) return;
     setUploadingSlot(slotIdx);
     try {
+      const optimized = await optimizeImageForUpload(file, 'productos');
+      const savingsNote = optimized.wasOptimized
+        ? ` (${formatBytesShort(optimized.originalBytes)} → ${formatBytesShort(optimized.optimizedBytes)})`
+        : '';
       if (isCloudConnected) {
-        const url = await uploadImageToStorage(empresaId, 'productos', file);
+        const url = await uploadImageToStorage(empresaId, 'productos', optimized.file);
         handleImageSlotChange(slotIdx, url);
-        onNotify(`Imagen ${slotIdx + 1} subida a Supabase Storage`, 'success');
+        onNotify(
+          `Imagen ${slotIdx + 1} optimizada y subida a Supabase${savingsNote}`,
+          'success'
+        );
       } else {
-        const reader = new FileReader();
-        reader.onload = () => handleImageSlotChange(slotIdx, String(reader.result || ''));
-        reader.readAsDataURL(file);
-        onNotify('Imagen cargada en modo local', 'info');
+        const dataUrl = await fileToDataUrl(optimized.file);
+        handleImageSlotChange(slotIdx, dataUrl);
+        onNotify(`Imagen cargada en modo local${savingsNote}`, 'info');
       }
     } catch {
       onNotify('Error al subir imagen a Supabase Storage', 'error');
@@ -633,10 +644,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Imágenes por enlace (URL) · Mínimo 3 recomendadas
+                        Imágenes del producto · Mínimo 3 recomendadas
                       </label>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Pega enlaces externos (<span className="font-mono">https://...</span>) para no llenar el almacenamiento de Supabase.
+                        Sube tus fotos directo (se comprimen automáticamente a WebP ligero) o pega enlaces externos (<span className="font-mono">https://...</span>).
                       </p>
                     </div>
                     <button
@@ -690,7 +701,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </div>
 
                         <label
-                          title="Opcional: subir archivo a Supabase Storage"
+                          title="Subir foto (se optimiza automáticamente en WebP antes de guardar)"
                           className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-500 hover:text-sky-600 dark:hover:text-[#00C8FF] cursor-pointer shrink-0"
                         >
                           {uploadingSlot === idx ? (
