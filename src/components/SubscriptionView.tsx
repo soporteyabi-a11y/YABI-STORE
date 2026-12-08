@@ -1,10 +1,16 @@
 import React from 'react';
-import {Check, Crown} from 'lucide-react';
+import {AlertTriangle, Check, Clock, Crown, MessageCircle} from 'lucide-react';
 import type {EmpresaConfig} from '../types/yabi';
 import {formatCOP} from '../utils/format';
+import {
+  buildSubscriptionPaymentWhatsAppUrl,
+  evaluateSubscriptionStatus,
+  formatShortDateEs,
+} from '../utils/subscriptionTrial';
 
 interface SubscriptionViewProps {
   empresa: EmpresaConfig;
+  platformOwner?: EmpresaConfig;
   productsCount: number;
   employeesCount: number;
   isOwner?: boolean;
@@ -57,6 +63,7 @@ const PLANS: {
 
 export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
   empresa,
+  platformOwner,
   productsCount,
   employeesCount,
   isOwner = false,
@@ -67,6 +74,8 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
   const [claiming, setClaiming] = React.useState(false);
   const activePlan = empresa.plan || 'Oro';
   const currentPrice = isOwner ? 0 : PLANS.find((p) => p.id === activePlan)?.price || 249000;
+  const subEval = evaluateSubscriptionStatus(empresa, {isOwnerEmpresa: isOwner});
+  const waPayUrl = !isOwner ? buildSubscriptionPaymentWhatsAppUrl(platformOwner, empresa) : null;
 
   return (
     <div className="space-y-6 pb-24 lg:pb-8 max-w-6xl">
@@ -93,6 +102,84 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
           >
             {claiming ? 'Activando…' : 'Activar Plan Oro Dueño ($0)'}
           </button>
+        </div>
+      )}
+
+      {!isOwner && (
+        <div
+          className={`rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+            subEval.isBlocked
+              ? 'bg-rose-500/10 border-rose-500/35'
+              : subEval.status === 'trial'
+              ? 'bg-amber-500/10 border-amber-500/35'
+              : 'bg-emerald-500/10 border-emerald-500/30'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                subEval.isBlocked
+                  ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300'
+                  : subEval.status === 'trial'
+                  ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300'
+                  : 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E87C]'
+              }`}
+            >
+              {subEval.isBlocked ? (
+                <AlertTriangle className="w-5 h-5" />
+              ) : (
+                <Clock className="w-5 h-5" />
+              )}
+            </div>
+            <div className="space-y-1 text-xs">
+              <p className="font-bold text-slate-900 dark:text-white text-sm">
+                {subEval.label}
+              </p>
+              <p className="text-slate-700 dark:text-slate-200">{subEval.detail}</p>
+              {subEval.endsAtIso && !subEval.isBlocked && subEval.status === 'trial' && (
+                <p className="text-slate-600 dark:text-slate-300">
+                  Para evitar que tu tienda se pause el{' '}
+                  <strong>{formatShortDateEs(subEval.endsAtIso)}</strong>, reporta el pago de{' '}
+                  <strong className="font-mono">{formatCOP(currentPrice)}</strong> antes de vencer el período de prueba.
+                </p>
+              )}
+              {(platformOwner?.nequiNumero || platformOwner?.llaveBreB || platformOwner?.bancoInfo) && (
+                <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 pt-0.5">
+                  {[
+                    platformOwner?.nequiNumero ? `Nequi: ${platformOwner.nequiNumero}` : '',
+                    platformOwner?.llaveBreB ? `Bre-B: ${platformOwner.llaveBreB}` : '',
+                    platformOwner?.bancoInfo ? `Banco: ${platformOwner.bancoInfo}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {platformOwner?.wompiLink && /^https?:\/\//i.test(platformOwner.wompiLink) && (
+              <a
+                href={platformOwner.wompiLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[40px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
+              >
+                Pagar en línea
+              </a>
+            )}
+            {waPayUrl && (
+              <a
+                href={waPayUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[40px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Reportar pago por WhatsApp
+              </a>
+            )}
+          </div>
         </div>
       )}
 

@@ -22,6 +22,11 @@ import {
 import {localStore} from '../services/yabiDb';
 import type {AppTab, EmpresaConfig, Sale, UserProfile} from '../types/yabi';
 import {formatCOP} from '../utils/format';
+import {
+  addDaysIso,
+  evaluateSubscriptionStatus,
+  formatShortDateEs,
+} from '../utils/subscriptionTrial';
 
 interface EmpresasViewProps {
   empresas: EmpresaConfig[];
@@ -132,7 +137,7 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
   onNavigateTab,
 }) => {
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'trial_due' | 'suspended'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingIsNew, setEditingIsNew] = useState(false);
   const [cloneTemplate, setCloneTemplate] = useState(false);
@@ -216,9 +221,16 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return activeList.filter(({empresa}) => {
-      const isActive = empresa.activa !== false;
+      const evalSub = evaluateSubscriptionStatus(empresa);
+      const isActive = !evalSub.isBlocked;
       if (statusFilter === 'active' && !isActive) return false;
       if (statusFilter === 'suspended' && isActive) return false;
+      if (
+        statusFilter === 'trial_due' &&
+        !(evalSub.status === 'trial' || evalSub.status === 'expired' || evalSub.status === 'paused')
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         empresa.nombre.toLowerCase().includes(q) ||
@@ -232,11 +244,15 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
 
   const totals = useMemo(() => {
     const totalEmpresas = activeList.length;
-    const activasCount = activeList.filter((i) => i.empresa.activa !== false).length;
+    const activasCount = activeList.filter((i) => !evaluateSubscriptionStatus(i.empresa).isBlocked).length;
     const suspendidasCount = totalEmpresas - activasCount;
+    const trialDueCount = activeList.filter((i) => {
+      const s = evaluateSubscriptionStatus(i.empresa).status;
+      return s === 'trial' || s === 'expired' || s === 'paused';
+    }).length;
     const totalRevenue = activeList.reduce((acc, i) => acc + i.revenue, 0);
     const totalSales = activeList.reduce((acc, i) => acc + i.salesCount, 0);
-    return {totalEmpresas, activasCount, suspendidasCount, totalRevenue, totalSales};
+    return {totalEmpresas, activasCount, suspendidasCount, trialDueCount, totalRevenue, totalSales};
   }, [activeList]);
 
   const openCreateModal = () => {
@@ -302,8 +318,41 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
   };
 
   const handleToggleActive = async (emp: EmpresaConfig) => {
-    const nextActive = emp.activa === false;
-    await onSaveEmpresa({...emp, activa: nextActive}, {isNew: false});
+    const evalSub = evaluateSubscriptionStatus(emp);
+    const willActivate = evalSub.isBlocked;
+    await onSaveEmpresa(
+      {
+        ...emp,
+        activa: willActivate,
+        suscripcionEstado: willActivate ? 'activa' : 'pausada',
+        pagadoHasta: willActivate ? emp.pagadoHasta || addDaysIso(30) : emp.pagadoHasta,
+      },
+      {isNew: false}
+    );
+  };
+
+  const handleConfirmPaidCycle = async (emp: EmpresaConfig) => {
+    await onSaveEmpresa(
+      {
+        ...emp,
+        activa: true,
+        suscripcionEstado: 'activa',
+        pagadoHasta: addDaysIso(30),
+      },
+      {isNew: false}
+    );
+  };
+
+  const handleExtendTrial7Days = async (emp: EmpresaConfig) => {
+    await onSaveEmpresa(
+      {
+        ...emp,
+        activa: true,
+        suscripcionEstado: 'prueba',
+        pruebaFin: addDaysIso(7),
+      },
+      {isNew: false}
+    );
   };
 
   const handleCopyStoreLink = async (empId: string) => {
@@ -399,11 +448,15 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
             />
           </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 p-1">
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 p-1">
             {(
               [
                 {id: 'all', label: 'Todas'},
                 {id: 'active', label: 'Activas'},
+                {
+                  id: 'trial_due',
+                  label: `Prueba / Cobro (${totals.trialDueCount})`,
+                },
                 {id: 'suspended', label: 'Suspendidas'},
               ] as const
             ).map((opt) => (
@@ -465,13 +518,16 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
               metricsExact,
             }) => {
               const preset = getPreset(emp.color);
-              const isActiva = emp.activa !== false;
+              const subEval = evaluateSubscriptionStatus(emp);
+              const isActiva = !subEval.isBlocked;
+              const isSubscriberStore = emp.id !== 'EMP001';
               const ivaPct = Number(emp.iva ?? 0);
               const canSwitch = canManageMultiEmpresa && !isCurrent;
               const canEdit = canManageMultiEmpresa || (canEditActive && isCurrent);
               const canSuspend =
                 canManageMultiEmpresa &&
                 !isCurrent &&
+                isSubscriberStore &&
                 (totals.activasCount > 1 || !isActiva);
 
               return (
@@ -481,7 +537,7 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                     isCurrent
                       ? `${preset.ringClass} shadow-sm`
                       : 'border-slate-200/80 dark:border-[#0D1E35]'
-                  } ${!isActiva ? 'opacity-75' : ''}`}
+                  } ${!isActiva ? 'opacity-80' : ''}`}
                 >
                   {/* Accent Stripe */}
                   <div className={`h-1.5 w-full ${preset.topBarClass}`} />
@@ -499,17 +555,28 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
-                              isActiva
-                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-[#00E87C]'
-                                : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+                              subEval.isBlocked
+                                ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400'
+                                : subEval.status === 'trial'
+                                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-[#00E87C]'
                             }`}
                           >
-                            {isActiva ? 'Activa' : 'Suspendida'}
+                            {subEval.label}
                           </span>
                         </div>
                         <h3 className="mt-2 text-lg font-display font-bold text-slate-900 dark:text-white truncate">
                           {emp.nombre}
                         </h3>
+                        {isSubscriberStore && subEval.endsAtIso && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            {subEval.status === 'active'
+                              ? `Pago vigente hasta ${formatShortDateEs(subEval.endsAtIso)}`
+                              : subEval.status === 'trial'
+                              ? `Prueba 7 días vence ${formatShortDateEs(subEval.endsAtIso)}`
+                              : `Venció el ${formatShortDateEs(subEval.endsAtIso)}`}
+                          </p>
+                        )}
                       </div>
 
                       {isCurrent && (
@@ -649,12 +716,33 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                       </button>
                     )}
 
+                    {canManageMultiEmpresa && isSubscriberStore && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmPaidCycle(emp)}
+                          title="Confirmar pago y activar 30 días"
+                          className="min-h-[38px] px-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] text-[11px] font-bold hover:bg-emerald-500/20"
+                        >
+                          Pago +30d
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleExtendTrial7Days(emp)}
+                          title="Otorgar o reiniciar 7 días de prueba"
+                          className="min-h-[38px] px-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-semibold hover:bg-amber-500/20"
+                        >
+                          +7d prueba
+                        </button>
+                      </>
+                    )}
+
                     {canSuspend && (
                       <button
                         type="button"
                         onClick={() => handleToggleActive(emp)}
                         aria-label={isActiva ? `Suspender ${emp.nombre}` : `Activar ${emp.nombre}`}
-                        title={isActiva ? 'Suspender empresa' : 'Reactivar empresa'}
+                        title={isActiva ? 'Pausar / suspender empresa' : 'Reactivar empresa'}
                         className={`min-h-[38px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center ${
                           isActiva
                             ? 'border-rose-500/30 text-rose-500 hover:bg-rose-500/10'

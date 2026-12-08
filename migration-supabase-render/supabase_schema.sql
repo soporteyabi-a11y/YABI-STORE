@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS public.empresas (
   plan TEXT NOT NULL DEFAULT 'Pro',
   color TEXT DEFAULT '#00C8FF',
   activa BOOLEAN NOT NULL DEFAULT true,
+  suscripcion_estado TEXT DEFAULT 'activa',
+  prueba_fin TIMESTAMPTZ,
+  pagado_hasta TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -41,6 +44,9 @@ ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS llave_breb TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS banco_info TEXT;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS pago_contra_entrega BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS shipping_config JSONB;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS suscripcion_estado TEXT DEFAULT 'activa';
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS prueba_fin TIMESTAMPTZ;
+ALTER TABLE public.empresas ADD COLUMN IF NOT EXISTS pagado_hasta TIMESTAMPTZ;
 
 -- 2. Usuarios / Empleados (vinculado a auth.users de Supabase)
 CREATE TABLE IF NOT EXISTS public.usuarios (
@@ -789,7 +795,7 @@ BEGIN
     RAISE EXCEPTION 'No se encontró el correo del usuario autenticado.';
   END IF;
 
-  INSERT INTO public.empresas (id, nombre, nit, direccion, ciudad, telefono, iva, plan, color, activa)
+  INSERT INTO public.empresas (id, nombre, nit, direccion, ciudad, telefono, iva, plan, color, activa, suscripcion_estado, prueba_fin)
   VALUES (
     v_emp_id,
     v_tienda,
@@ -800,7 +806,9 @@ BEGIN
     COALESCE(p_iva, 0),
     'Oro',
     '#00C8FF',
-    true
+    true,
+    'activa',
+    NULL
   )
   ON CONFLICT (id) DO UPDATE SET
     nombre = EXCLUDED.nombre,
@@ -810,7 +818,8 @@ BEGIN
     telefono = COALESCE(EXCLUDED.telefono, public.empresas.telefono),
     iva = EXCLUDED.iva,
     plan = 'Oro',
-    activa = true;
+    activa = true,
+    suscripcion_estado = 'activa';
 
   INSERT INTO public.usuarios (uid, empresa_id, nombre, email, rol)
   VALUES (v_uid, v_emp_id, v_dueno, v_email, 'superadmin')
@@ -880,7 +889,9 @@ BEGIN
 
   v_emp_id := 'EMP' || lpad(GREATEST(2, v_next_num)::text, 3, '0');
 
-  INSERT INTO public.empresas (id, nombre, nit, direccion, ciudad, telefono, iva, plan, color, activa)
+  INSERT INTO public.empresas (
+    id, nombre, nit, direccion, ciudad, telefono, iva, plan, color, activa, suscripcion_estado, prueba_fin
+  )
   VALUES (
     v_emp_id,
     v_tienda,
@@ -891,7 +902,9 @@ BEGIN
     COALESCE(p_iva, 0),
     v_plan,
     '#00C8FF',
-    true
+    true,
+    'prueba',
+    now() + interval '7 days'
   );
 
   INSERT INTO public.usuarios (uid, empresa_id, nombre, email, rol)

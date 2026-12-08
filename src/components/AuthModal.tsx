@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {Check, Copy, KeyRound, LogIn, LogOut, Mail, UserPlus, X} from 'lucide-react';
 import {isSupabaseConfigured, yabiAuth} from '../services/yabiDb';
 import type {EmpresaConfig, UserProfile} from '../types/yabi';
+import {addDaysIso, TRIAL_DAYS} from '../utils/subscriptionTrial';
 
 interface AuthModalProps {
   open: boolean;
@@ -118,10 +119,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               nombre: storeName.trim(),
               plan: selectedPlan,
               activa: true,
+              suscripcionEstado: 'prueba',
+              pruebaFin: addDaysIso(TRIAL_DAYS),
             });
           }
           onNotify(
-            `${storeName.trim()} activada localmente en Plan ${selectedPlan}. Agrega VITE_SUPABASE_URL para sincronizar en la nube.`,
+            `${storeName.trim()} activada localmente con 7 días de prueba gratis en Plan ${selectedPlan}.`,
             'info'
           );
           onClose();
@@ -142,7 +145,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setMode('login');
           onNotify('Revisa tu correo para confirmar tu cuenta', 'info');
         } else {
-          onNotify(`${storeName.trim()} activada en Plan ${selectedPlan}`, 'success');
+          onNotify(
+            `${storeName.trim()} activada con 7 días de prueba gratis en Plan ${selectedPlan}`,
+            'success'
+          );
           onSuccess();
           onClose();
         }
@@ -359,6 +365,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                   {PLAN_SUMMARIES[selectedPlan]}
                 </p>
+                <p className="mt-1 text-[11px] font-semibold text-emerald-700 dark:text-[#00E87C]">
+                  Incluye 7 días de prueba gratis. Si no se confirma el pago al vencer, tu tienda se pausa sin perder tus datos.
+                </p>
               </div>
 
               <div>
@@ -444,7 +453,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {loading
                 ? 'Verificando…'
                 : mode === 'register'
-                ? `Activar Plan ${selectedPlan}`
+                ? `Iniciar 7 días gratis (${selectedPlan})`
                 : 'Iniciar sesión'}
             </button>
           </div>

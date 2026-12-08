@@ -1,5 +1,6 @@
 import React, {Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BarChart3,
   Bell,
@@ -7,11 +8,13 @@ import {
   Camera,
   Check,
   ChevronDown,
+  Clock,
   CreditCard,
   Download,
   Headphones,
   Image as ImageIcon,
   LayoutDashboard,
+  Lock,
   LogIn,
   LogOut,
   Mail,
@@ -142,6 +145,7 @@ import type {
   UserProfile,
 } from './types/yabi';
 import {currentTimeHM, downloadCSV, formatCOP, genId, todayISO} from './utils/format';
+import {evaluateSubscriptionStatus, formatShortDateEs} from './utils/subscriptionTrial';
 
 interface OrderNotification {
   id: string;
@@ -321,6 +325,8 @@ export default function App() {
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'default'
   );
+  const [platformOwnerRemote, setPlatformOwnerRemote] = useState<EmpresaConfig | null>(null);
+  const [publicStoreUnavailable, setPublicStoreUnavailable] = useState(false);
   const seenSalesScopeRef = useRef<string | null>(null);
   const seenSaleIdsRef = useRef<Set<string>>(new Set());
 
@@ -659,7 +665,25 @@ export default function App() {
   }, [notify]);
 
   useEffect(() => {
+    if (!userProfile || userProfile.rol === 'superadmin' || !isSupabaseConfigured || !isOnline) {
+      return;
+    }
+    let cancelled = false;
+    loadPublicStorefrontCloud('EMP001')
+      .then((pub) => {
+        if (!cancelled && pub.empresa) {
+          setPlatformOwnerRemote(pub.empresa);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [userProfile, isOnline]);
+
+  useEffect(() => {
     let disposed = false;
+    setPublicStoreUnavailable(false);
 
     const hideSensitiveLocalCache = !userProfile && (publicStoreMode || isSupabaseConfigured);
 
@@ -738,6 +762,7 @@ export default function App() {
           .then((pub) => {
             if (disposed) return;
             if (pub.empresa) {
+              setPublicStoreUnavailable(false);
               setEmpresa(pub.empresa);
               localStore.saveEmpresa(pub.empresa);
               if (pub.hasCloudProducts) {
@@ -765,6 +790,8 @@ export default function App() {
                 localStore.saveReviews(pub.reviews, activeEmpresaId);
               }
               setDataSource('cloud');
+            } else if (activeEmpresaId !== 'EMP001') {
+              setPublicStoreUnavailable(true);
             }
           })
           .catch((err: unknown) => {
@@ -2287,6 +2314,42 @@ export default function App() {
     [sales]
   );
 
+  const platformOwnerEmpresa = useMemo(() => {
+    const fromList = empresas.find((e) => e.id === 'EMP001');
+    if (fromList) return fromList;
+    if (empresa.id === 'EMP001') return empresa;
+    return platformOwnerRemote || localStore.getEmpresa('EMP001');
+  }, [empresas, empresa, platformOwnerRemote]);
+
+  const isOwnerOperator = !userProfile || userProfile.rol === 'superadmin';
+  const activeSubEval = useMemo(
+    () =>
+      evaluateSubscriptionStatus(empresa, {
+        isOwnerEmpresa: isOwnerOperator || empresa.id === 'EMP001',
+      }),
+    [empresa, isOwnerOperator]
+  );
+  const isSubscriberWorkspaceLocked = Boolean(
+    userProfile &&
+      userProfile.rol !== 'superadmin' &&
+      empresa.id !== 'EMP001' &&
+      activeSubEval.isBlocked
+  );
+  const isPublicStorePaused = Boolean(
+    activeTab === 'storefront' &&
+      empresa.id !== 'EMP001' &&
+      (publicStoreUnavailable ||
+        evaluateSubscriptionStatus(empresa, {isOwnerEmpresa: false}).isBlocked)
+  );
+  const trialDueEmpresas = useMemo(() => {
+    if (userProfile?.rol !== 'superadmin') return [];
+    return empresas.filter((e) => {
+      if (e.id === 'EMP001') return false;
+      const ev = evaluateSubscriptionStatus(e);
+      return ev.isBlocked || (ev.status === 'trial' && (ev.daysLeft ?? 7) <= 3);
+    });
+  }, [empresas, userProfile?.rol]);
+
   const unreadNotificationsCount = useMemo(() => {
     const ids = new Set<string>();
     for (const n of orderNotifications) {
@@ -2295,8 +2358,8 @@ export default function App() {
     for (const p of pendingOnlineOrders) {
       ids.add(p.id);
     }
-    return ids.size;
-  }, [orderNotifications, pendingOnlineOrders]);
+    return ids.size + trialDueEmpresas.length;
+  }, [orderNotifications, pendingOnlineOrders, trialDueEmpresas.length]);
 
   const isPublicCustomerView = publicStoreMode && !userProfile && activeTab === 'storefront';
 
@@ -2612,7 +2675,37 @@ export default function App() {
                       </div>
 
                       <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-[#0D1E35]">
-                        {pendingOnlineOrders.length === 0 && orderNotifications.length === 0 ? (
+                        {trialDueEmpresas.length > 0 && (
+                          <div className="px-4 py-2.5 bg-amber-500/10 space-y-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                              Suscripciones por revisar ({trialDueEmpresas.length})
+                            </p>
+                            {trialDueEmpresas.map((subEmp) => {
+                              const ev = evaluateSubscriptionStatus(subEmp);
+                              return (
+                                <button
+                                  key={subEmp.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setNotifMenuOpen(false);
+                                    setActiveTab('empresas');
+                                  }}
+                                  className="w-full text-left flex items-center justify-between gap-2 text-[11px] hover:underline"
+                                >
+                                  <span className="font-semibold text-slate-900 dark:text-white truncate">
+                                    {subEmp.nombre} ({subEmp.id})
+                                  </span>
+                                  <span className="font-mono text-[10px] text-amber-700 dark:text-amber-300 shrink-0">
+                                    {ev.label}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {pendingOnlineOrders.length === 0 &&
+                        orderNotifications.length === 0 &&
+                        trialDueEmpresas.length === 0 ? (
                           <p className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                             Cuando un cliente compre en tu tienda online recibirás una alerta aquí al instante.
                           </p>
@@ -2783,6 +2876,31 @@ export default function App() {
 
         {/* Active Viewport */}
         <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1440px] w-full mx-auto">
+          {userProfile &&
+            userProfile.rol !== 'superadmin' &&
+            empresa.id !== 'EMP001' &&
+            activeSubEval.status === 'trial' &&
+            activeTab !== 'storefront' &&
+            activeTab !== 'subscription' && (
+              <div className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
+                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                  <span>
+                    <strong>Prueba gratis de 7 días:</strong> te quedan{' '}
+                    <strong>{activeSubEval.daysLeft} día(s)</strong> (vence el{' '}
+                    <strong>{formatShortDateEs(activeSubEval.endsAtIso)}</strong>). Realiza el pago antes del vencimiento para no pausar tu tienda.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('subscription')}
+                  className="min-h-[32px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#050A14] text-xs font-bold shrink-0"
+                >
+                  Ver pago y plan
+                </button>
+              </div>
+            )}
+
           {loading && activeTab !== 'storefront' && products.length === 0 ? (
             <div className="space-y-4 py-6">
               <div className="h-11 rounded-xl bg-slate-200/50 dark:bg-[#0B1525]/45" />
@@ -2795,6 +2913,42 @@ export default function App() {
                 ))}
               </div>
             </div>
+          ) : isSubscriberWorkspaceLocked && activeTab !== 'storefront' && activeTab !== 'support' ? (
+            <Suspense
+              fallback={
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Cargando módulo…
+                </div>
+              }
+            >
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+                      <Lock className="w-5 h-5" />
+                    </div>
+                    <div className="text-xs space-y-1">
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        Tu tienda está temporalmente pausada por vencimiento de prueba o pago pendiente
+                      </p>
+                      <p className="text-slate-700 dark:text-slate-200">
+                        Tus productos, clientes y ventas están guardados de forma segura. Reporta el pago de tu plan para reactivar el POS y tu tienda en línea.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <SubscriptionView
+                  empresa={empresa}
+                  platformOwner={platformOwnerEmpresa}
+                  productsCount={products.length}
+                  employeesCount={employees.length}
+                  isOwner={false}
+                  unlinkedAccount={unlinkedAccount}
+                  onClaimOwner={handleClaimOwner}
+                  onChangePlan={handleChangePlan}
+                />
+              </div>
+            </Suspense>
           ) : (
             <Suspense
               fallback={
@@ -2921,6 +3075,7 @@ export default function App() {
               {activeTab === 'subscription' && (
                 <SubscriptionView
                   empresa={empresa}
+                  platformOwner={platformOwnerEmpresa}
                   productsCount={products.length}
                   employeesCount={employees.length}
                   isOwner={!userProfile || userProfile.rol === 'superadmin'}
@@ -2977,39 +3132,83 @@ export default function App() {
                   onCreateTicket={handleCreateTicket}
                 />
               )}
-              {activeTab === 'storefront' && (
-                <StorefrontView
-                  empresa={empresa}
-                  products={products}
-                  banners={banners}
-                  wishlist={wishlist}
-                  reviews={reviews}
-                  initialProductKey={urlIntent.productParam}
-                  initialCategory={urlIntent.categoryParam}
-                  onToggleWishlist={handleToggleWishlist}
-                  onSubmitReview={handleSubmitPublicReview}
-                  onPlaceOnlineOrder={(p) =>
-                    handleCompleteSale({...p, origen: 'Tienda Online'})
-                  }
-                  onSendCustomerSupport={async ({nombre, contacto, asunto, mensaje}) => {
-                    await handleCreateTicket({
-                      id: genId('TK'),
-                      empresaId: empresa.id,
-                      asunto: `[Tienda Online] ${asunto}`,
-                      mensaje: `${mensaje}\n\nCliente: ${nombre} · Contacto: ${contacto}`,
-                      prioridad: 'Media',
-                      estado: 'Abierto',
-                      fecha: todayISO(),
-                      creadoPor: `${nombre} (${contacto})`,
-                    });
-                  }}
-                  onOpenSubscribe={() => {
-                    setAuthModalMode('register');
-                    setAuthModalOpen(true);
-                  }}
-                  onNotify={notify}
-                />
-              )}
+              {activeTab === 'storefront' &&
+                (isPublicStorePaused ? (
+                  <div className="max-w-xl mx-auto my-10 rounded-3xl border border-slate-200/90 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/80 p-7 sm:p-9 text-center space-y-4 shadow-sm">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center mx-auto">
+                      <AlertTriangle className="w-6 h-6" />
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                      Tienda temporalmente pausada
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Esta tienda se encuentra en revisión o pendiente de renovación de suscripción en YA&apos;BI Store. Si eres el administrador del negocio, inicia sesión para reactivarla.
+                    </p>
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                      {userProfile ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('subscription')}
+                          className="min-h-[42px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold"
+                        >
+                          Ir a Mi Suscripción
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthModalMode('login');
+                            setAuthModalOpen(true);
+                          }}
+                          className="min-h-[42px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold"
+                        >
+                          Acceso administrador
+                        </button>
+                      )}
+                      {empresa.id !== 'EMP001' && (
+                        <button
+                          type="button"
+                          onClick={() => handleSwitchEmpresa('EMP001')}
+                          className="min-h-[42px] px-5 rounded-xl border border-slate-300 dark:border-[#0D1E35] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#00C8FF]"
+                        >
+                          Ver tienda principal
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <StorefrontView
+                    empresa={empresa}
+                    products={products}
+                    banners={banners}
+                    wishlist={wishlist}
+                    reviews={reviews}
+                    initialProductKey={urlIntent.productParam}
+                    initialCategory={urlIntent.categoryParam}
+                    onToggleWishlist={handleToggleWishlist}
+                    onSubmitReview={handleSubmitPublicReview}
+                    onPlaceOnlineOrder={(p) =>
+                      handleCompleteSale({...p, origen: 'Tienda Online'})
+                    }
+                    onSendCustomerSupport={async ({nombre, contacto, asunto, mensaje}) => {
+                      await handleCreateTicket({
+                        id: genId('TK'),
+                        empresaId: empresa.id,
+                        asunto: `[Tienda Online] ${asunto}`,
+                        mensaje: `${mensaje}\n\nCliente: ${nombre} · Contacto: ${contacto}`,
+                        prioridad: 'Media',
+                        estado: 'Abierto',
+                        fecha: todayISO(),
+                        creadoPor: `${nombre} (${contacto})`,
+                      });
+                    }}
+                    onOpenSubscribe={() => {
+                      setAuthModalMode('register');
+                      setAuthModalOpen(true);
+                    }}
+                    onNotify={notify}
+                  />
+                ))}
             </Suspense>
           )}
         </main>

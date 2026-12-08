@@ -212,6 +212,10 @@ export interface EmpresaConfig {
   plan?: 'Básico' | 'Plata' | 'Pro' | 'Oro';
   color?: string;
   activa?: boolean;
+  suscripcionEstado?: 'activa' | 'prueba' | 'pausada';
+  pruebaFin?: string;
+  pagadoHasta?: string;
+  createdAt?: string;
 }
 
 export interface ToastMessage {

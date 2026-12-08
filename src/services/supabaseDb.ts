@@ -65,6 +65,15 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
     plan: (row.plan as EmpresaConfig['plan']) || 'Pro',
     color: row.color ? String(row.color) : '#00C8FF',
     activa: row.activa !== false,
+    suscripcionEstado:
+      row.suscripcion_estado === 'prueba' ||
+      row.suscripcion_estado === 'pausada' ||
+      row.suscripcion_estado === 'activa'
+        ? row.suscripcion_estado
+        : undefined,
+    pruebaFin: row.prueba_fin ? String(row.prueba_fin) : undefined,
+    pagadoHasta: row.pagado_hasta ? String(row.pagado_hasta) : undefined,
+    createdAt: row.created_at ? String(row.created_at) : undefined,
   };
 }
 
@@ -726,9 +735,9 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   ]);
   if (empRes.error) throw empRes.error;
   const loadedEmpresa = empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null;
-  if (loadedEmpresa && loadedEmpresa.activa === false) {
+  if (loadedEmpresa && loadedEmpresa.id !== 'EMP001' && loadedEmpresa.activa === false) {
     return {
-      empresa: null,
+      empresa: loadedEmpresa,
       products: [],
       banners: [],
       reviews: [],
@@ -1156,10 +1165,13 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     banco_info: empresa.bancoInfo || null,
     pago_contra_entrega: empresa.pagoContraEntrega !== false,
     shipping_config: empresa.shippingConfig || null,
+    suscripcion_estado: empresa.suscripcionEstado || 'activa',
+    prueba_fin: empresa.pruebaFin || null,
+    pagado_hasta: empresa.pagadoHasta || null,
   });
   if (error) {
     if (
-      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|llave_breb|banco_info|pago_contra_entrega|shipping_config/i.test(
+      /whatsapp|instagram|facebook|wompi_public_key|wompi_link|nequi_numero|llave_breb|banco_info|pago_contra_entrega|shipping_config|suscripcion_estado|prueba_fin|pagado_hasta/i.test(
         error.message || ''
       )
     ) {
