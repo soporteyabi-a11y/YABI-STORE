@@ -1,7 +1,10 @@
 import React, {useEffect, useState} from 'react';
 import {
+  Building2,
   Check,
+  ChevronDown,
   Copy,
+  CreditCard,
   Database,
   Download,
   ExternalLink,
@@ -13,6 +16,7 @@ import {
   Share2,
   Smartphone,
   Sun,
+  Tag,
   Trash2,
   Truck,
   Upload,
@@ -140,6 +144,25 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   const [restoringBackup, setRestoringBackup] = useState(false);
   const [zoneDept, setZoneDept] = useState<string>(COLOMBIA_DEPARTMENTS[0] || 'Antioquia');
   const [zoneRate, setZoneRate] = useState<string>('18000');
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    empresa: false,
+    migracion: false,
+    seo: false,
+    apariencia: false,
+    limpieza: false,
+    reactNative: false,
+  });
+  const [openSubSections, setOpenSubSections] = useState<Record<string, boolean>>({
+    pagos: false,
+    envios: false,
+    cupon: false,
+  });
+
+  const toggleSection = (key: string) =>
+    setOpenSections((prev) => ({...prev, [key]: !prev[key]}));
+
+  const toggleSubSection = (key: string) =>
+    setOpenSubSections((prev) => ({...prev, [key]: !prev[key]}));
 
   useEffect(() => {
     setEmpForm(empresa);
@@ -361,184 +384,47 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
         </div>
       </div>
 
-      {/* Supabase / Render Full Migration Backup */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
-        <div className="space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
-              <Database className="w-5 h-5" />
+      {/* Company Settings (Collapsible) */}
+      <form
+        onSubmit={handleSaveEmpresa}
+        className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden"
+      >
+        <button
+          type="button"
+          onClick={() => toggleSection('empresa')}
+          aria-expanded={Boolean(openSections.empresa)}
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+        >
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+              <Building2 className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Conexión y migración a Supabase + Render
+                  Datos fiscales y configuración de empresa
                 </h3>
-                <span
-                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
-                    isSupabaseConfigured
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                      : 'bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-[#00C8FF]/30'
-                  }`}
-                >
-                  {isSupabaseConfigured
-                    ? 'Supabase activo'
-                    : 'Listo para activar con VITE_SUPABASE_URL'}
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] border border-sky-500/25">
+                  {empresa.nombre} · {empresa.ciudad || 'Colombia'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                Genera el archivo <span className="font-mono text-sky-600 dark:text-[#00C8FF]">.sql</span> listo para pegar directamente en <strong>Supabase → SQL Editor</strong> ({products.length} productos, {sales.length} ventas, {purchases.length} compras, {customers.length} clientes, {suppliers.length} proveedores y {tickets.length} tickets). No pegues el JSON en el SQL Editor; el JSON es respaldo para restaurar datos.
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Identificación fiscal, pagos online, tarifas de envío y cupón de primera compra web.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleCopySchemaOnlySql}
-              className="min-h-[42px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
-            >
-              {copiedId === 'schema-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copiedId === 'schema-sql' ? 'Estructura Copiada' : 'Copiar Solo Tablas (20 KB)'}
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyFullSql}
-              className="min-h-[42px] px-3.5 rounded-xl bg-[#00C8FF] hover:bg-[#33D6FF] text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
-            >
-              {copiedId === 'full-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copiedId === 'full-sql' ? 'SQL Copiado' : 'Copiar SQL completo'}
-            </button>
-            <button
-              type="button"
-              onClick={handleDownloadFullSql}
-              className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              Descargar .SQL
-            </button>
-            <button
-              type="button"
-              onClick={handleExportMigrationBundle}
-              className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#070E1A]/50 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-[#1B3357] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              Descargar JSON
-            </button>
-            {onRestoreJsonBackup && (
-              <label className="min-h-[42px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/20 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors">
-                <Upload className="w-4 h-4" />
-                Restaurar JSON
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  onChange={handleSelectBackupFile}
-                  className="hidden"
-                />
-              </label>
-            )}
-          </div>
-        </div>
+          <ChevronDown
+            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+              openSections.empresa ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            }`}
+          />
+        </button>
 
-        {pendingRestore && (
-          <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="text-xs space-y-1">
-                <p className="font-bold text-slate-900 dark:text-white">
-                  Vista previa de restauración en {empresa.nombre} ({empresa.id})
-                </p>
-                <p className="text-slate-600 dark:text-slate-300">
-                  Origen: {pendingRestore.sourceEmpresaNombre || 'Respaldo JSON'}{' '}
-                  {pendingRestore.sourceEmpresaId ? `(${pendingRestore.sourceEmpresaId})` : ''} · Se fusionarán{' '}
-                  <strong>{pendingRestore.collections.productos.length}</strong> productos,{' '}
-                  <strong>{pendingRestore.collections.clientes.length}</strong> clientes,{' '}
-                  <strong>{pendingRestore.collections.proveedores.length}</strong> proveedores,{' '}
-                  <strong>{pendingRestore.collections.compras.length}</strong> compras,{' '}
-                  <strong>{pendingRestore.collections.ventas.length}</strong> ventas,{' '}
-                  <strong>{pendingRestore.collections.banners.length}</strong> banners,{' '}
-                  <strong>{pendingRestore.collections.soporte.length}</strong> tickets y{' '}
-                  <strong>{pendingRestore.collections.resenas.length}</strong> reseñas sin borrar registros existentes.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  disabled={restoringBackup}
-                  onClick={() => setPendingRestore(null)}
-                  className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] text-xs font-semibold text-slate-700 dark:text-slate-200"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={restoringBackup}
-                  onClick={handleConfirmRestoreBackup}
-                  className="min-h-[38px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold disabled:opacity-50"
-                >
-                  {restoringBackup ? 'Restaurando…' : 'Confirmar restauración'}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
-          <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-            <p className="font-semibold text-slate-800 dark:text-white">1. Copiar / Descargar SQL</p>
-            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-              Pulsa <strong>Copiar SQL completo</strong> y pégalo en <strong>Supabase → SQL Editor → Run</strong> (crea las 9 tablas, RLS, bucket <span className="font-mono">yabi-media</span> y tus datos).
+        {openSections.empresa && (
+          <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Se imprime en los recibos POS y se sincroniza en <span className="font-mono">empresas/{empresa.id}</span>.
             </p>
-          </div>
-          <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-            <p className="font-semibold text-slate-800 dark:text-white">2. Usuario Administrador</p>
-            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-              En <strong>Authentication → Users</strong> crea tu cuenta y vincula su UUID en <span className="font-mono text-[#00C8FF]">public.usuarios</span>.
-            </p>
-          </div>
-          <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-            <p className="font-semibold text-slate-800 dark:text-white">3. Variables Frontend &amp; Render</p>
-            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-              Define <span className="font-mono">VITE_SUPABASE_URL</span>, <span className="font-mono">VITE_SUPABASE_ANON_KEY</span> y{' '}
-              <span className="font-mono">{renderApiUrl ? renderApiUrl : 'VITE_RENDER_API_URL'}</span>.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <p className="font-semibold text-amber-800 dark:text-amber-300">
-                Evita errores de <span className="font-mono">localhost</span> en suscripciones y registros
-              </p>
-              <p className="text-amber-700/90 dark:text-amber-200/85 mt-0.5">
-                En <strong>Supabase → Authentication → URL Configuration</strong> reemplaza <span className="font-mono">http://localhost:3000</span> en <strong>Site URL</strong> por la URL de tu app y agrega en <strong>Redirect URLs</strong> tanto tu URL actual como tu dominio en Render (<span className="font-mono">https://*.onrender.com/**</span>), o desactiva <em>Confirm email</em> en <strong>Providers → Email</strong>.
-              </p>
-            </div>
-            {typeof window !== 'undefined' && window.location?.origin && (
-              <button
-                type="button"
-                onClick={() => handleCopy('site-url', `${window.location.origin}/**`)}
-                className="min-h-[38px] px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-semibold inline-flex items-center gap-1.5 shrink-0"
-              >
-                {copiedId === 'site-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedId === 'site-url' ? 'Redirect URL copiada' : 'Copiar Redirect URL'}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Company Settings */}
-      <form
-        onSubmit={handleSaveEmpresa}
-        className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4"
-      >
-        <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-            Datos fiscales y configuración de empresa
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Se imprime en los recibos POS y se sincroniza en <span className="font-mono">empresas/{empresa.id}</span>.
-          </p>
-        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
@@ -657,107 +543,149 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               )}
             </div>
           </div>
-          <div className="sm:col-span-2 lg:col-span-3 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
-            <p className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF] mb-2">
-              Pagos de la tienda online (Nequi, Llave Bre-B, Bancolombia y Link Wompi)
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Número Nequi
-                </label>
-                <input
-                  value={empForm.nequiNumero || ''}
-                  onChange={(e) => setEmpForm({...empForm, nequiNumero: e.target.value})}
-                  placeholder="Ej: 316 862 6565"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
-                />
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/40 dark:bg-[#070E1A]/35 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSubSection('pagos')}
+              aria-expanded={Boolean(openSubSections.pagos)}
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/60 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <CreditCard className="w-4 h-4 text-[#00C8FF] shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                  Pagos de la tienda online (Nequi, Llave Bre-B, Bancolombia y Link Wompi)
+                </span>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Llave Nequi / Bre-B / Daviplata
-                </label>
-                <input
-                  value={empForm.llaveBreB || ''}
-                  onChange={(e) => setEmpForm({...empForm, llaveBreB: e.target.value})}
-                  placeholder="Ej: @digitalyabi o 0090123456"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Cuenta Bancolombia / Banco
-                </label>
-                <input
-                  value={empForm.bancoInfo || ''}
-                  onChange={(e) => setEmpForm({...empForm, bancoInfo: e.target.value})}
-                  placeholder="Ej: Bancolombia Ahorros 123-456789-00"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Link de pago (App Wompi / Bold / Mercado Pago)
-                </label>
-                <input
-                  type="url"
-                  value={empForm.wompiLink || ''}
-                  onChange={(e) => setEmpForm({...empForm, wompiLink: e.target.value})}
-                  placeholder="https://checkout.wompi.co/l/..."
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
-                  Llave pública Wompi (API Web Checkout)
-                </label>
-                <input
-                  value={empForm.wompiPublicKey || ''}
-                  onChange={(e) => setEmpForm({...empForm, wompiPublicKey: e.target.value})}
-                  placeholder="Opcional: pub_prod_xxxxxxxx"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-xs text-slate-900 dark:text-white"
-                />
-              </div>
-              <div className="flex items-end">
-                <label className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 flex items-center justify-between gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-200">
-                  <span>Permitir pago contra entrega</span>
-                  <input
-                    type="checkbox"
-                    checked={empForm.pagoContraEntrega !== false}
-                    onChange={(e) =>
-                      setEmpForm({...empForm, pagoContraEntrega: e.target.checked})
-                    }
-                    className="w-4 h-4 accent-[#00C8FF]"
-                  />
-                </label>
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-              Cada dato configurado (<strong>Nequi</strong>, <strong>Llave Bre-B</strong> y <strong>Bancolombia</strong>) sale en el carrito y recibo con su botón propio de <strong>Copiar</strong>. Si tu app de Wompi en el celular te deja generar un <strong>Link de pago</strong>, pégalo arriba para activar tarjetas y PSE.
-            </p>
-          </div>
-
-          <div className="sm:col-span-2 lg:col-span-3 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-[#00C8FF]" />
-                <p className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
-                  Domicilio local y envío nacional (Distancia km + Zonas)
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                  openSubSections.pagos ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                }`}
+              />
+            </button>
+            {openSubSections.pagos && (
+              <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Número Nequi
+                    </label>
+                    <input
+                      value={empForm.nequiNumero || ''}
+                      onChange={(e) => setEmpForm({...empForm, nequiNumero: e.target.value})}
+                      placeholder="Ej: 316 862 6565"
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Llave Nequi / Bre-B / Daviplata
+                    </label>
+                    <input
+                      value={empForm.llaveBreB || ''}
+                      onChange={(e) => setEmpForm({...empForm, llaveBreB: e.target.value})}
+                      placeholder="Ej: @digitalyabi o 0090123456"
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Cuenta Bancolombia / Banco
+                    </label>
+                    <input
+                      value={empForm.bancoInfo || ''}
+                      onChange={(e) => setEmpForm({...empForm, bancoInfo: e.target.value})}
+                      placeholder="Ej: Bancolombia Ahorros 123-456789-00"
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Link de pago (App Wompi / Bold / Mercado Pago)
+                    </label>
+                    <input
+                      type="url"
+                      value={empForm.wompiLink || ''}
+                      onChange={(e) => setEmpForm({...empForm, wompiLink: e.target.value})}
+                      placeholder="https://checkout.wompi.co/l/..."
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Llave pública Wompi (API Web Checkout)
+                    </label>
+                    <input
+                      value={empForm.wompiPublicKey || ''}
+                      onChange={(e) => setEmpForm({...empForm, wompiPublicKey: e.target.value})}
+                      placeholder="Opcional: pub_prod_xxxxxxxx"
+                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-xs text-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <label className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 flex items-center justify-between gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-200">
+                      <span>Permitir pago contra entrega</span>
+                      <input
+                        type="checkbox"
+                        checked={empForm.pagoContraEntrega !== false}
+                        onChange={(e) =>
+                          setEmpForm({...empForm, pagoContraEntrega: e.target.checked})
+                        }
+                        className="w-4 h-4 accent-[#00C8FF]"
+                      />
+                    </label>
+                  </div>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                  Cada dato configurado (<strong>Nequi</strong>, <strong>Llave Bre-B</strong> y <strong>Bancolombia</strong>) sale en el carrito y recibo con su botón propio de <strong>Copiar</strong>. Si tu app de Wompi en el celular te deja generar un <strong>Link de pago</strong>, pégalo arriba para activar tarjetas y PSE.
                 </p>
               </div>
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={activeShipping.activo}
-                  onChange={(e) => updateShipping({activo: e.target.checked})}
-                  className="w-4 h-4 accent-[#00C8FF]"
-                />
-                Cobrar envío automático en tienda online
-              </label>
-            </div>
+            )}
+          </div>
 
-            {activeShipping.activo && (
-              <div className="space-y-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-3.5">
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/40 dark:bg-[#070E1A]/35 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSubSection('envios')}
+              aria-expanded={Boolean(openSubSections.envios)}
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/60 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Truck className="w-4 h-4 text-[#00C8FF] shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                  Domicilio local y envío nacional (Distancia km + Zonas)
+                </span>
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C]">
+                  {activeShipping.activo
+                    ? `${activeShipping.ciudadBase} · Envío gratis $${Number(activeShipping.envioGratisDesde || 0).toLocaleString('es-CO')}`
+                    : 'Inactivo'}
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                  openSubSections.envios ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                }`}
+              />
+            </button>
+
+            {openSubSections.envios && (
+              <div className="px-3.5 pb-3.5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                    Tarifa automática en el carrito según distancia o departamento
+                  </span>
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={activeShipping.activo}
+                      onChange={(e) => updateShipping({activo: e.target.checked})}
+                      className="w-4 h-4 accent-[#00C8FF]"
+                    />
+                    Cobrar envío automático en tienda online
+                  </label>
+                </div>
+
+                {activeShipping.activo && (
+                  <div className="space-y-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -996,143 +924,174 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       )}
                   </div>
                 )}
+                  </div>
+                )}
               </div>
             )}
+          </div>
 
-            {/* First-Purchase Coupon & Promo Rules */}
-            <div className="mt-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                    Gancho de primera compra web (Cupón activable)
-                  </p>
+          {/* First-Purchase Coupon & Promo Rules (Collapsible Sub-section) */}
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/40 dark:bg-[#070E1A]/35 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSubSection('cupon')}
+              aria-expanded={Boolean(openSubSections.cupon)}
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/60 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Tag className="w-4 h-4 text-[#00C8FF] shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                  Gancho de primera compra web (Cupón activable)
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
+                    activeShipping.cuponActivo
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                      : 'bg-slate-200/70 dark:bg-[#0D1E35] text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {activeShipping.cuponActivo
+                    ? `${activeShipping.cuponCodigo || 'BIENVENIDO10'} · ${activeShipping.cuponPorcentaje ?? 10}%`
+                    : 'Inactivo'}
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                  openSubSections.cupon ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                }`}
+              />
+            </button>
+
+            {openSubSections.cupon && (
+              <div className="px-3.5 pb-3.5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Actívalo o desactívalo cuando quieras. Por defecto el cliente solo puede usar un beneficio por compra (cupón o envío gratis).
                   </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateShipping({
-                        cuponActivo: true,
-                        cuponCodigo: activeShipping.cuponCodigo || 'BIENVENIDO10',
-                        cuponPorcentaje: 10,
-                        cuponMinimo: 60000,
-                        cuponSoloPrimeraCompra: true,
-                        acumularCuponYEnvioGratis: false,
-                        envioGratisDesde:
-                          activeShipping.envioGratisDesde && activeShipping.envioGratisDesde > 0
-                            ? activeShipping.envioGratisDesde
-                            : 120000,
-                        envioGratisSoloCiudadBase: true,
-                      })
-                    }
-                    className="h-9 px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs font-semibold hover:bg-sky-500/20 transition-colors"
-                  >
-                    Aplicar recomendado (10% min $60k · envío {activeShipping.ciudadBase} $120k)
-                  </button>
-                  <label className="inline-flex items-center gap-2 px-3 h-9 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(activeShipping.cuponActivo)}
-                      onChange={(e) => updateShipping({cuponActivo: e.target.checked})}
-                      className="w-4 h-4 accent-[#00C8FF]"
-                    />
-                    {activeShipping.cuponActivo ? 'Cupón Activo' : 'Cupón Inactivo'}
-                  </label>
-                </div>
-              </div>
-
-              {activeShipping.cuponActivo && (
-                <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                        Código del cupón
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={24}
-                        value={activeShipping.cuponCodigo || 'BIENVENIDO10'}
-                        onChange={(e) =>
-                          updateShipping({
-                            cuponCodigo: e.target.value.toUpperCase().replace(/\s+/g, ''),
-                          })
-                        }
-                        placeholder="BIENVENIDO10"
-                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm uppercase text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                        Descuento (%)
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={50}
-                        value={activeShipping.cuponPorcentaje ?? 10}
-                        onChange={(e) =>
-                          updateShipping({
-                            cuponPorcentaje: Math.min(50, Math.max(1, Number(e.target.value) || 1)),
-                          })
-                        }
-                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
-                        Compra mínima ($ COP)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        step={5000}
-                        value={activeShipping.cuponMinimo ?? 60000}
-                        onChange={(e) =>
-                          updateShipping({
-                            cuponMinimo: Math.max(0, Number(e.target.value)),
-                          })
-                        }
-                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-center">
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateShipping({
+                          cuponActivo: true,
+                          cuponCodigo: activeShipping.cuponCodigo || 'BIENVENIDO10',
+                          cuponPorcentaje: 10,
+                          cuponMinimo: 60000,
+                          cuponSoloPrimeraCompra: true,
+                          acumularCuponYEnvioGratis: false,
+                          envioGratisDesde:
+                            activeShipping.envioGratisDesde && activeShipping.envioGratisDesde > 0
+                              ? activeShipping.envioGratisDesde
+                              : 120000,
+                          envioGratisSoloCiudadBase: true,
+                        })
+                      }
+                      className="h-9 px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs font-semibold hover:bg-sky-500/20 transition-colors"
+                    >
+                      Aplicar recomendado (10% min $60k · envío {activeShipping.ciudadBase} $120k)
+                    </button>
+                    <label className="inline-flex items-center gap-2 px-3 h-9 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={activeShipping.cuponSoloPrimeraCompra !== false}
-                        onChange={(e) =>
-                          updateShipping({cuponSoloPrimeraCompra: e.target.checked})
-                        }
+                        checked={Boolean(activeShipping.cuponActivo)}
+                        onChange={(e) => updateShipping({cuponActivo: e.target.checked})}
                         className="w-4 h-4 accent-[#00C8FF]"
                       />
-                      Válido únicamente en la primera compra web (por celular o correo)
+                      {activeShipping.cuponActivo ? 'Cupón Activo' : 'Cupón Inactivo'}
                     </label>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-end">
-                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 shrink-0">
-                        Beneficio por pedido:
-                      </span>
-                      <select
-                        value={activeShipping.acumularCuponYEnvioGratis ? 'acumular' : 'uno_solo'}
-                        onChange={(e) =>
-                          updateShipping({
-                            acumularCuponYEnvioGratis: e.target.value === 'acumular',
-                          })
-                        }
-                        className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-medium text-slate-900 dark:text-white"
-                      >
-                        <option value="uno_solo">Uno solo por compra (no acumulable con envío gratis)</option>
-                        <option value="acumular">Acumulable con envío gratis</option>
-                      </select>
-                    </div>
                   </div>
                 </div>
-              )}
-            </div>
+
+                {activeShipping.cuponActivo && (
+                  <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                          Código del cupón
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={24}
+                          value={activeShipping.cuponCodigo || 'BIENVENIDO10'}
+                          onChange={(e) =>
+                            updateShipping({
+                              cuponCodigo: e.target.value.toUpperCase().replace(/\s+/g, ''),
+                            })
+                          }
+                          placeholder="BIENVENIDO10"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm uppercase text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                          Descuento (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={activeShipping.cuponPorcentaje ?? 10}
+                          onChange={(e) =>
+                            updateShipping({
+                              cuponPorcentaje: Math.min(50, Math.max(1, Number(e.target.value) || 1)),
+                            })
+                          }
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                          Compra mínima ($ COP)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={5000}
+                          value={activeShipping.cuponMinimo ?? 60000}
+                          onChange={(e) =>
+                            updateShipping({
+                              cuponMinimo: Math.max(0, Number(e.target.value)),
+                            })
+                          }
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-center">
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={activeShipping.cuponSoloPrimeraCompra !== false}
+                          onChange={(e) =>
+                            updateShipping({cuponSoloPrimeraCompra: e.target.checked})
+                          }
+                          className="w-4 h-4 accent-[#00C8FF]"
+                        />
+                        Válido únicamente en la primera compra web (por celular o correo)
+                      </label>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-end">
+                        <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 shrink-0">
+                          Beneficio por pedido:
+                        </span>
+                        <select
+                          value={activeShipping.acumularCuponYEnvioGratis ? 'acumular' : 'uno_solo'}
+                          onChange={(e) =>
+                            updateShipping({
+                              acumularCuponYEnvioGratis: e.target.value === 'acumular',
+                            })
+                          }
+                          className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-medium text-slate-900 dark:text-white"
+                        >
+                          <option value="uno_solo">Uno solo por compra (no acumulable con envío gratis)</option>
+                          <option value="acumular">Acumulable con envío gratis</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex items-end sm:col-span-2 lg:col-span-3">
@@ -1145,88 +1104,293 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             </button>
           </div>
         </div>
+          </div>
+        )}
       </form>
 
-      {/* Clean Demo / Test Data Card */}
-      {(onPurgeDemoData || onWipeCompanyData) && (
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {/* Supabase / Render Full Migration Backup (Collapsible) */}
+      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => toggleSection('migracion')}
+          aria-expanded={Boolean(openSections.migracion)}
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+        >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
-              <Trash2 className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+              <Database className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                Limpiar datos de demostración y pruebas ({empresa.id})
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Conexión y migración a Supabase + Render
+                </h3>
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                    isSupabaseConfigured
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                      : 'bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-[#00C8FF]/30'
+                  }`}
+                >
+                  {isSupabaseConfigured
+                    ? 'Supabase activo'
+                    : 'Listo para activar con VITE_SUPABASE_URL'}
+                </span>
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Elimina los productos, banners y pedidos de ejemplo (como gorras, café o morral) tanto de Supabase como de este dispositivo sin borrar los datos de tu empresa ni tu sesión.
+                Exportar SQL completo, copias de respaldo JSON, restauración y guía de despliegue ({products.length} productos, {sales.length} ventas).
               </p>
             </div>
           </div>
+          <ChevronDown
+            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+              openSections.migracion ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            }`}
+          />
+        </button>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {onPurgeDemoData && (
+        {openSections.migracion && (
+          <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Genera el archivo <span className="font-mono text-sky-600 dark:text-[#00C8FF]">.sql</span> listo para pegar directamente en <strong>Supabase → SQL Editor</strong> ({products.length} productos, {sales.length} ventas, {purchases.length} compras, {customers.length} clientes, {suppliers.length} proveedores y {tickets.length} tickets). No pegues el JSON en el SQL Editor; el JSON es respaldo para restaurar datos.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                disabled={purgingDemo || wipingAll}
-                onClick={async () => {
-                  setPurgingDemo(true);
-                  try {
-                    await onPurgeDemoData();
-                  } finally {
-                    setPurgingDemo(false);
-                  }
-                }}
-                className="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+                onClick={handleCopySchemaOnlySql}
+                className="min-h-[42px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
               >
-                <Trash2 className="w-4 h-4" />
-                {purgingDemo ? 'Limpiando…' : 'Limpiar datos demo'}
+                {copiedId === 'schema-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedId === 'schema-sql' ? 'Estructura Copiada' : 'Copiar Solo Tablas (20 KB)'}
               </button>
+              <button
+                type="button"
+                onClick={handleCopyFullSql}
+                className="min-h-[42px] px-3.5 rounded-xl bg-[#00C8FF] hover:bg-[#33D6FF] text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              >
+                {copiedId === 'full-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                {copiedId === 'full-sql' ? 'SQL Copiado' : 'Copiar SQL completo'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadFullSql}
+                className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                Descargar .SQL
+              </button>
+              <button
+                type="button"
+                onClick={handleExportMigrationBundle}
+                className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#070E1A]/50 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-[#1B3357] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                Descargar JSON
+              </button>
+              {onRestoreJsonBackup && (
+                <label className="min-h-[42px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/20 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors">
+                  <Upload className="w-4 h-4" />
+                  Restaurar JSON
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleSelectBackupFile}
+                    className="hidden"
+                  />
+                </label>
+              )}
+            </div>
+
+            {pendingRestore && (
+              <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="text-xs space-y-1">
+                    <p className="font-bold text-slate-900 dark:text-white">
+                      Vista previa de restauración en {empresa.nombre} ({empresa.id})
+                    </p>
+                    <p className="text-slate-600 dark:text-slate-300">
+                      Origen: {pendingRestore.sourceEmpresaNombre || 'Respaldo JSON'}{' '}
+                      {pendingRestore.sourceEmpresaId ? `(${pendingRestore.sourceEmpresaId})` : ''} · Se fusionarán{' '}
+                      <strong>{pendingRestore.collections.productos.length}</strong> productos,{' '}
+                      <strong>{pendingRestore.collections.clientes.length}</strong> clientes,{' '}
+                      <strong>{pendingRestore.collections.proveedores.length}</strong> proveedores,{' '}
+                      <strong>{pendingRestore.collections.compras.length}</strong> compras,{' '}
+                      <strong>{pendingRestore.collections.ventas.length}</strong> ventas,{' '}
+                      <strong>{pendingRestore.collections.banners.length}</strong> banners,{' '}
+                      <strong>{pendingRestore.collections.soporte.length}</strong> tickets y{' '}
+                      <strong>{pendingRestore.collections.resenas.length}</strong> reseñas sin borrar registros existentes.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={restoringBackup}
+                      onClick={() => setPendingRestore(null)}
+                      className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={restoringBackup}
+                      onClick={handleConfirmRestoreBackup}
+                      className="min-h-[38px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold disabled:opacity-50"
+                    >
+                      {restoringBackup ? 'Restaurando…' : 'Confirmar restauración'}
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
 
-            {onWipeCompanyData &&
-              (confirmWipe ? (
-                <div className="flex items-center gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
+                <p className="font-semibold text-slate-800 dark:text-white">1. Copiar / Descargar SQL</p>
+                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                  Pulsa <strong>Copiar SQL completo</strong> y pégalo en <strong>Supabase → SQL Editor → Run</strong> (crea las 9 tablas, RLS, bucket <span className="font-mono">yabi-media</span> y tus datos).
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
+                <p className="font-semibold text-slate-800 dark:text-white">2. Usuario Administrador</p>
+                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                  En <strong>Authentication → Users</strong> crea tu cuenta y vincula su UUID en <span className="font-mono text-[#00C8FF]">public.usuarios</span>.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
+                <p className="font-semibold text-slate-800 dark:text-white">3. Variables Frontend &amp; Render</p>
+                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                  Define <span className="font-mono">VITE_SUPABASE_URL</span>, <span className="font-mono">VITE_SUPABASE_ANON_KEY</span> y{' '}
+                  <span className="font-mono">{renderApiUrl ? renderApiUrl : 'VITE_RENDER_API_URL'}</span>.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-amber-800 dark:text-amber-300">
+                    Evita errores de <span className="font-mono">localhost</span> en suscripciones y registros
+                  </p>
+                  <p className="text-amber-700/90 dark:text-amber-200/85 mt-0.5">
+                    En <strong>Supabase → Authentication → URL Configuration</strong> reemplaza <span className="font-mono">http://localhost:3000</span> en <strong>Site URL</strong> por la URL de tu app y agrega en <strong>Redirect URLs</strong> tanto tu URL actual como tu dominio en Render (<span className="font-mono">https://*.onrender.com/**</span>), o desactiva <em>Confirm email</em> en <strong>Providers → Email</strong>.
+                  </p>
+                </div>
+                {typeof window !== 'undefined' && window.location?.origin && (
                   <button
                     type="button"
-                    disabled={wipingAll}
+                    onClick={() => handleCopy('site-url', `${window.location.origin}/**`)}
+                    className="min-h-[38px] px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-semibold inline-flex items-center gap-1.5 shrink-0"
+                  >
+                    {copiedId === 'site-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === 'site-url' ? 'Redirect URL copiada' : 'Copiar Redirect URL'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Clean Demo / Test Data Card (Collapsible) */}
+      {(onPurgeDemoData || onWipeCompanyData) && (
+        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection('limpieza')}
+            aria-expanded={Boolean(openSections.limpieza)}
+            className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+          >
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Limpiar datos de demostración y pruebas ({empresa.id})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Quitar ejemplos precargados o reiniciar la empresa en cero de forma segura.
+                </p>
+              </div>
+            </div>
+            <ChevronDown
+              className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+                openSections.limpieza ? 'rotate-180 text-rose-500' : ''
+              }`}
+            />
+          </button>
+
+          {openSections.limpieza && (
+            <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Elimina los productos, banners y pedidos de ejemplo (como gorras, café o morral) tanto de Supabase como de este dispositivo sin borrar los datos de tu empresa ni tu sesión.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onPurgeDemoData && (
+                  <button
+                    type="button"
+                    disabled={purgingDemo || wipingAll}
                     onClick={async () => {
-                      setWipingAll(true);
+                      setPurgingDemo(true);
                       try {
-                        await onWipeCompanyData();
-                        setConfirmWipe(false);
+                        await onPurgeDemoData();
                       } finally {
-                        setWipingAll(false);
+                        setPurgingDemo(false);
                       }
                     }}
-                    className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs sm:text-sm font-bold whitespace-nowrap"
+                    className="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
                   >
-                    {wipingAll ? 'Vaciando…' : 'Confirmar reinicio en blanco'}
+                    <Trash2 className="w-4 h-4" />
+                    {purgingDemo ? 'Limpiando…' : 'Limpiar datos demo'}
                   </button>
-                  <button
-                    type="button"
-                    disabled={wipingAll}
-                    onClick={() => setConfirmWipe(false)}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-600 dark:text-slate-300"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={purgingDemo || wipingAll}
-                  onClick={() => setConfirmWipe(true)}
-                  className="min-h-[44px] px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold whitespace-nowrap"
-                >
-                  Vaciar todo (empezar en 0)
-                </button>
-              ))}
-          </div>
+                )}
+
+                {onWipeCompanyData &&
+                  (confirmWipe ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={wipingAll}
+                        onClick={async () => {
+                          setWipingAll(true);
+                          try {
+                            await onWipeCompanyData();
+                            setConfirmWipe(false);
+                          } finally {
+                            setWipingAll(false);
+                          }
+                        }}
+                        className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs sm:text-sm font-bold whitespace-nowrap"
+                      >
+                        {wipingAll ? 'Vaciando…' : 'Confirmar reinicio en blanco'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={wipingAll}
+                        onClick={() => setConfirmWipe(false)}
+                        className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-600 dark:text-slate-300"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={purgingDemo || wipingAll}
+                      onClick={() => setConfirmWipe(true)}
+                      className="min-h-[44px] px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                    >
+                      Vaciar todo (empezar en 0)
+                    </button>
+                  ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Social Media Links & Published SEO Hub */}
+      {/* Social Media Links & Published SEO Hub (Collapsible) */}
       {(() => {
         const origin =
           typeof window !== 'undefined' && window.location?.origin
@@ -1239,247 +1403,322 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
         const waLink = `${baseStoreUrl}&utm_source=whatsapp&utm_medium=social`;
         const socialPostCopy = `✨ ¡Visita nuestra tienda online ${empresa.nombre}! Compra directo con stock en tiempo real, envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'}. 👉 ${igLink}`;
         return (
-          <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
-                <Share2 className="w-5 h-5" />
+          <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleSection('seo')}
+              aria-expanded={Boolean(openSections.seo)}
+              className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+            >
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+                  <Share2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    Link exclusivo de tu tienda ({empresa.id}) · Facebook, Instagram y SEO
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Enlaces listos para Instagram, Facebook, WhatsApp, copia de publicación y posicionamiento en Google.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Link exclusivo de tu tienda ({empresa.id}) · Facebook, Instagram y SEO
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <ChevronDown
+                className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+                  openSections.seo ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                }`}
+              />
+            </button>
+
+            {openSections.seo && (
+              <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Cada suscriptor recibe su propio enlace único ligado a su código (<span className="font-mono text-[#00C8FF]">{empresa.id}</span>). Lleva directo al <strong>catálogo público sin pedir inicio de sesión</strong>.
                 </p>
-              </div>
-            </div>
 
-            <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <p className="text-xs font-semibold text-sky-700 dark:text-[#00C8FF]">
-                  Link exclusivo de {empresa.nombre} ({empresa.id})
-                </p>
-                <p className="text-xs font-mono text-slate-800 dark:text-slate-100 break-all">
-                  {baseStoreUrl}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Usa este enlace en redes y Google: siempre abre la tienda pública sin requerir reglas extra ni inicio de sesión.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleCopy('exclusive-base', baseStoreUrl)}
-                  className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center gap-1.5"
-                >
-                  {copiedId === 'exclusive-base' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedId === 'exclusive-base' ? 'Link copiado' : 'Copiar link'}
-                </button>
-                <a
-                  href={baseStoreUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-[#00C8FF]" />
-                  Abrir pestaña
-                </a>
-                {onOpenPublicStore && (
+                <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-semibold text-sky-700 dark:text-[#00C8FF]">
+                      Link exclusivo de {empresa.nombre} ({empresa.id})
+                    </p>
+                    <p className="text-xs font-mono text-slate-800 dark:text-slate-100 break-all">
+                      {baseStoreUrl}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Usa este enlace en redes y Google: siempre abre la tienda pública sin requerir reglas extra ni inicio de sesión.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('exclusive-base', baseStoreUrl)}
+                      className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      {copiedId === 'exclusive-base' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedId === 'exclusive-base' ? 'Link copiado' : 'Copiar link'}
+                    </button>
+                    <a
+                      href={baseStoreUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-[#00C8FF]" />
+                      Abrir pestaña
+                    </a>
+                    {onOpenPublicStore && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenPublicStore(empresa.id)}
+                        className="min-h-[38px] px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5"
+                      >
+                        Ver aquí
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {[
+                    {id: 'ig-link', title: 'Instagram (Bio / Historias)', url: igLink},
+                    {id: 'fb-link', title: 'Facebook (Posts / Marketplace)', url: fbLink},
+                    {id: 'wa-link', title: 'WhatsApp (Catálogo / Estados)', url: waLink},
+                  ].map((item) => (
+                    <div
+                      key={item.id}
+                      className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] space-y-2"
+                    >
+                      <p className="text-xs font-semibold text-slate-800 dark:text-white">{item.title}</p>
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                        {item.url}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(item.id, item.url)}
+                        className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-sky-600 dark:text-[#00C8FF] inline-flex items-center justify-center gap-1.5"
+                      >
+                        {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedId === item.id ? 'Copiado' : 'Copiar vínculo'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-white">
+                      Texto listo para publicar en Facebook / Instagram
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{socialPostCopy}</p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => onOpenPublicStore(empresa.id)}
-                    className="min-h-[38px] px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5"
+                    onClick={() => handleCopy('post-copy', socialPostCopy)}
+                    className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
                   >
-                    Ver aquí
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {[
-                {id: 'ig-link', title: 'Instagram (Bio / Historias)', url: igLink},
-                {id: 'fb-link', title: 'Facebook (Posts / Marketplace)', url: fbLink},
-                {id: 'wa-link', title: 'WhatsApp (Catálogo / Estados)', url: waLink},
-              ].map((item) => (
-                <div
-                  key={item.id}
-                  className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] space-y-2"
-                >
-                  <p className="text-xs font-semibold text-slate-800 dark:text-white">{item.title}</p>
-                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                    {item.url}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(item.id, item.url)}
-                    className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-sky-600 dark:text-[#00C8FF] inline-flex items-center justify-center gap-1.5"
-                  >
-                    {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedId === item.id ? 'Copiado' : 'Copiar vínculo'}
+                    {copiedId === 'post-copy' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    Copiar publicación
                   </button>
                 </div>
-              ))}
-            </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-800 dark:text-white">
-                  Texto listo para publicar en Facebook / Instagram
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{socialPostCopy}</p>
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <p className="font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5">
+                      <Globe className="w-4 h-4" />
+                      Cómo hacer que encuentren tu tienda en Google
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleDownloadSitemap}
+                      className="min-h-[34px] px-3 rounded-lg border border-emerald-500/35 bg-white/80 dark:bg-[#0B1525] text-emerald-700 dark:text-[#00E87C] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Descargar sitemap.xml
+                    </button>
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-300">
+                    <li>
+                      <strong>Google Search Console:</strong> registra tu URL pública (la de Render o tu dominio propio), verifica propiedad, envía <span className="font-mono">/sitemap.xml</span> y pulsa <em>Solicitar indexación</em> para que Google muestre el nombre <span className="font-semibold">{empresa.nombre}</span> y tus productos.
+                    </li>
+                    <li>
+                      <strong>Perfil de Negocio en Google (Google Maps):</strong> crea gratis tu ficha con el nombre <span className="font-semibold">{empresa.nombre}</span> y coloca el link exclusivo arriba en el campo <em>Sitio web</em> para salir primero en búsquedas locales.
+                    </li>
+                    <li>
+                      <strong>Facebook / Instagram / WhatsApp:</strong> entra a <span className="font-mono">developers.facebook.com/tools/debug/</span>, pega el link exclusivo y pulsa <strong>Scrape Again</strong> para actualizar la vista previa.
+                    </li>
+                    <li>
+                      <strong>Nota sobre link corto (<span className="font-mono">{cleanStoreUrl}</span>):</strong> solo úsalo si ya configuraste la regla Rewrite <span className="font-mono">/* → /index.html</span> en Render; de lo contrario usa siempre el link exclusivo principal.
+                    </li>
+                  </ul>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopy('post-copy', socialPostCopy)}
-                className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
-              >
-                {copiedId === 'post-copy' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                Copiar publicación
-              </button>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-2">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <p className="font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5">
-                  <Globe className="w-4 h-4" />
-                  Cómo hacer que encuentren tu tienda en Google
-                </p>
-                <button
-                  type="button"
-                  onClick={handleDownloadSitemap}
-                  className="min-h-[34px] px-3 rounded-lg border border-emerald-500/35 bg-white/80 dark:bg-[#0B1525] text-emerald-700 dark:text-[#00E87C] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Descargar sitemap.xml
-                </button>
-              </div>
-              <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-300">
-                <li>
-                  <strong>Google Search Console:</strong> registra tu URL pública (la de Render o tu dominio propio), verifica propiedad, envía <span className="font-mono">/sitemap.xml</span> y pulsa <em>Solicitar indexación</em> para que Google muestre el nombre <span className="font-semibold">{empresa.nombre}</span> y tus productos.
-                </li>
-                <li>
-                  <strong>Perfil de Negocio en Google (Google Maps):</strong> crea gratis tu ficha con el nombre <span className="font-semibold">{empresa.nombre}</span> y coloca el link exclusivo arriba en el campo <em>Sitio web</em> para salir primero en búsquedas locales.
-                </li>
-                <li>
-                  <strong>Facebook / Instagram / WhatsApp:</strong> entra a <span className="font-mono">developers.facebook.com/tools/debug/</span>, pega el link exclusivo y pulsa <strong>Scrape Again</strong> para actualizar la vista previa.
-                </li>
-                <li>
-                  <strong>Nota sobre link corto (<span className="font-mono">{cleanStoreUrl}</span>):</strong> solo úsalo si ya configuraste la regla Rewrite <span className="font-mono">/* → /index.html</span> en Render; de lo contrario usa siempre el link exclusivo principal.
-                </li>
-              </ul>
-            </div>
+            )}
           </div>
         );
       })()}
 
-      {/* Appearance & PWA Install Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Tema de interfaz (PC y Móvil)
-            </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Cambia entre modo claro para exteriores y modo oscuro para caja nocturna.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onToggleDarkMode}
-            className="min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm font-medium text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
-          >
-            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-600" />}
-            {darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-          </button>
-        </div>
-
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Instalación directa (PWA Móvil y PC)
-            </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {isInstalled
-                ? 'La aplicación ya está instalada en modo independiente.'
-                : isIOS
-                ? 'En iPhone/iPad abre Compartir en Safari y selecciona "Agregar a inicio".'
-                : 'Instala YA’BI Store en Android, Windows o macOS para operar como app nativa.'}
-            </p>
-          </div>
-          {!isInstalled && isInstallable ? (
-            <button
-              type="button"
-              onClick={onInstallPWA}
-              className="min-h-[46px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold flex items-center justify-center gap-2"
-            >
-              <Download className="w-4 h-4" />
-              Instalar App en este dispositivo
-            </button>
-          ) : (
-            <div className="min-h-[46px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2">
-              <Monitor className="w-4 h-4 text-[#00C8FF]" />
-              <span>
-                {isInstalled ? 'Ejecutando como App instalada' : 'Usa el menú del navegador → Instalar aplicación'}
-              </span>
+      {/* Appearance & PWA Install Card (Collapsible) */}
+      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => toggleSection('apariencia')}
+          aria-expanded={Boolean(openSections.apariencia)}
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+        >
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
+              {darkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* React Native Expo Companion Project */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
-            <Smartphone className="w-5 h-5" />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Tema de interfaz e Instalación PWA (PC y Móvil)
+                </h3>
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200/70 dark:bg-[#0D1E35] text-slate-600 dark:text-slate-300">
+                  {darkMode ? 'Modo oscuro' : 'Modo claro'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Cambia entre modo claro/oscuro o instala YA’BI Store como app en este dispositivo.
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Proyecto nativo React Native (Expo) sincronizado en tiempo real
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Código fuente completo en <span className="font-mono">/react-native-app</span> conectado 100% con <strong>Supabase Realtime + Render</strong> (<span className="font-mono">EXPO_PUBLIC_SUPABASE_URL</span>) y caché offline en AsyncStorage: POS con escáner de cámara, Ventas/Guías, Inventario, Compras atómicas, Clientes/Proveedores, Banners, Reportes omnicanal y Soporte.
-            </p>
-          </div>
-        </div>
+          <ChevronDown
+            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+              openSections.apariencia ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            }`}
+          />
+        </button>
 
-        <div className="space-y-3">
-          {RN_SNIPPETS.map((snippet) => (
-            <div
-              key={snippet.id}
-              className="rounded-xl border border-slate-200 dark:border-[#0D1E35] overflow-hidden"
-            >
-              <div className="px-4 py-2.5 bg-slate-50/65 dark:bg-[#070E1A]/50 border-b border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                    {snippet.title}
-                  </p>
-                  <p className="text-[11px] font-mono text-slate-400 truncate">{snippet.path}</p>
-                </div>
+        {openSections.apariencia && (
+          <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Tema de interfaz (PC y Móvil)
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Cambia entre modo claro para exteriores y modo oscuro para caja nocturna.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-sm font-medium text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
+              >
+                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-600" />}
+                {darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-4 flex flex-col justify-between gap-3">
+              <div className="space-y-1">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Instalación directa (PWA Móvil y PC)
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {isInstalled
+                    ? 'La aplicación ya está instalada en modo independiente.'
+                    : isIOS
+                    ? 'En iPhone/iPad abre Compartir en Safari y selecciona "Agregar a inicio".'
+                    : 'Instala YA’BI Store en Android, Windows o macOS para operar como app nativa.'}
+                </p>
+              </div>
+              {!isInstalled && isInstallable ? (
                 <button
                   type="button"
-                  onClick={() => handleCopy(snippet.id, snippet.code)}
-                  className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0"
+                  onClick={onInstallPWA}
+                  className="min-h-[44px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold flex items-center justify-center gap-2"
                 >
-                  {copiedId === snippet.id ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      Copiado
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      Copiar
-                    </>
-                  )}
+                  <Download className="w-4 h-4" />
+                  Instalar App en este dispositivo
                 </button>
-              </div>
-              <pre className="p-3.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-white/50 dark:bg-[#0B1525]/35 overflow-x-auto leading-relaxed">
-                <code>{snippet.code}</code>
-              </pre>
+              ) : (
+                <div className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2">
+                  <Monitor className="w-4 h-4 text-[#00C8FF]" />
+                  <span>
+                    {isInstalled ? 'Ejecutando como App instalada' : 'Usa el menú del navegador → Instalar aplicación'}
+                  </span>
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          </div>
+        )}
+      </div>
+
+      {/* React Native Expo Companion Project (Collapsible) */}
+      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => toggleSection('reactNative')}
+          aria-expanded={Boolean(openSections.reactNative)}
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+        >
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                Proyecto nativo React Native (Expo) sincronizado en tiempo real
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Código fuente y configuración Expo + AsyncStorage conectado con Supabase Realtime.
+              </p>
+            </div>
+          </div>
+          <ChevronDown
+            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
+              openSections.reactNative ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            }`}
+          />
+        </button>
+
+        {openSections.reactNative && (
+          <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Código fuente completo en <span className="font-mono">/react-native-app</span> conectado 100% con <strong>Supabase Realtime + Render</strong> (<span className="font-mono">EXPO_PUBLIC_SUPABASE_URL</span>) y caché offline en AsyncStorage: POS con escáner de cámara, Ventas/Guías, Inventario, Compras atómicas, Clientes/Proveedores, Banners, Reportes omnicanal y Soporte.
+            </p>
+
+            <div className="space-y-3">
+              {RN_SNIPPETS.map((snippet) => (
+                <div
+                  key={snippet.id}
+                  className="rounded-xl border border-slate-200 dark:border-[#0D1E35] overflow-hidden"
+                >
+                  <div className="px-4 py-2.5 bg-slate-50/65 dark:bg-[#070E1A]/50 border-b border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        {snippet.title}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-400 truncate">{snippet.path}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(snippet.id, snippet.code)}
+                      className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0"
+                    >
+                      {copiedId === snippet.id ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          Copiado
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          Copiar
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="p-3.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-white/50 dark:bg-[#0B1525]/35 overflow-x-auto leading-relaxed">
+                    <code>{snippet.code}</code>
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
