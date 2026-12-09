@@ -363,12 +363,12 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
 
       {/* Supabase / Render Full Migration Backup */}
       <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
               <Database className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   Conexión y migración a Supabase + Render
@@ -376,8 +376,8 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
                     isSupabaseConfigured
-                      ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
-                      : 'bg-[#00C8FF]/15 text-[#00C8FF] border border-[#00C8FF]/30'
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                      : 'bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-[#00C8FF]/30'
                   }`}
                 >
                   {isSupabaseConfigured
@@ -385,16 +385,16 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     : 'Listo para activar con VITE_SUPABASE_URL'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Genera el archivo <span className="font-mono text-[#00C8FF]">.sql</span> listo para pegar directamente en <strong>Supabase → SQL Editor</strong> ({products.length} productos, {sales.length} ventas, {purchases.length} compras, {customers.length} clientes, {suppliers.length} proveedores y {tickets.length} tickets). No pegues el JSON en el SQL Editor; el JSON es solo para el script CLI.
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                Genera el archivo <span className="font-mono text-sky-600 dark:text-[#00C8FF]">.sql</span> listo para pegar directamente en <strong>Supabase → SQL Editor</strong> ({products.length} productos, {sales.length} ventas, {purchases.length} compras, {customers.length} clientes, {suppliers.length} proveedores y {tickets.length} tickets). No pegues el JSON en el SQL Editor; el JSON es respaldo para restaurar datos.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={handleCopySchemaOnlySql}
-              className="min-h-[44px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050A14] text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap"
+              className="min-h-[42px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
               {copiedId === 'schema-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copiedId === 'schema-sql' ? 'Estructura Copiada' : 'Copiar Solo Tablas (20 KB)'}
@@ -402,7 +402,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             <button
               type="button"
               onClick={handleCopyFullSql}
-              className="min-h-[44px] px-4 rounded-xl bg-[#00C8FF] hover:bg-[#33D6FF] text-[#050A14] text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap"
+              className="min-h-[42px] px-3.5 rounded-xl bg-[#00C8FF] hover:bg-[#33D6FF] text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
               {copiedId === 'full-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
               {copiedId === 'full-sql' ? 'SQL Copiado' : 'Copiar SQL completo'}
@@ -410,7 +410,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             <button
               type="button"
               onClick={handleDownloadFullSql}
-              className="min-h-[44px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap"
+              className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
               <Download className="w-4 h-4" />
               Descargar .SQL
@@ -418,13 +418,13 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             <button
               type="button"
               onClick={handleExportMigrationBundle}
-              className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#0E1A2E] text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap"
+              className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#070E1A]/50 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-[#1B3357] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
               <Download className="w-4 h-4" />
               Descargar JSON
             </button>
             {onRestoreJsonBackup && (
-              <label className="min-h-[44px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/20 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap">
+              <label className="min-h-[42px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/20 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors">
                 <Upload className="w-4 h-4" />
                 Restaurar JSON
                 <input
@@ -1150,11 +1150,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
       {/* Clean Demo / Test Data Card */}
       {(onPurgeDemoData || onWipeCompanyData) && (
         <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
             <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
               <Trash2 className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0 flex-1">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Limpiar datos de demostración y pruebas ({empresa.id})
               </h3>

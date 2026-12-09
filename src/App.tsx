@@ -351,6 +351,35 @@ export default function App() {
   const [publicStoreUnavailable, setPublicStoreUnavailable] = useState(false);
   const seenSalesScopeRef = useRef<string | null>(null);
   const seenSaleIdsRef = useRef<Set<string>>(new Set());
+  const notifMenuRef = useRef<HTMLDivElement>(null);
+  const empresaMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!notifMenuOpen && !empresaMenuOpen) return;
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (notifMenuOpen && notifMenuRef.current && !notifMenuRef.current.contains(target)) {
+        setNotifMenuOpen(false);
+      }
+      if (empresaMenuOpen && empresaMenuRef.current && !empresaMenuRef.current.contains(target)) {
+        setEmpresaMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setNotifMenuOpen(false);
+        setEmpresaMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [notifMenuOpen, empresaMenuOpen]);
 
   const isOnline = useOnlineStatus();
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
@@ -2530,7 +2559,7 @@ export default function App() {
       {!isPublicCustomerView && (
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60">
         {/* Brand Header & Multi-Empresa Switcher */}
-        <div className="px-4 py-4 border-b border-slate-200 dark:border-[#0D1E35] relative">
+        <div ref={empresaMenuRef} className="px-4 py-4 border-b border-slate-200 dark:border-[#0D1E35] relative">
           <div className="px-1 font-display text-xl font-extrabold tracking-tight whitespace-nowrap">
             <span className="text-slate-900 dark:text-white">YA&apos;BI </span>
             <span className="text-sky-600 dark:text-[#00C8FF]">STORE</span>
@@ -2766,7 +2795,7 @@ export default function App() {
 
             {!isPublicCustomerView && (
               <>
-                <div className="relative">
+                <div ref={notifMenuRef} className="relative">
                   <button
                     type="button"
                     onClick={() => setNotifMenuOpen((o) => !o)}
