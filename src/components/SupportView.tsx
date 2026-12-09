@@ -76,41 +76,67 @@ export const SupportView: React.FC<SupportViewProps> = ({
     return d.length === 10 && d.startsWith('3') ? `57${d}` : d;
   })();
 
+  const resolvedEmpresa: EmpresaConfig = empresa || {
+    id: empresaId,
+    nombre: "YA'BI Store",
+    iva: 0,
+    plan: 'Pro',
+    color: '#00C8FF',
+    activa: true,
+  };
+
   return (
     <div className="space-y-6 pb-24 lg:pb-8 max-w-6xl">
-      {/* Sub-module Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center p-1 bg-slate-100/80 dark:bg-[#0B1525]/60 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl w-fit">
-          <button
-            type="button"
-            onClick={() => setSubTab('tickets')}
-            className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
-              subTab === 'tickets'
-                ? 'bg-white dark:bg-[#0F1E34] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Headphones className="w-4 h-4 text-sky-600 dark:text-[#00C8FF]" />
-            Canales y Tickets ({tickets.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab('flow')}
-            className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
-              subTab === 'flow'
-                ? 'bg-white dark:bg-[#0F1E34] text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-[#00E87C]" />
-            Tendencia de Flujo y Clientes
-          </button>
-        </div>
+      {/* Sub-module Navigation (2 Prominent Options inside Soporte) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setSubTab('tickets')}
+          className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
+            subTab === 'tickets'
+              ? 'bg-white dark:bg-[#0F1E34] border-sky-500/50 dark:border-[#00C8FF]/50 shadow-sm'
+              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-slate-300 dark:hover:border-[#1B3357]'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+            <Headphones className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              Canales y Tickets ({tickets.length})
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              WhatsApp directo, correo técnico e historial de casos
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('flow')}
+          className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
+            subTab === 'flow'
+              ? 'bg-white dark:bg-[#0F1E34] border-emerald-500/50 dark:border-[#00E87C]/50 shadow-sm'
+              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-emerald-500/35 dark:hover:border-[#00E87C]/35'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              Tendencia de Flujo y Clientes
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Control interno (no DIAN) · $ y %, gastos, cliente top y venta récord
+            </p>
+          </div>
+        </button>
       </div>
 
-      {subTab === 'flow' && empresa ? (
+      {subTab === 'flow' ? (
         <FlowTrendAnalyticsView
-          empresa={empresa}
+          empresa={resolvedEmpresa}
           sales={sales}
           purchases={purchases}
           products={products}
