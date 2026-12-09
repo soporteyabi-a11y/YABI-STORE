@@ -178,6 +178,21 @@ export interface UserProfile {
   empresaId: string;
 }
 
+export interface OperatingExpense {
+  id: string;
+  concepto: string;
+  categoria:
+    | 'Arriendo'
+    | 'Servicios'
+    | 'Nómina'
+    | 'Envíos y Logística'
+    | 'Marketing'
+    | 'Otro';
+  monto: number;
+  fecha: string;
+  notas?: string;
+}
+
 export interface EmpresaShippingConfig {
   activo: boolean;
   modo: 'hibrido' | 'distancia' | 'zonas';
@@ -197,6 +212,7 @@ export interface EmpresaShippingConfig {
   cuponSoloPrimeraCompra?: boolean;
   acumularCuponYEnvioGratis?: boolean;
   departamentoTarifas?: Record<string, number>;
+  gastosOperativos?: OperatingExpense[];
 }
 
 export interface EmpresaConfig {

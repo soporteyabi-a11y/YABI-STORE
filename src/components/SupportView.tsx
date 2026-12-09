@@ -1,14 +1,30 @@
 import React, {useState} from 'react';
-import {ExternalLink, Headphones, Mail, MessageSquare, Send} from 'lucide-react';
-import type {EmpresaConfig, SupportTicket, UserProfile} from '../types/yabi';
+import {ExternalLink, Headphones, Mail, MessageSquare, Send, TrendingUp} from 'lucide-react';
+import type {
+  Customer,
+  EmpresaConfig,
+  Product,
+  Purchase,
+  Sale,
+  SupportTicket,
+  UserProfile,
+} from '../types/yabi';
 import {genId, todayISO} from '../utils/format';
+import {FlowTrendAnalyticsView} from './FlowTrendAnalyticsView';
 
 interface SupportViewProps {
   empresaId: string;
   empresa?: EmpresaConfig;
   userProfile: UserProfile | null;
   tickets: SupportTicket[];
+  sales?: Sale[];
+  purchases?: Purchase[];
+  products?: Product[];
+  customers?: Customer[];
   onCreateTicket: (ticket: SupportTicket) => Promise<void>;
+  onInspectSale?: (sale: Sale) => void;
+  onSaveEmpresa?: (empresa: EmpresaConfig) => Promise<void>;
+  onNotify?: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export const SupportView: React.FC<SupportViewProps> = ({
@@ -16,8 +32,16 @@ export const SupportView: React.FC<SupportViewProps> = ({
   empresa,
   userProfile,
   tickets,
+  sales = [],
+  purchases = [],
+  products = [],
+  customers = [],
   onCreateTicket,
+  onInspectSale,
+  onSaveEmpresa,
+  onNotify,
 }) => {
+  const [subTab, setSubTab] = useState<'tickets' | 'flow'>('tickets');
   const [asunto, setAsunto] = useState('');
   const [prioridad, setPrioridad] = useState<SupportTicket['prioridad']>('Media');
   const [mensaje, setMensaje] = useState('');
@@ -53,7 +77,50 @@ export const SupportView: React.FC<SupportViewProps> = ({
   })();
 
   return (
-    <div className="space-y-6 pb-24 lg:pb-8 max-w-5xl">
+    <div className="space-y-6 pb-24 lg:pb-8 max-w-6xl">
+      {/* Sub-module Navigation */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center p-1 bg-slate-100/80 dark:bg-[#0B1525]/60 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl w-fit">
+          <button
+            type="button"
+            onClick={() => setSubTab('tickets')}
+            className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
+              subTab === 'tickets'
+                ? 'bg-white dark:bg-[#0F1E34] text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Headphones className="w-4 h-4 text-sky-600 dark:text-[#00C8FF]" />
+            Canales y Tickets ({tickets.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('flow')}
+            className={`min-h-[38px] px-4 rounded-lg text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap transition-colors ${
+              subTab === 'flow'
+                ? 'bg-white dark:bg-[#0F1E34] text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-[#00E87C]" />
+            Tendencia de Flujo y Clientes
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'flow' && empresa ? (
+        <FlowTrendAnalyticsView
+          empresa={empresa}
+          sales={sales}
+          purchases={purchases}
+          products={products}
+          customers={customers}
+          onInspectSale={onInspectSale}
+          onSaveEmpresa={onSaveEmpresa}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
       {/* Direct Channels */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <a
@@ -199,6 +266,8 @@ export const SupportView: React.FC<SupportViewProps> = ({
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

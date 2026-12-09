@@ -39,6 +39,7 @@ export const DEFAULT_SHIPPING_CONFIG: EmpresaShippingConfig = {
   cuponSoloPrimeraCompra: true,
   acumularCuponYEnvioGratis: false,
   departamentoTarifas: {},
+  gastosOperativos: [],
 };
 
 export const COLOMBIA_CITIES: ColombiaCity[] = [
@@ -277,6 +278,7 @@ export function resolveShippingConfig(empresa?: EmpresaConfig): EmpresaShippingC
     cuponSoloPrimeraCompra: raw?.cuponSoloPrimeraCompra !== false,
     acumularCuponYEnvioGratis: Boolean(raw?.acumularCuponYEnvioGratis),
     departamentoTarifas: raw?.departamentoTarifas || {},
+    gastosOperativos: Array.isArray(raw?.gastosOperativos) ? raw.gastosOperativos : [],
   };
 }
 

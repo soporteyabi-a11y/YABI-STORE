@@ -48,6 +48,26 @@ export const DEV_PREVIEW_EMPRESA: EmpresaConfig = {
     cuponSoloPrimeraCompra: true,
     acumularCuponYEnvioGratis: false,
     departamentoTarifas: {},
+    gastosOperativos: [
+      {
+        id: 'DEV-EXP-1',
+        concepto: 'Internet fibra y telefonía local',
+        categoria: 'Servicios',
+        monto: 95000,
+        fecha: new Date(new Date().getFullYear(), new Date().getMonth(), 2)
+          .toISOString()
+          .slice(0, 10),
+      },
+      {
+        id: 'DEV-EXP-2',
+        concepto: 'Guías mensajería nacional',
+        categoria: 'Envíos y Logística',
+        monto: 48000,
+        fecha: new Date(new Date().getFullYear(), new Date().getMonth(), Math.min(12, new Date().getDate()))
+          .toISOString()
+          .slice(0, 10),
+      },
+    ],
   },
 };
 
@@ -218,7 +238,15 @@ export const DEV_PREVIEW_SUPPLIERS: Supplier[] = [
   },
 ];
 
-const todayStr = new Date().toISOString().slice(0, 10);
+const nowDate = new Date();
+const monthDayIso = (dayOffsetFromStart: number) => {
+  const maxDay = nowDate.getDate();
+  const safeDay = Math.max(1, Math.min(maxDay, dayOffsetFromStart));
+  return new Date(nowDate.getFullYear(), nowDate.getMonth(), safeDay)
+    .toISOString()
+    .slice(0, 10);
+};
+const todayStr = nowDate.toISOString().slice(0, 10);
 
 export const DEV_PREVIEW_PURCHASES: Purchase[] = [
   {
@@ -227,10 +255,10 @@ export const DEV_PREVIEW_PURCHASES: Purchase[] = [
     proveedor: 'Textiles del Valle S.A.S.',
     productoId: 'DEV-P001',
     producto: 'Camiseta Básica Algodón 240g',
-    qty: 20,
+    qty: 12,
     costo: 24000,
-    total: 480000,
-    fecha: todayStr,
+    total: 288000,
+    fecha: monthDayIso(1),
     estado: 'Recibida',
     notas: 'Reposición de inventario inicial',
   },
@@ -263,7 +291,7 @@ export const DEV_PREVIEW_SALES: Sale[] = [
     total: 185000,
     costoTotal: 102000,
     pago: 'Nequi',
-    fecha: todayStr,
+    fecha: monthDayIso(2),
     hora: '10:15',
     estado: 'Pagada',
     vendedor: 'Caja Principal',
@@ -296,12 +324,108 @@ export const DEV_PREVIEW_SALES: Sale[] = [
     total: 99100,
     costoTotal: 45000,
     pago: 'Transferencia',
-    fecha: todayStr,
+    fecha: monthDayIso(4),
     hora: '14:30',
-    estado: 'Pendiente',
+    estado: 'Pagada',
     vendedor: 'Tienda Web',
     origen: 'Tienda Online',
     notas: 'Envío: Bogotá D.C., Cra 15 # 82-19 · Cupón BIENVENIDO10: -$8.900 · Cel: 3205550202',
+  },
+  {
+    id: 'DEV-V003',
+    orden: '#1003',
+    clienteId: 'DEV-C001',
+    cliente: 'Laura Gómez',
+    productoId: 'DEV-P004',
+    producto: 'Morral Ejecutivo Impermeable',
+    items: [
+      {
+        productoId: 'DEV-P004',
+        nombre: 'Morral Ejecutivo Impermeable',
+        sku: 'YB-BAG-04',
+        precio: 142000,
+        costo: 76000,
+        qty: 2,
+      },
+    ],
+    precio: 142000,
+    qty: 2,
+    desc: 0,
+    envio: 0,
+    ciudadDestino: 'Cali',
+    distanciaKm: 0,
+    total: 284000,
+    costoTotal: 152000,
+    pago: 'Transferencia',
+    fecha: monthDayIso(6),
+    hora: '16:40',
+    estado: 'Pagada',
+    vendedor: 'Caja Principal',
+    origen: 'POS',
+  },
+  {
+    id: 'DEV-V004',
+    orden: '#1004',
+    clienteId: 'DEV-C001',
+    cliente: 'Laura Gómez',
+    productoId: 'DEV-P003',
+    producto: 'Café Especial Huila 250g',
+    items: [
+      {
+        productoId: 'DEV-P003',
+        nombre: 'Café Especial Huila 250g',
+        sku: 'YB-CAF-03',
+        precio: 34000,
+        costo: 17500,
+        qty: 2,
+      },
+    ],
+    precio: 34000,
+    qty: 2,
+    desc: 0,
+    envio: 0,
+    ciudadDestino: 'Cali',
+    distanciaKm: 0,
+    total: 68000,
+    costoTotal: 35000,
+    pago: 'Efectivo',
+    fecha: todayStr,
+    hora: '11:20',
+    estado: 'Pagada',
+    vendedor: 'Caja Principal',
+    origen: 'POS',
+  },
+  {
+    id: 'DEV-V005',
+    orden: '#1005',
+    clienteId: 'DEV-C002',
+    cliente: 'Andrés Morales',
+    productoId: 'DEV-P006',
+    producto: 'Kit Café Origen 500g (2x250g)',
+    items: [
+      {
+        productoId: 'DEV-P006',
+        nombre: 'Kit Café Origen 500g (2x250g)',
+        sku: 'YB-KIT-06',
+        precio: 64000,
+        costo: 33000,
+        qty: 1,
+      },
+    ],
+    precio: 64000,
+    qty: 1,
+    desc: 0,
+    envio: 19000,
+    ciudadDestino: 'Bogotá D.C.',
+    distanciaKm: 306,
+    total: 83000,
+    costoTotal: 33000,
+    pago: 'Nequi',
+    fecha: todayStr,
+    hora: '15:05',
+    estado: 'Pendiente',
+    vendedor: 'Tienda Web',
+    origen: 'Tienda Online',
   },
 ];
 
