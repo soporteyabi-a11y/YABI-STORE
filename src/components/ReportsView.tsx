@@ -1,21 +1,31 @@
 import React, {useMemo, useState} from 'react';
-import {Download, Receipt} from 'lucide-react';
-import type {Product, Sale} from '../types/yabi';
+import {BarChart3, Download, Receipt, TrendingUp} from 'lucide-react';
+import type {Customer, EmpresaConfig, Product, Purchase, Sale} from '../types/yabi';
 import {downloadCSV, formatCOP} from '../utils/format';
+import {FlowTrendAnalyticsView} from './FlowTrendAnalyticsView';
 
 interface ReportsViewProps {
+  empresa?: EmpresaConfig;
   sales: Sale[];
+  purchases?: Purchase[];
   products: Product[];
+  customers?: Customer[];
   onInspectSale: (sale: Sale) => void;
+  onSaveEmpresa?: (empresa: EmpresaConfig) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
+  empresa,
   sales,
+  purchases = [],
   products,
+  customers = [],
   onInspectSale,
+  onSaveEmpresa,
   onNotify,
 }) => {
+  const [subTab, setSubTab] = useState<'summary' | 'flow'>('summary');
   const [channelFilter, setChannelFilter] = useState<'all' | 'POS' | 'Tienda Online'>('all');
 
   const filteredSales = useMemo(() => {
@@ -109,8 +119,77 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     onNotify('Reporte CSV descargado para contabilidad', 'success');
   };
 
+  const resolvedEmpresa: EmpresaConfig = empresa || {
+    id: 'EMP001',
+    nombre: "YA'BI Store",
+    iva: 0,
+    plan: 'Pro',
+    color: '#00C8FF',
+    activa: true,
+  };
+
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
+      {/* Sub-module Navigation inside Reportes */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setSubTab('summary')}
+          className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
+            subTab === 'summary'
+              ? 'bg-white dark:bg-[#0F1E34] border-sky-500/50 dark:border-[#00C8FF]/50 shadow-sm'
+              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-slate-300 dark:hover:border-[#1B3357]'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+            <BarChart3 className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              Resumen y Ventas ({sales.length})
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Ingresos, utilidad, medios de pago, top productos e historial
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('flow')}
+          className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
+            subTab === 'flow'
+              ? 'bg-white dark:bg-[#0F1E34] border-emerald-500/50 dark:border-[#00E87C]/50 shadow-sm'
+              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-emerald-500/35 dark:hover:border-[#00E87C]/35'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              Tendencia de Flujo y Clientes
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Control interno (no DIAN) · $ y %, gastos internos, cliente top y venta récord
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {subTab === 'flow' ? (
+        <FlowTrendAnalyticsView
+          empresa={resolvedEmpresa}
+          sales={sales}
+          purchases={purchases}
+          products={products}
+          customers={customers}
+          onInspectSale={onInspectSale}
+          onSaveEmpresa={onSaveEmpresa}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
       {/* Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center p-1 bg-slate-100/70 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl w-fit">
@@ -305,6 +384,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

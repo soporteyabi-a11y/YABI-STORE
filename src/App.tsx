@@ -3241,12 +3241,16 @@ export default function App() {
               )}
               {activeTab === 'reports' && (
                 <ReportsView
+                  empresa={empresa}
                   sales={sales}
+                  purchases={purchases}
                   products={products}
+                  customers={customers}
                   onInspectSale={(s) => {
                     setReceiptCash(undefined);
                     setReceiptSale(s);
                   }}
+                  onSaveEmpresa={handleSaveEmpresa}
                   onNotify={notify}
                 />
               )}
@@ -3308,17 +3312,7 @@ export default function App() {
                   empresa={empresa}
                   userProfile={userProfile}
                   tickets={tickets}
-                  sales={sales}
-                  purchases={purchases}
-                  products={products}
-                  customers={customers}
                   onCreateTicket={handleCreateTicket}
-                  onInspectSale={(s) => {
-                    setReceiptCash(undefined);
-                    setReceiptSale(s);
-                  }}
-                  onSaveEmpresa={handleSaveEmpresa}
-                  onNotify={notify}
                 />
               )}
               {activeTab === 'storefront' &&
