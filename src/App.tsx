@@ -128,6 +128,17 @@ import {
   yabiAuth,
   type SaleStockDelta,
 } from './services/yabiDb';
+import {
+  DEV_PREVIEW_BANNERS,
+  DEV_PREVIEW_CUSTOMERS,
+  DEV_PREVIEW_EMPRESA,
+  DEV_PREVIEW_PRODUCTS,
+  DEV_PREVIEW_PURCHASES,
+  DEV_PREVIEW_REVIEWS,
+  DEV_PREVIEW_SALES,
+  DEV_PREVIEW_SUPPLIERS,
+  DEV_PREVIEW_TICKETS,
+} from './data/devPreviewSeed';
 import type {
   AppTab,
   CartItem,
@@ -255,10 +266,16 @@ function readInitialUrlIntent() {
 
 export default function App() {
   const [urlIntent, setUrlIntent] = useState(() => readInitialUrlIntent());
-  const [activeTab, setActiveTab] = useState<AppTab>(() =>
-    urlIntent.isAdminPanel ? 'dashboard' : 'storefront'
-  );
-  const [publicStoreMode, setPublicStoreMode] = useState<boolean>(() => !urlIntent.isAdminPanel);
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    if (urlIntent.isStorefront) return 'storefront';
+    if (urlIntent.isAdminPanel || !isSupabaseConfigured) return 'dashboard';
+    return 'storefront';
+  });
+  const [publicStoreMode, setPublicStoreMode] = useState<boolean>(() => {
+    if (urlIntent.isStorefront) return true;
+    if (urlIntent.isAdminPanel || !isSupabaseConfigured) return false;
+    return true;
+  });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('yabi_theme');
@@ -654,7 +671,7 @@ export default function App() {
             setActiveEmpresaId(validId);
             setDataSource('local');
             setLoading(false);
-            if (!urlIntent.isAdminPanel) {
+            if (!urlIntent.isAdminPanel && (isSupabaseConfigured || urlIntent.isStorefront)) {
               setPublicStoreMode(true);
               setActiveTab('storefront');
             }
@@ -697,11 +714,39 @@ export default function App() {
 
     const hideSensitiveLocalCache = !userProfile && (publicStoreMode || isSupabaseConfigured);
 
+    let seededDevPreview = false;
     try {
-      const purgeFlagKey = `yabi_demo_purged_v1_${activeEmpresaId}`;
-      if (!localStorage.getItem(purgeFlagKey)) {
-        localStore.purgeDemoLocalData(activeEmpresaId);
-        localStorage.setItem(purgeFlagKey, '1');
+      if (isSupabaseConfigured) {
+        const purgeFlagKey = `yabi_demo_purged_v1_${activeEmpresaId}`;
+        if (!localStorage.getItem(purgeFlagKey)) {
+          localStore.purgeDemoLocalData(activeEmpresaId);
+          localStorage.setItem(purgeFlagKey, '1');
+        }
+      } else if (
+        activeEmpresaId === 'EMP001' &&
+        localStorage.getItem('yabi_dev_wiped_EMP001') !== '1' &&
+        localStore.getProducts('EMP001').length === 0
+      ) {
+        const currentEmp = localStore.getEmpresa('EMP001');
+        const seededEmp: EmpresaConfig = {
+          ...DEV_PREVIEW_EMPRESA,
+          ...currentEmp,
+          ciudad: currentEmp.ciudad || DEV_PREVIEW_EMPRESA.ciudad,
+          direccion: currentEmp.direccion || DEV_PREVIEW_EMPRESA.direccion,
+          telefono: currentEmp.telefono || DEV_PREVIEW_EMPRESA.telefono,
+          whatsapp: currentEmp.whatsapp || DEV_PREVIEW_EMPRESA.whatsapp,
+          shippingConfig: currentEmp.shippingConfig || DEV_PREVIEW_EMPRESA.shippingConfig,
+        };
+        localStore.saveEmpresa(seededEmp);
+        localStore.saveProducts(DEV_PREVIEW_PRODUCTS, 'EMP001');
+        localStore.saveBanners(DEV_PREVIEW_BANNERS, 'EMP001');
+        localStore.saveCustomers(DEV_PREVIEW_CUSTOMERS, 'EMP001');
+        localStore.saveSuppliers(DEV_PREVIEW_SUPPLIERS, 'EMP001');
+        localStore.savePurchases(DEV_PREVIEW_PURCHASES, 'EMP001');
+        localStore.saveSales(DEV_PREVIEW_SALES, 'EMP001');
+        localStore.saveReviews(DEV_PREVIEW_REVIEWS, 'EMP001');
+        localStore.saveTickets(DEV_PREVIEW_TICKETS, 'EMP001');
+        seededDevPreview = true;
       }
     } catch {
       // ignore
@@ -740,7 +785,7 @@ export default function App() {
       ]);
       if (disposed) return;
       setPendingSyncCount(qCount);
-      if (idbSnap && (!userProfile || !isOnline)) {
+      if (!seededDevPreview && idbSnap && (!userProfile || !isOnline)) {
         if (idbSnap.empresa) setEmpresa(idbSnap.empresa);
         if (idbSnap.products) setProducts(idbSnap.products);
         if (idbSnap.banners) setBanners(idbSnap.banners);
@@ -1828,6 +1873,13 @@ export default function App() {
         await wipeCompanyOperationsCloud(empresa.id);
       }
       localStore.wipeCompanyLocalData(empresa.id);
+      if (!isSupabaseConfigured) {
+        try {
+          localStorage.setItem(`yabi_dev_wiped_${empresa.id}`, '1');
+        } catch {
+          // ignore
+        }
+      }
       setProducts([]);
       setBanners([]);
       setCustomers([]);
