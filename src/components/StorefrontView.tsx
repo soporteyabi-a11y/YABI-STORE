@@ -21,6 +21,7 @@ import {
   ShoppingCart,
   Star,
   Store,
+  Tag,
   Truck,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ import type {
   StoreReview,
 } from '../types/yabi';
 import {renderApiUrl} from '../services/supabaseClient';
+import {checkFirstPurchaseCouponCloud} from '../services/yabiDb';
 import {isValidWompiPublicKey, sanitizePaymentUrl, startWompiWebCheckout} from '../services/wompiCheckout';
 import {formatCOP} from '../utils/format';
 import {
@@ -59,6 +61,7 @@ interface StorefrontViewProps {
     items: CartItem[];
     customer: Customer | null;
     discount: number;
+    couponCode?: string;
     shippingCost?: number;
     shippingCity?: string;
     distanciaKm?: number;
@@ -187,6 +190,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [submittingModalReview, setSubmittingModalReview] = useState(false);
   const [modalReviewSent, setModalReviewSent] = useState(false);
   const [navCatOpen, setNavCatOpen] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [couponChecking, setCouponChecking] = useState(false);
+  const [couponFeedback, setCouponFeedback] = useState<{
+    tone: 'error' | 'success';
+    text: string;
+  } | null>(null);
+  const [benefitChoice, setBenefitChoice] = useState<'auto' | 'coupon' | 'free_shipping'>('auto');
   const navCatRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -472,6 +483,63 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const effectiveDeliveryCity =
     deliveryCity === '__otra__' ? customCity.trim() : deliveryCity;
 
+  const baseShippingQuote = useMemo(
+    () =>
+      calculateShippingQuote({
+        subtotal: cartTotal,
+        deliveryType,
+        destinationCity: effectiveDeliveryCity,
+        destinationDepartment: deliveryDepartment,
+        empresa,
+        skipFreeShipping: true,
+      }),
+    [cartTotal, deliveryType, effectiveDeliveryCity, deliveryDepartment, empresa]
+  );
+
+  const freeShippingCheckQuote = useMemo(
+    () =>
+      calculateShippingQuote({
+        subtotal: cartTotal,
+        deliveryType,
+        destinationCity: effectiveDeliveryCity,
+        destinationDepartment: deliveryDepartment,
+        empresa,
+        skipFreeShipping: false,
+      }),
+    [cartTotal, deliveryType, effectiveDeliveryCity, deliveryDepartment, empresa]
+  );
+
+  const couponPct = Math.min(50, Math.max(0, Number(shippingCfg.cuponPorcentaje || 0)));
+  const couponMin = Math.max(0, Number(shippingCfg.cuponMinimo || 0));
+  const couponValidByAmount = Boolean(
+    shippingCfg.cuponActivo && appliedCouponCode && cartTotal >= couponMin && couponPct > 0
+  );
+  const couponSavings = couponValidByAmount ? Math.round(cartTotal * (couponPct / 100)) : 0;
+  const qualifiesForFreeShipping = freeShippingCheckQuote.esGratisPorMonto;
+  const shippingSavings = qualifiesForFreeShipping ? baseShippingQuote.costoEnvio : 0;
+  const conflictBothEligible =
+    !shippingCfg.acumularCuponYEnvioGratis && couponValidByAmount && qualifiesForFreeShipping;
+  const resolvedBenefit: 'coupon' | 'free_shipping' | 'none' = conflictBothEligible
+    ? benefitChoice === 'free_shipping'
+      ? 'free_shipping'
+      : benefitChoice === 'coupon'
+      ? 'coupon'
+      : couponSavings >= shippingSavings
+      ? 'coupon'
+      : 'free_shipping'
+    : couponValidByAmount
+    ? 'coupon'
+    : qualifiesForFreeShipping
+    ? 'free_shipping'
+    : 'none';
+
+  const effectiveDiscount =
+    conflictBothEligible && resolvedBenefit === 'free_shipping' ? 0 : couponSavings;
+  const effectiveCouponCode =
+    effectiveDiscount > 0 && appliedCouponCode ? appliedCouponCode : undefined;
+  const skipFreeShippingForQuote =
+    effectiveDiscount > 0 && !shippingCfg.acumularCuponYEnvioGratis;
+
   const shippingQuote = useMemo(
     () =>
       calculateShippingQuote({
@@ -480,10 +548,90 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         destinationCity: effectiveDeliveryCity,
         destinationDepartment: deliveryDepartment,
         empresa,
+        skipFreeShipping: skipFreeShippingForQuote,
       }),
-    [cartTotal, deliveryType, effectiveDeliveryCity, deliveryDepartment, empresa]
+    [
+      cartTotal,
+      deliveryType,
+      effectiveDeliveryCity,
+      deliveryDepartment,
+      empresa,
+      skipFreeShippingForQuote,
+    ]
   );
-  const orderTotal = cartTotal + shippingQuote.costoEnvio;
+  const orderTotal = Math.max(0, cartTotal - effectiveDiscount) + shippingQuote.costoEnvio;
+
+  useEffect(() => {
+    if (!shippingCfg.cuponActivo || cart.length === 0) {
+      setAppliedCouponCode(null);
+      setCouponFeedback(null);
+      setBenefitChoice('auto');
+    }
+  }, [shippingCfg.cuponActivo, cart.length]);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!shippingCfg.cuponActivo) {
+      setCouponFeedback({tone: 'error', text: 'Esta tienda no tiene cupones activos.'});
+      return;
+    }
+    if (!code) {
+      setCouponFeedback({tone: 'error', text: 'Escribe el código del cupón.'});
+      return;
+    }
+    const cfgCode = (shippingCfg.cuponCodigo || 'BIENVENIDO10').trim().toUpperCase();
+    if (code !== cfgCode) {
+      setAppliedCouponCode(null);
+      setCouponFeedback({tone: 'error', text: 'Código de cupón inválido.'});
+      return;
+    }
+    if (cartTotal < couponMin) {
+      setAppliedCouponCode(null);
+      setCouponFeedback({
+        tone: 'error',
+        text: `Este cupón aplica para compras desde ${formatCOP(couponMin)}.`,
+      });
+      return;
+    }
+    if (
+      shippingCfg.cuponSoloPrimeraCompra !== false &&
+      customerPhone.replace(/\D/g, '').length < 7 &&
+      !customerEmail.trim()
+    ) {
+      setCouponFeedback({
+        tone: 'error',
+        text: 'Ingresa primero tu celular o correo arriba para validar tu primera compra.',
+      });
+      return;
+    }
+
+    setCouponChecking(true);
+    setCouponFeedback(null);
+    try {
+      const check = await checkFirstPurchaseCouponCloud({
+        empresaId: empresa.id,
+        codigo: code,
+        tel: customerPhone,
+        email: customerEmail,
+      });
+      if (!check.eligible) {
+        setAppliedCouponCode(null);
+        setCouponFeedback({
+          tone: 'error',
+          text: check.reason || 'Este cupón no aplica para este pedido.',
+        });
+        return;
+      }
+      setAppliedCouponCode(code);
+      setBenefitChoice('auto');
+      setCouponFeedback({
+        tone: 'success',
+        text: `Cupón ${code} aplicado (${couponPct}% de descuento).`,
+      });
+    } finally {
+      setCouponChecking(false);
+    }
+  };
 
   const addToCart = (product: Product) => {
     if (product.stock <= 0) {
@@ -514,6 +662,22 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     if (cart.length === 0) return;
     setSubmitting(true);
     try {
+      if (effectiveCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
+        const recheck = await checkFirstPurchaseCouponCloud({
+          empresaId: empresa.id,
+          codigo: effectiveCouponCode,
+          tel: customerPhone,
+          email: customerEmail,
+        });
+        if (!recheck.eligible) {
+          setAppliedCouponCode(null);
+          const msg = recheck.reason || 'El cupón aplica únicamente en tu primera compra web.';
+          setCouponFeedback({tone: 'error', text: msg});
+          onNotify(msg, 'error');
+          return;
+        }
+      }
+
       const cleanName = customerName.trim() || 'Comprador Tienda Online';
       const cleanPhone = customerPhone.trim();
       const cleanEmail = customerEmail.trim();
@@ -529,6 +693,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           : deliveryAddress.trim();
 
       const phoneLabel = cleanPhone ? ` · Cel: ${cleanPhone}` : '';
+      const couponLabel =
+        effectiveDiscount > 0 && effectiveCouponCode
+          ? ` · Cupón ${effectiveCouponCode}: -${formatCOP(effectiveDiscount)}`
+          : '';
       const shippingLabel =
         deliveryType === 'Recoger en tienda física'
           ? ''
@@ -539,13 +707,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           : ' · Envío gratis';
       const deliveryNotes =
         deliveryType === 'Recoger en tienda física'
-          ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${phoneLabel}`
-          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${shippingLabel}${phoneLabel}`;
+          ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${couponLabel}${phoneLabel}`
+          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${shippingLabel}${couponLabel}${phoneLabel}`;
 
       const createdSale = await onPlaceOnlineOrder({
         items: cart,
         customer: null,
-        discount: 0,
+        discount: effectiveDiscount,
+        couponCode: effectiveCouponCode,
         shippingCost: shippingQuote.costoEnvio,
         shippingCity:
           deliveryType === 'Recoger en tienda física'
@@ -569,6 +738,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         },
       });
       setCart([]);
+      setAppliedCouponCode(null);
+      setCouponInput('');
+      setCouponFeedback(null);
+      setBenefitChoice('auto');
       setCustomerName('');
       setCustomerPhone('');
       setCustomerEmail('');
@@ -750,6 +923,61 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </button>
         </div>
       </nav>
+
+      {/* Editorial Promo Bar (only when coupon or free shipping is configured) */}
+      {(shippingCfg.cuponActivo || (shippingCfg.envioGratisDesde || 0) > 0) && (
+        <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/60 dark:bg-[#0B1525]/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-700 dark:text-slate-200">
+            {shippingCfg.cuponActivo && couponPct > 0 && (
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Tag className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF] shrink-0" />
+                <span>
+                  <strong className="font-mono">{shippingCfg.cuponCodigo || 'BIENVENIDO10'}</strong>:{' '}
+                  {couponPct}% en tu {shippingCfg.cuponSoloPrimeraCompra !== false ? '1ª compra web' : 'compra'}
+                  {couponMin > 0 ? ` desde ${formatCOP(couponMin)}` : ''}
+                </span>
+              </span>
+            )}
+            {(shippingCfg.envioGratisDesde || 0) > 0 && (
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Truck className="w-3.5 h-3.5 text-emerald-600 dark:text-[#00E87C] shrink-0" />
+                <span>
+                  Envío gratis{' '}
+                  {shippingCfg.envioGratisSoloCiudadBase !== false
+                    ? `en ${shippingCfg.ciudadBase}`
+                    : 'nacional'}{' '}
+                  desde {formatCOP(shippingCfg.envioGratisDesde || 0)}
+                </span>
+              </span>
+            )}
+            {shippingCfg.cuponActivo &&
+              (shippingCfg.envioGratisDesde || 0) > 0 &&
+              !shippingCfg.acumularCuponYEnvioGratis && (
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  (Un beneficio por compra)
+                </span>
+              )}
+          </div>
+          {shippingCfg.cuponActivo && couponPct > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                const code = (shippingCfg.cuponCodigo || 'BIENVENIDO10').trim().toUpperCase();
+                setCouponInput(code);
+                try {
+                  await navigator.clipboard.writeText(code);
+                  onNotify(`Cupón ${code} copiado. Úsalo en tu carrito.`, 'success');
+                } catch {
+                  onNotify(`Código del cupón: ${code}`, 'info');
+                }
+              }}
+              className="min-h-[30px] px-2.5 rounded-lg border border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] font-mono text-[11px] font-bold hover:bg-sky-500/20 transition-colors shrink-0"
+            >
+              Copiar {shippingCfg.cuponCodigo || 'BIENVENIDO10'}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Hero Section */}
       <section id="web-inicio" className="scroll-mt-20 space-y-6">
@@ -1467,7 +1695,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   Recogida en tienda física sin costo ($0) y despacho nacional calculado en el carrito según ciudad y distancia.
                   {(shippingCfg.envioGratisDesde || 0) > 0
-                    ? ` Envío gratis en pedidos desde ${formatCOP(shippingCfg.envioGratisDesde || 0)}.`
+                    ? ` Envío gratis ${
+                        shippingCfg.envioGratisSoloCiudadBase !== false
+                          ? `en ${shippingCfg.ciudadBase}`
+                          : 'en todo el país'
+                      } en pedidos desde ${formatCOP(shippingCfg.envioGratisDesde || 0)}.`
+                    : ''}
+                  {shippingCfg.cuponActivo && couponPct > 0
+                    ? ` Cupón ${shippingCfg.cuponCodigo || 'BIENVENIDO10'} (${couponPct}%${
+                        couponMin > 0 ? ` desde ${formatCOP(couponMin)}` : ''
+                      }) en primera compra${
+                        !shippingCfg.acumularCuponYEnvioGratis ? ' (no acumulable con envío gratis).' : '.'
+                      }`
                     : ''}
                 </p>
               </div>
@@ -2014,7 +2253,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     type="tel"
                     required
                     value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
+                    onChange={(e) => {
+                      setCustomerPhone(e.target.value);
+                      if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
+                        setAppliedCouponCode(null);
+                        setCouponFeedback(null);
+                      }
+                    }}
                     placeholder="Número de celular / WhatsApp"
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                   />
@@ -2022,7 +2267,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <input
                   type="email"
                   value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  onChange={(e) => {
+                    setCustomerEmail(e.target.value);
+                    if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
+                      setAppliedCouponCode(null);
+                      setCouponFeedback(null);
+                    }
+                  }}
                   placeholder="Correo electrónico (opcional)"
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
                 />
@@ -2092,11 +2343,136 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           : formatCOP(shippingQuote.costoEnvio)}
                       </span>
                     </div>
+                    {(shippingCfg.envioGratisDesde || 0) > 0 &&
+                      shippingQuote.envioGratisDisponibleEnZona &&
+                      !(effectiveDiscount > 0 && !shippingCfg.acumularCuponYEnvioGratis) && (
+                        <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-medium text-emerald-700 dark:text-[#00E87C]">
+                              {cartTotal >= (shippingCfg.envioGratisDesde || 0)
+                                ? `Envío gratis desbloqueado en ${shippingQuote.ciudadNormalizada}`
+                                : `Te faltan ${formatCOP((shippingCfg.envioGratisDesde || 0) - cartTotal)} para envío gratis en ${shippingQuote.ciudadNormalizada}`}
+                            </span>
+                            <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
+                              {Math.min(
+                                100,
+                                Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
+                              )}
+                              %
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#0D1E35] overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 dark:bg-[#00E87C] transition-all duration-300"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
                   </div>
                 ) : (
                   <p className="text-xs text-emerald-600 dark:text-[#00E87C] px-1">
                     Retiro sin costo ($0 envío) en tienda física: {[empresa.direccion, empresa.ciudad].filter(Boolean).join(' · ') || 'Sede principal'}.
                   </p>
+                )}
+
+                {/* First-purchase web coupon */}
+                {shippingCfg.cuponActivo && couponPct > 0 && (
+                  <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/70 p-2.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+                        <Tag className="w-3.5 h-3.5 text-sky-600 dark:text-[#00C8FF]" />
+                        Cupón {shippingCfg.cuponSoloPrimeraCompra !== false ? 'primera compra web' : 'de descuento'}
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        {shippingCfg.cuponCodigo || 'BIENVENIDO10'} · {couponPct}%{couponMin > 0 ? ` (min ${formatCOP(couponMin)})` : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        placeholder={`Código (ej. ${shippingCfg.cuponCodigo || 'BIENVENIDO10'})`}
+                        disabled={Boolean(appliedCouponCode)}
+                        className="flex-1 h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-xs uppercase text-slate-900 dark:text-white disabled:opacity-70"
+                      />
+                      {appliedCouponCode ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAppliedCouponCode(null);
+                            setCouponFeedback(null);
+                            setBenefitChoice('auto');
+                          }}
+                          className="h-9 px-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-semibold shrink-0"
+                        >
+                          Quitar
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={couponChecking}
+                          onClick={handleApplyCoupon}
+                          className="h-9 px-3.5 rounded-lg bg-slate-900 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold shrink-0 disabled:opacity-60"
+                        >
+                          {couponChecking ? 'Validando…' : 'Aplicar'}
+                        </button>
+                      )}
+                    </div>
+                    {couponFeedback && (
+                      <p
+                        className={`text-[11px] font-medium ${
+                          couponFeedback.tone === 'success'
+                            ? 'text-emerald-600 dark:text-[#00E87C]'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {couponFeedback.text}
+                      </p>
+                    )}
+                    {appliedCouponCode && !couponValidByAmount && (
+                      <p className="text-[11px] text-amber-600 dark:text-amber-300">
+                        Te faltan {formatCOP(Math.max(0, couponMin - cartTotal))} en productos para activar este cupón.
+                      </p>
+                    )}
+                    {conflictBothEligible && (
+                      <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                          Solo aplica un beneficio por pedido (no acumulables). Elige el que prefieras:
+                        </p>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setBenefitChoice('coupon')}
+                            className={`min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                              resolvedBenefit === 'coupon'
+                                ? 'border-sky-600 bg-sky-600 text-white dark:border-[#00C8FF] dark:bg-[#00C8FF] dark:text-[#050A14]'
+                                : 'border-slate-300 dark:border-[#0D1E35] bg-white/80 dark:bg-[#0B1525] text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            Cupón -{formatCOP(couponSavings)}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBenefitChoice('free_shipping')}
+                            className={`min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                              resolvedBenefit === 'free_shipping'
+                                ? 'border-emerald-600 bg-emerald-600 text-white dark:border-[#00E87C] dark:bg-[#00E87C] dark:text-[#050A14]'
+                                : 'border-slate-300 dark:border-[#0D1E35] bg-white/80 dark:bg-[#0B1525] text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            Envío gratis (-{formatCOP(shippingSavings)})
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 <div>
@@ -2243,6 +2619,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     <span>Subtotal productos</span>
                     <span className="font-mono tabular-nums">{formatCOP(cartTotal)}</span>
                   </div>
+                  {effectiveDiscount > 0 && effectiveCouponCode && (
+                    <div className="flex justify-between items-baseline text-xs text-emerald-600 dark:text-[#00E87C] font-medium">
+                      <span>Cupón {effectiveCouponCode} ({couponPct}%)</span>
+                      <span className="font-mono tabular-nums">-{formatCOP(effectiveDiscount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-baseline text-xs text-slate-500 dark:text-slate-400">
                     <span>
                       {deliveryType === 'Recoger en tienda física'

@@ -15,6 +15,7 @@ import {idbStore, type IdbEmpresaSnapshot} from './indexedDbStore';
 import {isSupabaseConfigured} from './supabaseClient';
 import {
   changeSaleStatusSupabase,
+  checkFirstPurchaseCouponSupabase,
   commitSaleSupabase,
   createEmployeeSupabase,
   deleteBannerSupabase,
@@ -45,9 +46,10 @@ import {
   wipeCompanyOperationsSupabase,
   type AuthSessionUser,
   type ChangeSaleStatusResult,
+  type CouponValidationResult,
   type SaleStockDelta,
 } from './supabaseDb';
-export type {ChangeSaleStatusResult, SaleStockDelta};
+export type {ChangeSaleStatusResult, CouponValidationResult, SaleStockDelta};
 import {
   DEMO_BANNER_IDS,
   DEMO_BANNER_TITLES,
@@ -942,4 +944,35 @@ export async function restoreCompanyBackupCloud(
 ): Promise<{restoredCount: number; failedCount: number}> {
   assertSupabaseConfigured();
   return restoreCompanyBackupSupabase(empresaId, payload);
+}
+
+export async function checkFirstPurchaseCouponCloud(params: {
+  empresaId: string;
+  codigo: string;
+  tel?: string;
+  email?: string;
+}): Promise<CouponValidationResult> {
+  if (!isSupabaseConfigured) {
+    const cleanTel = (params.tel || '').replace(/\D/g, '');
+    const cleanEmail = (params.email || '').trim().toLowerCase();
+    const sales = localStore.getSales(params.empresaId);
+    const customers = localStore.getCustomers(params.empresaId);
+    const prior = sales.some((s) => {
+      if (s.estado === 'Cancelada' || s.estado === 'Devuelta') return false;
+      const cust = customers.find((c) => c.id === s.clienteId);
+      const custTel = (cust?.tel || '').replace(/\D/g, '');
+      const custEmail = (cust?.email || '').trim().toLowerCase();
+      if (cleanTel.length >= 7 && custTel) {
+        if (cleanTel.length >= 10 && custTel.slice(-10) === cleanTel.slice(-10)) return true;
+        if (cleanTel.length < 10 && custTel === cleanTel) return true;
+      }
+      if (cleanEmail && custEmail === cleanEmail) return true;
+      return false;
+    });
+    if (prior) {
+      return {eligible: false, reason: 'Este cupón aplica únicamente para tu primera compra web.'};
+    }
+    return {eligible: true, codigo: params.codigo.trim().toUpperCase()};
+  }
+  return checkFirstPurchaseCouponSupabase(params);
 }

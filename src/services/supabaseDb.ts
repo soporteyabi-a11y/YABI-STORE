@@ -1062,6 +1062,7 @@ export async function commitSaleSupabase(
       precio: sale.precio,
       qty: sale.qty,
       descuento: sale.desc,
+      cupon_codigo: sale.cuponCodigo || null,
       envio: Number(sale.envio || 0),
       ciudad_destino: sale.ciudadDestino || null,
       distancia_km: sale.distanciaKm !== undefined ? Math.round(sale.distanciaKm) : null,
@@ -1802,4 +1803,44 @@ export async function restoreCompanyBackupSupabase(
   ]);
 
   return {restoredCount, failedCount};
+}
+
+export interface CouponValidationResult {
+  eligible: boolean;
+  reason?: string;
+  codigo?: string;
+  porcentaje?: number;
+  minimo?: number;
+  acumulable?: boolean;
+}
+
+export async function checkFirstPurchaseCouponSupabase(params: {
+  empresaId: string;
+  codigo: string;
+  tel?: string;
+  email?: string;
+}): Promise<CouponValidationResult> {
+  const sb = getClient();
+  const {data, error} = await sb.rpc('verificar_cupon_primera_compra_yabi', {
+    p_empresa_id: params.empresaId,
+    p_codigo: params.codigo.trim().toUpperCase(),
+    p_tel: params.tel?.trim() || null,
+    p_email: params.email?.trim() || null,
+  });
+  if (error) {
+    const msg = error.message || '';
+    if (/verificar_cupon_primera_compra_yabi|function .* does not exist|schema cache/i.test(msg)) {
+      return {eligible: true, codigo: params.codigo.trim().toUpperCase()};
+    }
+    return {eligible: false, reason: 'No se pudo validar el cupón en este momento.'};
+  }
+  const row = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+  return {
+    eligible: Boolean(row.eligible),
+    reason: typeof row.reason === 'string' ? row.reason : undefined,
+    codigo: typeof row.codigo === 'string' ? row.codigo : undefined,
+    porcentaje: typeof row.porcentaje === 'number' ? row.porcentaje : undefined,
+    minimo: typeof row.minimo === 'number' ? row.minimo : undefined,
+    acumulable: typeof row.acumulable === 'boolean' ? row.acumulable : undefined,
+  };
 }

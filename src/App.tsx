@@ -974,6 +974,7 @@ export default function App() {
     items: CartItem[];
     customer: Customer | null;
     discount: number;
+    couponCode?: string;
     shippingCost?: number;
     shippingCity?: string;
     distanciaKm?: number;
@@ -1077,6 +1078,7 @@ export default function App() {
       precio: payload.items[0].product.precio,
       qty: totalQty,
       desc: payload.discount,
+      cuponCodigo: payload.couponCode || undefined,
       envio: envio > 0 ? envio : undefined,
       ciudadDestino: payload.shippingCity || undefined,
       distanciaKm: payload.distanciaKm,

@@ -127,6 +127,7 @@ export interface Sale {
   vendedor?: string;
   notas?: string;
   origen?: 'POS' | 'Tienda Online';
+  cuponCodigo?: string;
   pendingSync?: boolean;
 }
 
@@ -188,6 +189,13 @@ export interface EmpresaShippingConfig {
   tarifaEspecial: number;
   especialAlCobro?: boolean;
   envioGratisDesde?: number;
+  envioGratisSoloCiudadBase?: boolean;
+  cuponActivo?: boolean;
+  cuponCodigo?: string;
+  cuponPorcentaje?: number;
+  cuponMinimo?: number;
+  cuponSoloPrimeraCompra?: boolean;
+  acumularCuponYEnvioGratis?: boolean;
   departamentoTarifas?: Record<string, number>;
 }
 

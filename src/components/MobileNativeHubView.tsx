@@ -825,6 +825,26 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                   </div>
                 </div>
 
+                {(activeShipping.envioGratisDesde || 0) > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                      Cobertura del envío gratis:
+                    </span>
+                    <select
+                      value={activeShipping.envioGratisSoloCiudadBase !== false ? 'local' : 'nacional'}
+                      onChange={(e) =>
+                        updateShipping({
+                          envioGratisSoloCiudadBase: e.target.value === 'local',
+                        })
+                      }
+                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-medium text-slate-900 dark:text-white"
+                    >
+                      <option value="local">Solo en {activeShipping.ciudadBase} (recomendado)</option>
+                      <option value="nacional">Todo el país</option>
+                    </select>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
@@ -978,6 +998,141 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 )}
               </div>
             )}
+
+            {/* First-Purchase Coupon & Promo Rules */}
+            <div className="mt-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    Gancho de primera compra web (Cupón activable)
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Actívalo o desactívalo cuando quieras. Por defecto el cliente solo puede usar un beneficio por compra (cupón o envío gratis).
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateShipping({
+                        cuponActivo: true,
+                        cuponCodigo: activeShipping.cuponCodigo || 'BIENVENIDO10',
+                        cuponPorcentaje: 10,
+                        cuponMinimo: 60000,
+                        cuponSoloPrimeraCompra: true,
+                        acumularCuponYEnvioGratis: false,
+                        envioGratisDesde:
+                          activeShipping.envioGratisDesde && activeShipping.envioGratisDesde > 0
+                            ? activeShipping.envioGratisDesde
+                            : 120000,
+                        envioGratisSoloCiudadBase: true,
+                      })
+                    }
+                    className="h-9 px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs font-semibold hover:bg-sky-500/20 transition-colors"
+                  >
+                    Aplicar recomendado (10% min $60k · envío {activeShipping.ciudadBase} $120k)
+                  </button>
+                  <label className="inline-flex items-center gap-2 px-3 h-9 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(activeShipping.cuponActivo)}
+                      onChange={(e) => updateShipping({cuponActivo: e.target.checked})}
+                      className="w-4 h-4 accent-[#00C8FF]"
+                    />
+                    {activeShipping.cuponActivo ? 'Cupón Activo' : 'Cupón Inactivo'}
+                  </label>
+                </div>
+              </div>
+
+              {activeShipping.cuponActivo && (
+                <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        Código del cupón
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={activeShipping.cuponCodigo || 'BIENVENIDO10'}
+                        onChange={(e) =>
+                          updateShipping({
+                            cuponCodigo: e.target.value.toUpperCase().replace(/\s+/g, ''),
+                          })
+                        }
+                        placeholder="BIENVENIDO10"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm uppercase text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        Descuento (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={activeShipping.cuponPorcentaje ?? 10}
+                        onChange={(e) =>
+                          updateShipping({
+                            cuponPorcentaje: Math.min(50, Math.max(1, Number(e.target.value) || 1)),
+                          })
+                        }
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        Compra mínima ($ COP)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={5000}
+                        value={activeShipping.cuponMinimo ?? 60000}
+                        onChange={(e) =>
+                          updateShipping({
+                            cuponMinimo: Math.max(0, Number(e.target.value)),
+                          })
+                        }
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-center">
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={activeShipping.cuponSoloPrimeraCompra !== false}
+                        onChange={(e) =>
+                          updateShipping({cuponSoloPrimeraCompra: e.target.checked})
+                        }
+                        className="w-4 h-4 accent-[#00C8FF]"
+                      />
+                      Válido únicamente en la primera compra web (por celular o correo)
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-end">
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 shrink-0">
+                        Beneficio por pedido:
+                      </span>
+                      <select
+                        value={activeShipping.acumularCuponYEnvioGratis ? 'acumular' : 'uno_solo'}
+                        onChange={(e) =>
+                          updateShipping({
+                            acumularCuponYEnvioGratis: e.target.value === 'acumular',
+                          })
+                        }
+                        className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-medium text-slate-900 dark:text-white"
+                      >
+                        <option value="uno_solo">Uno solo por compra (no acumulable con envío gratis)</option>
+                        <option value="acumular">Acumulable con envío gratis</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex items-end sm:col-span-2 lg:col-span-3">

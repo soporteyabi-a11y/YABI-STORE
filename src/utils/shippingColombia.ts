@@ -14,6 +14,7 @@ export interface ShippingQuote {
   zona: 'recoger' | 'local' | 'cercana' | 'media' | 'lejana' | 'especial' | 'personalizada';
   etiqueta: string;
   esGratisPorMonto: boolean;
+  envioGratisDisponibleEnZona: boolean;
   alCobro: boolean;
   ciudadNormalizada: string;
   departamentoNormalizado: string;
@@ -30,6 +31,13 @@ export const DEFAULT_SHIPPING_CONFIG: EmpresaShippingConfig = {
   tarifaEspecial: 35000,
   especialAlCobro: false,
   envioGratisDesde: 0,
+  envioGratisSoloCiudadBase: true,
+  cuponActivo: false,
+  cuponCodigo: 'BIENVENIDO10',
+  cuponPorcentaje: 10,
+  cuponMinimo: 60000,
+  cuponSoloPrimeraCompra: true,
+  acumularCuponYEnvioGratis: false,
   departamentoTarifas: {},
 };
 
@@ -253,6 +261,21 @@ export function resolveShippingConfig(empresa?: EmpresaConfig): EmpresaShippingC
     ),
     especialAlCobro: Boolean(raw?.especialAlCobro),
     envioGratisDesde: Math.max(0, Number(raw?.envioGratisDesde ?? 0)),
+    envioGratisSoloCiudadBase: raw?.envioGratisSoloCiudadBase !== false,
+    cuponActivo: Boolean(raw?.cuponActivo),
+    cuponCodigo:
+      (raw?.cuponCodigo && raw.cuponCodigo.trim().toUpperCase()) ||
+      DEFAULT_SHIPPING_CONFIG.cuponCodigo,
+    cuponPorcentaje: Math.min(
+      50,
+      Math.max(0, Number(raw?.cuponPorcentaje ?? DEFAULT_SHIPPING_CONFIG.cuponPorcentaje))
+    ),
+    cuponMinimo: Math.max(
+      0,
+      Number(raw?.cuponMinimo ?? DEFAULT_SHIPPING_CONFIG.cuponMinimo)
+    ),
+    cuponSoloPrimeraCompra: raw?.cuponSoloPrimeraCompra !== false,
+    acumularCuponYEnvioGratis: Boolean(raw?.acumularCuponYEnvioGratis),
     departamentoTarifas: raw?.departamentoTarifas || {},
   };
 }
@@ -270,8 +293,16 @@ export function calculateShippingQuote(params: {
   destinationCity?: string;
   destinationDepartment?: string;
   empresa?: EmpresaConfig;
+  skipFreeShipping?: boolean;
 }): ShippingQuote {
-  const {subtotal, deliveryType, destinationCity, destinationDepartment, empresa} = params;
+  const {
+    subtotal,
+    deliveryType,
+    destinationCity,
+    destinationDepartment,
+    empresa,
+    skipFreeShipping = false,
+  } = params;
 
   if (deliveryType === 'Recoger en tienda física') {
     return {
@@ -280,6 +311,7 @@ export function calculateShippingQuote(params: {
       zona: 'recoger',
       etiqueta: 'Retiro en tienda física',
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona: false,
       alCobro: false,
       ciudadNormalizada: empresa?.ciudad || 'Tienda física',
       departamentoNormalizado: '',
@@ -294,6 +326,7 @@ export function calculateShippingQuote(params: {
       zona: 'local',
       etiqueta: 'Envío coordinado sin cargo en pedido',
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona: false,
       alCobro: false,
       ciudadNormalizada: destinationCity?.trim() || cfg.ciudadBase,
       departamentoNormalizado: destinationDepartment?.trim() || '',
@@ -323,16 +356,23 @@ export function calculateShippingQuote(params: {
     : 350;
 
   const envioGratisDesde = Number(cfg.envioGratisDesde || 0);
-  if (envioGratisDesde > 0 && subtotal >= envioGratisDesde) {
+  const soloCiudadBase = cfg.envioGratisSoloCiudadBase !== false;
+  const envioGratisDisponibleEnZona =
+    envioGratisDesde > 0 && (!soloCiudadBase || isLocal);
+
+  if (!skipFreeShipping && envioGratisDisponibleEnZona && subtotal >= envioGratisDesde) {
     return {
       costoEnvio: 0,
       distanciaKm,
       zona: isLocal ? 'local' : 'media',
-      etiqueta: `Envío gratis (compras desde $${envioGratisDesde.toLocaleString('es-CO')})`,
+      etiqueta: isLocal
+        ? `Envío gratis en ${originEntry.ciudad} (desde $${envioGratisDesde.toLocaleString('es-CO')})`
+        : `Envío gratis (compras desde $${envioGratisDesde.toLocaleString('es-CO')})`,
       esGratisPorMonto: true,
+      envioGratisDisponibleEnZona: true,
       alCobro: false,
-      ciudadNormalizada,
-      departamentoNormalizado,
+      ciudadNormalizada: isLocal ? originEntry.ciudad : ciudadNormalizada,
+      departamentoNormalizado: isLocal ? originEntry.departamento : departamentoNormalizado,
     };
   }
 
@@ -343,6 +383,7 @@ export function calculateShippingQuote(params: {
       zona: 'local',
       etiqueta: `Domicilio en ${originEntry.ciudad}`,
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona,
       alCobro: false,
       ciudadNormalizada: originEntry.ciudad,
       departamentoNormalizado: originEntry.departamento,
@@ -369,6 +410,7 @@ export function calculateShippingQuote(params: {
       zona: 'personalizada',
       etiqueta: `Envío a ${ciudadNormalizada} (${departamentoNormalizado} · tarifa zona)`,
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona,
       alCobro: false,
       ciudadNormalizada,
       departamentoNormalizado,
@@ -383,6 +425,7 @@ export function calculateShippingQuote(params: {
         zona: 'especial',
         etiqueta: `Trayecto especial a ${ciudadNormalizada} (${distanciaKm} km) · Flete al cobro`,
         esGratisPorMonto: false,
+        envioGratisDisponibleEnZona,
         alCobro: true,
         ciudadNormalizada,
         departamentoNormalizado,
@@ -394,6 +437,7 @@ export function calculateShippingQuote(params: {
       zona: 'especial',
       etiqueta: `Trayecto especial a ${ciudadNormalizada} (~${distanciaKm} km)`,
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona,
       alCobro: false,
       ciudadNormalizada,
       departamentoNormalizado,
@@ -407,6 +451,7 @@ export function calculateShippingQuote(params: {
       zona: 'cercana',
       etiqueta: `Envío regional a ${ciudadNormalizada} (~${distanciaKm} km)`,
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona,
       alCobro: false,
       ciudadNormalizada,
       departamentoNormalizado,
@@ -420,6 +465,7 @@ export function calculateShippingQuote(params: {
       zona: 'media',
       etiqueta: `Envío nacional a ${ciudadNormalizada} (~${distanciaKm} km)`,
       esGratisPorMonto: false,
+      envioGratisDisponibleEnZona,
       alCobro: false,
       ciudadNormalizada,
       departamentoNormalizado,
@@ -432,6 +478,7 @@ export function calculateShippingQuote(params: {
     zona: 'lejana',
     etiqueta: `Envío nacional larga distancia a ${ciudadNormalizada} (~${distanciaKm} km)`,
     esGratisPorMonto: false,
+    envioGratisDisponibleEnZona,
     alCobro: false,
     ciudadNormalizada,
     departamentoNormalizado,

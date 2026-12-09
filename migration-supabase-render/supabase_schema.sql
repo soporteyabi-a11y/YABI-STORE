@@ -302,6 +302,20 @@ DECLARE
   v_envio NUMERIC := 0;
   v_ciudad_destino TEXT := NULLIF(trim(COALESCE(p_venta->>'ciudad_destino', '')), '');
   v_distancia_km INTEGER := CASE WHEN COALESCE(p_venta->>'distancia_km', '') ~ '^\d+$' THEN (p_venta->>'distancia_km')::integer ELSE NULL END;
+  v_cupon_codigo_req TEXT := upper(NULLIF(trim(COALESCE(p_venta->>'cupon_codigo', '')), ''));
+  v_cupon_activo BOOLEAN := false;
+  v_cupon_codigo_cfg TEXT := '';
+  v_cupon_pct NUMERIC := 0;
+  v_cupon_min NUMERIC := 0;
+  v_cupon_solo_primera BOOLEAN := true;
+  v_acumular_promo BOOLEAN := false;
+  v_solo_ciudad_base BOOLEAN := true;
+  v_is_ciudad_base BOOLEAN := false;
+  v_ciudad_base_norm TEXT := '';
+  v_ciudad_dest_norm TEXT := '';
+  v_clean_email TEXT := lower(NULLIF(trim(COALESCE(p_venta->>'cliente_email', '')), ''));
+  v_ya_compro BOOLEAN := false;
+  v_envio_gratis_desde NUMERIC := 0;
   v_item_prod_id TEXT;
   v_item_qty INTEGER;
   v_db_prod RECORD;
@@ -397,13 +411,58 @@ BEGIN
       v_first_prod_nombre := v_first_prod_nombre || ' (+' || (jsonb_array_length(v_clean_items) - 1)::text || ')';
     END IF;
 
+    v_ciudad_base_norm := lower(translate(trim(COALESCE(v_shipping_cfg->>'ciudadBase', 'Cali')), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuAEIOUU'));
+    v_ciudad_dest_norm := lower(translate(trim(COALESCE(v_ciudad_destino, v_cliente_ciudad, '')), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuAEIOUU'));
+    v_is_ciudad_base := (COALESCE(v_distancia_km, -1) = 0)
+      OR (v_ciudad_dest_norm <> '' AND (v_ciudad_dest_norm = v_ciudad_base_norm OR v_ciudad_dest_norm LIKE v_ciudad_base_norm || '%'));
+
+    v_cupon_activo := COALESCE((v_shipping_cfg->>'cuponActivo')::boolean, false);
+    v_cupon_codigo_cfg := upper(COALESCE(NULLIF(trim(v_shipping_cfg->>'cuponCodigo'), ''), 'BIENVENIDO10'));
+    v_cupon_pct := LEAST(50, GREATEST(0, COALESCE((v_shipping_cfg->>'cuponPorcentaje')::numeric, 10)));
+    v_cupon_min := GREATEST(0, COALESCE((v_shipping_cfg->>'cuponMinimo')::numeric, 0));
+    v_cupon_solo_primera := COALESCE((v_shipping_cfg->>'cuponSoloPrimeraCompra')::boolean, true);
+    v_acumular_promo := COALESCE((v_shipping_cfg->>'acumularCuponYEnvioGratis')::boolean, false);
+    v_solo_ciudad_base := COALESCE((v_shipping_cfg->>'envioGratisSoloCiudadBase')::boolean, true);
+    v_envio_gratis_desde := GREATEST(0, COALESCE((v_shipping_cfg->>'envioGratisDesde')::numeric, 0));
+
+    IF v_cupon_activo AND v_cupon_codigo_req IS NOT NULL AND v_cupon_codigo_req = v_cupon_codigo_cfg AND v_cupon_pct > 0 THEN
+      IF v_calc_total < v_cupon_min THEN
+        RAISE EXCEPTION 'El cupón % requiere compra mínima de %', v_cupon_codigo_cfg, v_cupon_min;
+      END IF;
+      IF v_cupon_solo_primera THEN
+        IF length(v_tel_digits) < 7 AND v_clean_email IS NULL THEN
+          RAISE EXCEPTION 'Ingresa tu celular o correo para validar tu primera compra con cupón';
+        END IF;
+        SELECT EXISTS (
+          SELECT 1
+          FROM public.ventas v
+          LEFT JOIN public.clientes c ON c.id = v.cliente_id AND c.empresa_id = v.empresa_id
+          WHERE v.empresa_id = v_empresa_id
+            AND v.estado NOT IN ('Cancelada', 'Devuelta')
+            AND (
+              (length(v_tel_digits) >= 7 AND (
+                (length(v_tel_digits) >= 10 AND right(regexp_replace(COALESCE(c.tel, ''), '\D', '', 'g'), 10) = right(v_tel_digits, 10))
+                OR (length(v_tel_digits) < 10 AND regexp_replace(COALESCE(c.tel, ''), '\D', '', 'g') = v_tel_digits)
+              ))
+              OR (v_clean_email IS NOT NULL AND lower(trim(COALESCE(c.email, ''))) = v_clean_email)
+            )
+        ) INTO v_ya_compro;
+        IF v_ya_compro THEN
+          RAISE EXCEPTION 'El cupón % es válido únicamente en la primera compra web', v_cupon_codigo_cfg;
+        END IF;
+      END IF;
+      v_descuento := ROUND(v_calc_total * (v_cupon_pct / 100.0));
+    END IF;
+
     IF COALESCE(p_venta->>'transportadora', '') = 'Recoger en tienda' THEN
       v_envio := 0;
     ELSIF v_shipping_cfg IS NOT NULL THEN
       IF COALESCE((v_shipping_cfg->>'activo')::boolean, true) IS FALSE THEN
         v_envio := 0;
-      ELSIF COALESCE((v_shipping_cfg->>'envioGratisDesde')::numeric, 0) > 0
-        AND v_calc_total >= (v_shipping_cfg->>'envioGratisDesde')::numeric THEN
+      ELSIF v_envio_gratis_desde > 0
+        AND v_calc_total >= v_envio_gratis_desde
+        AND (NOT v_solo_ciudad_base OR v_is_ciudad_base)
+        AND (v_descuento = 0 OR v_acumular_promo) THEN
         v_envio := 0;
       ELSIF v_envio_req IN (
         COALESCE((v_shipping_cfg->>'domicilioLocal')::numeric, 12000),
@@ -428,7 +487,7 @@ BEGIN
       END IF;
     END IF;
 
-    v_calc_total := v_calc_total + v_envio;
+    v_calc_total := GREATEST(0, v_calc_total - v_descuento) + v_envio;
   END IF;
 
   -- Auto-registrar cliente (si es anónimo, nunca sobrescribir datos de clientes existentes)
@@ -497,7 +556,7 @@ BEGIN
       v_clean_items,
       v_first_precio,
       GREATEST(1, v_total_qty),
-      0,
+      v_descuento,
       v_envio,
       v_ciudad_destino,
       v_distancia_km,
@@ -1271,6 +1330,91 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.actualizar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.verificar_cupon_primera_compra_yabi(
+  p_empresa_id TEXT,
+  p_codigo TEXT,
+  p_tel TEXT DEFAULT NULL,
+  p_email TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_empresa_activa BOOLEAN;
+  v_shipping_cfg JSONB;
+  v_cupon_activo BOOLEAN;
+  v_cupon_codigo TEXT;
+  v_cupon_pct NUMERIC;
+  v_cupon_min NUMERIC;
+  v_solo_primera BOOLEAN;
+  v_acumular BOOLEAN;
+  v_codigo_req TEXT := upper(NULLIF(trim(COALESCE(p_codigo, '')), ''));
+  v_tel_digits TEXT := regexp_replace(COALESCE(p_tel, ''), '\D', '', 'g');
+  v_clean_email TEXT := lower(NULLIF(trim(COALESCE(p_email, '')), ''));
+  v_ya_compro BOOLEAN := false;
+BEGIN
+  SELECT activa, shipping_config INTO v_empresa_activa, v_shipping_cfg
+  FROM public.empresas
+  WHERE id = p_empresa_id;
+
+  IF NOT FOUND OR v_empresa_activa IS NOT TRUE THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'Tienda no disponible.');
+  END IF;
+
+  v_cupon_activo := COALESCE((v_shipping_cfg->>'cuponActivo')::boolean, false);
+  v_cupon_codigo := upper(COALESCE(NULLIF(trim(v_shipping_cfg->>'cuponCodigo'), ''), 'BIENVENIDO10'));
+  v_cupon_pct := LEAST(50, GREATEST(0, COALESCE((v_shipping_cfg->>'cuponPorcentaje')::numeric, 10)));
+  v_cupon_min := GREATEST(0, COALESCE((v_shipping_cfg->>'cuponMinimo')::numeric, 0));
+  v_solo_primera := COALESCE((v_shipping_cfg->>'cuponSoloPrimeraCompra')::boolean, true);
+  v_acumular := COALESCE((v_shipping_cfg->>'acumularCuponYEnvioGratis')::boolean, false);
+
+  IF NOT v_cupon_activo OR v_cupon_pct <= 0 THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'Esta tienda no tiene cupones activos en este momento.');
+  END IF;
+
+  IF v_codigo_req IS NULL OR v_codigo_req <> v_cupon_codigo THEN
+    RETURN jsonb_build_object('eligible', false, 'reason', 'Código de cupón inválido.');
+  END IF;
+
+  IF v_solo_primera THEN
+    IF length(v_tel_digits) < 7 AND v_clean_email IS NULL THEN
+      RETURN jsonb_build_object('eligible', false, 'reason', 'Ingresa primero tu celular o correo para validar tu primera compra.');
+    END IF;
+
+    SELECT EXISTS (
+      SELECT 1
+      FROM public.ventas v
+      LEFT JOIN public.clientes c ON c.id = v.cliente_id AND c.empresa_id = v.empresa_id
+      WHERE v.empresa_id = p_empresa_id
+        AND v.estado NOT IN ('Cancelada', 'Devuelta')
+        AND (
+          (length(v_tel_digits) >= 7 AND (
+            (length(v_tel_digits) >= 10 AND right(regexp_replace(COALESCE(c.tel, ''), '\D', '', 'g'), 10) = right(v_tel_digits, 10))
+            OR (length(v_tel_digits) < 10 AND regexp_replace(COALESCE(c.tel, ''), '\D', '', 'g') = v_tel_digits)
+          ))
+          OR (v_clean_email IS NOT NULL AND lower(trim(COALESCE(c.email, ''))) = v_clean_email)
+        )
+    ) INTO v_ya_compro;
+
+    IF v_ya_compro THEN
+      RETURN jsonb_build_object('eligible', false, 'reason', 'Este cupón aplica únicamente para tu primera compra web.');
+    END IF;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'eligible', true,
+    'codigo', v_cupon_codigo,
+    'porcentaje', v_cupon_pct,
+    'minimo', v_cupon_min,
+    'acumulable', v_acumular
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.verificar_cupon_primera_compra_yabi(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 
 -- ============================================================================
 -- Row Level Security (RLS) Multi-Empresa
