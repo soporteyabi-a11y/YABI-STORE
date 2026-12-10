@@ -713,18 +713,74 @@ export async function askEcosystemAgent(params: {
     snapshot,
   });
 
-  let resp = await fetch('/api/ai-ecosystem', {method: 'POST', headers, body});
-  if ((resp.status === 404 || resp.status === 405) && renderApiUrl) {
-    resp = await fetch(`${renderApiUrl}/api/ai-ecosystem`, {
-      method: 'POST',
-      headers,
-      body,
-    });
+  let localResp: Response | null = null;
+  let localIsJson = false;
+  let shouldFallback = false;
+
+  try {
+    localResp = await fetch('/api/ai-ecosystem', {method: 'POST', headers, body});
+    const localCt = localResp.headers.get('content-type') || '';
+    localIsJson = localCt.includes('application/json');
+    if (
+      !localIsJson ||
+      localResp.status === 404 ||
+      localResp.status === 405 ||
+      localResp.status === 502 ||
+      localResp.status === 503
+    ) {
+      shouldFallback = true;
+    }
+  } catch {
+    shouldFallback = true;
+  }
+
+  let resp: Response | null = localResp;
+  if (shouldFallback && renderApiUrl) {
+    try {
+      const remoteResp = await fetch(`${renderApiUrl}/api/ai-ecosystem`, {
+        method: 'POST',
+        headers,
+        body,
+      });
+      const remoteCt = remoteResp.headers.get('content-type') || '';
+      if (remoteCt.includes('application/json')) {
+        resp = remoteResp;
+      } else if (!localIsJson) {
+        if (remoteResp.status === 404) {
+          throw new Error(
+            `El backend en Render (${renderApiUrl}) aún no tiene la ruta /api/ai-ecosystem (código 404). Sube y redespliega server.mjs actualizado.`
+          );
+        }
+        throw new Error(
+          `El backend en Render (${renderApiUrl}) respondió formato inesperado (código ${remoteResp.status}).`
+        );
+      }
+    } catch (remoteErr) {
+      if (!localIsJson) {
+        if (remoteErr instanceof Error && remoteErr.message.includes('Render')) {
+          throw remoteErr;
+        }
+        const originHint =
+          typeof window !== 'undefined' ? window.location.origin : 'este dominio';
+        throw new Error(
+          `No se pudo conectar con el backend IA en Render (${renderApiUrl}). Verifica que el servicio esté activo y ALLOWED_ORIGIN incluya ${originHint}.`
+        );
+      }
+    }
+  }
+
+  if (!resp) {
+    throw new Error('No se pudo establecer conexión con el servidor IA.');
   }
 
   const contentType = resp.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
-    throw new Error(`Error del servidor IA (código ${resp.status}).`);
+    if (!renderApiUrl) {
+      throw new Error(
+        `El frontend estático respondió HTML en lugar de JSON (código ${resp.status}). Configura VITE_RENDER_API_URL apuntando a tu servicio backend de Render.`
+      );
+    }
+    throw new Error(`Error del servidor IA: respuesta no JSON (código ${resp.status}).`);
   }
   const data = (await resp.json()) as Partial<AskEcosystemResponse> & {error?: string};
   if (!resp.ok) {

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import express, {type Request, type Response} from 'express';
+import express, {type NextFunction, type Request, type Response} from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -956,6 +956,19 @@ app.get('/.well-known/ard.json', (_req: Request, res: Response, next) => {
     return;
   }
   next();
+});
+
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({error: 'Ruta de API no encontrada.'});
+});
+
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (req.path.startsWith('/api')) {
+    const msg = err instanceof Error ? err.message : 'Error interno del servidor API';
+    res.status(500).json({error: msg});
+    return;
+  }
+  next(err);
 });
 
 async function startServer() {

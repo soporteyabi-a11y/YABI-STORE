@@ -900,6 +900,15 @@ app.post('/api/ai-ecosystem/cron', (req, res) => {
   return res.json({ok: true, ranAt: new Date().toISOString()});
 });
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({error: 'Ruta de API no encontrada en Render.'});
+});
+
+app.use((err, _req, res, _next) => {
+  const status = /CORS/i.test(err?.message || '') ? 403 : 500;
+  res.status(status).json({error: err?.message || 'Error interno del servidor'});
+});
+
 app.listen(port, '0.0.0.0', () => {
   console.log(`YA'BI Store Render API escuchando en puerto ${port}`);
 });

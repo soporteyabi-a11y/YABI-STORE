@@ -125,20 +125,65 @@ export async function askAiAgent(payload: AiAgentRequest): Promise<AiAgentRespon
     }
   }
 
-  let response = await postAiEndpoint('/api/ai-agent', payload, bearerToken);
+  let localResp: Response | null = null;
+  let localIsJson = false;
+  let shouldFallback = false;
 
-  if ((response.status === 404 || response.status === 405) && renderApiUrl) {
-    response = await postAiEndpoint(`${renderApiUrl}/api/ai-agent`, payload, bearerToken);
+  try {
+    localResp = await postAiEndpoint('/api/ai-agent', payload, bearerToken);
+    const localCt = localResp.headers.get('content-type') || '';
+    localIsJson = localCt.includes('application/json');
+    if (
+      !localIsJson ||
+      localResp.status === 404 ||
+      localResp.status === 405 ||
+      localResp.status === 502 ||
+      localResp.status === 503
+    ) {
+      shouldFallback = true;
+    }
+  } catch {
+    shouldFallback = true;
+  }
+
+  let response: Response | null = localResp;
+  if (shouldFallback && renderApiUrl) {
+    try {
+      const remoteResp = await postAiEndpoint(`${renderApiUrl}/api/ai-agent`, payload, bearerToken);
+      const remoteCt = remoteResp.headers.get('content-type') || '';
+      if (remoteCt.includes('application/json')) {
+        response = remoteResp;
+      } else if (!localIsJson) {
+        throw new Error(
+          `El backend en Render (${renderApiUrl}) respondió formato inesperado en /api/ai-agent (código ${remoteResp.status}).`
+        );
+      }
+    } catch (remoteErr) {
+      if (!localIsJson) {
+        if (remoteErr instanceof Error && remoteErr.message.includes('Render')) {
+          throw remoteErr;
+        }
+        throw new Error(
+          `No se pudo contactar al backend IA en Render (${renderApiUrl}). Verifica CORS y estado del servicio.`
+        );
+      }
+    }
+  }
+
+  if (!response) {
+    throw new Error('No se pudo contactar al servicio de IA.');
   }
 
   const contentType = response.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
-    if (!response.ok) {
+    if (!renderApiUrl) {
       throw new Error(
-        `No se pudo contactar al servicio de IA (código ${response.status}).`
+        `El frontend estático devolvió HTML en lugar de JSON (código ${response.status}). Configura VITE_RENDER_API_URL.`
       );
     }
-    throw new Error('Respuesta inesperada del servidor de IA.');
+    throw new Error(
+      `Respuesta inesperada del servidor de IA (código ${response.status}).`
+    );
   }
 
   const data = (await response.json()) as Partial<AiAgentResponse> & {error?: string};
