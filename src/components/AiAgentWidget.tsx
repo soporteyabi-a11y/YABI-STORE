@@ -38,6 +38,7 @@ interface AiAgentWidgetProps {
   adminContext?: AdminAiContext;
   products?: Product[];
   onAddToCart?: (product: Product) => void;
+  onOpenAiCenter?: () => void;
   onNotify?: (msg: string, tone?: 'success' | 'info' | 'error') => void;
   hasFloatingWhatsapp?: boolean;
   hidden?: boolean;
@@ -45,9 +46,9 @@ interface AiAgentWidgetProps {
 
 const STOREFRONT_QUICK_PROMPTS = [
   '¿Qué productos me recomiendas?',
+  'Compara dos productos disponibles de la tienda',
   '¿Cuánto vale el envío y desde cuánto es gratis?',
   '¿Tienen cupón de descuento activo?',
-  '¿Qué medios de pago aceptan?',
 ];
 
 const ADMIN_QUICK_PROMPTS = [
@@ -64,6 +65,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
   adminContext,
   products = [],
   onAddToCart,
+  onOpenAiCenter,
   onNotify,
   hasFloatingWhatsapp = false,
   hidden = false,
@@ -250,17 +252,29 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                   {mode === 'storefront'
-                    ? `Asistente · ${empresaNombre}`
+                    ? `Vendedor Virtual · ${empresaNombre}`
                     : `Copiloto IA · ${empresaNombre}`}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {mode === 'storefront'
-                    ? 'Catálogo en vivo, envíos y cupones'
+                    ? 'Atención 24/7 · Catálogo real, envíos y cupones'
                     : 'Operación, flujo neto y textos comerciales'}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              {mode === 'admin' && onOpenAiCenter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenAiCenter();
+                  }}
+                  className="h-7 px-2 rounded-lg border border-sky-500/35 bg-sky-500/10 text-[10px] font-bold text-sky-700 dark:text-[#00C8FF] whitespace-nowrap"
+                >
+                  Centro IA
+                </button>
+              )}
               {messages.length > 0 && (
                 <button
                   type="button"

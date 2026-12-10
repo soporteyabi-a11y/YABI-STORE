@@ -9,6 +9,7 @@ import {
   Check,
   ChevronDown,
   Clock,
+  Cpu,
   CreditCard,
   Download,
   Headphones,
@@ -40,6 +41,11 @@ import {StorefrontView} from './components/StorefrontView';
 import {useOnlineStatus, usePWAInstall} from './hooks/usePWAInstall';
 import type {AdminAiContext} from './services/aiAgent';
 
+const AiControlCenterView = lazy(() =>
+  import('./components/AiControlCenterView').then((m) => ({
+    default: m.AiControlCenterView,
+  }))
+);
 const AuthModal = lazy(() =>
   import('./components/AuthModal').then((m) => ({default: m.AuthModal}))
 );
@@ -142,6 +148,7 @@ import {
   DEV_PREVIEW_TICKETS,
 } from './data/devPreviewSeed';
 import type {
+  AiPendingAction,
   AppTab,
   CartItem,
   Customer,
@@ -230,6 +237,7 @@ const SIDEBAR_ITEMS: NavEntry[] = [
   {id: 'subscription', label: 'Mi Suscripción', mobileLabel: 'Plan', icon: CreditCard, group: 'OPERACIÓN'},
   {id: 'config', label: 'Configuración', mobileLabel: 'Ajustes', icon: Settings, group: 'OPERACIÓN'},
   {id: 'support', label: 'Soporte', mobileLabel: 'Soporte', icon: Headphones, group: 'OPERACIÓN'},
+  {id: 'ai_center', label: 'Centro de IA', mobileLabel: 'IA', icon: Cpu, group: 'OPERACIÓN'},
 ];
 
 const SIDEBAR_GROUPS: NavEntry['group'][] = ['PRINCIPAL', 'GESTIÓN', 'COMERCIAL', 'OPERACIÓN'];
@@ -1641,6 +1649,103 @@ export default function App() {
       }
     }
     notify(`Orden ${purchase.orden} creada`, 'success');
+  };
+
+  const handleExecuteApprovedAiAction = async (
+    action: AiPendingAction
+  ): Promise<string> => {
+    const canApprove =
+      !userProfile ||
+      userProfile.rol === 'superadmin' ||
+      userProfile.rol === 'admin';
+    if (!canApprove) {
+      throw new Error(
+        'Solo administradores o el propietario pueden aprobar y ejecutar operaciones sensibles.'
+      );
+    }
+
+    const numVal = Number(action.payload?.numericValue || 0);
+    const noteVal =
+      typeof action.payload?.textNote === 'string' ? action.payload.textNote : '';
+
+    if (action.actionType === 'update_product_price') {
+      const target = products.find((p) => p.id === action.targetId);
+      if (!target) throw new Error('Producto objetivo no encontrado en el catálogo.');
+      if (!Number.isFinite(numVal) || numVal <= 0) {
+        throw new Error('El nuevo precio sugerido debe ser mayor a $0.');
+      }
+      await handleSaveProduct({...target, precio: Math.round(numVal)});
+      return `Precio de ${target.nombre} actualizado a ${formatCOP(Math.round(numVal))}.`;
+    }
+
+    if (action.actionType === 'adjust_product_stock') {
+      const target = products.find((p) => p.id === action.targetId);
+      if (!target) throw new Error('Producto objetivo no encontrado en inventario.');
+      const nextStock = Math.max(0, Math.round(numVal));
+      await handleSaveProduct({...target, stock: nextStock});
+      return `Stock de ${target.nombre} ajustado a ${nextStock} unidades.`;
+    }
+
+    if (
+      action.actionType === 'confirm_sale_payment' ||
+      action.actionType === 'cancel_sale' ||
+      action.actionType === 'mark_sale_returned'
+    ) {
+      const targetSale = sales.find((s) => s.id === action.targetId);
+      if (!targetSale) throw new Error('Orden objetivo no encontrada en Ventas.');
+      const nextEstado =
+        action.actionType === 'confirm_sale_payment'
+          ? 'Pagada'
+          : action.actionType === 'cancel_sale'
+          ? 'Cancelada'
+          : 'Devuelta';
+      await handleUpdateSale(
+        {
+          ...targetSale,
+          estado: nextEstado,
+          motivoDevolucion:
+            nextEstado === 'Devuelta' || nextEstado === 'Cancelada'
+              ? noteVal || 'Autorizado desde Centro de IA'
+              : targetSale.motivoDevolucion,
+        },
+        {
+          restock: nextEstado === 'Cancelada' || nextEstado === 'Devuelta',
+          motivo: noteVal || 'Autorizado desde Centro de IA',
+        }
+      );
+      return `Orden ${targetSale.orden} actualizada a estado ${nextEstado}.`;
+    }
+
+    if (action.actionType === 'create_purchase_draft') {
+      const targetProd = products.find((p) => p.id === action.targetId) || products[0];
+      if (!targetProd) {
+        throw new Error('No hay producto base para crear la orden de compra.');
+      }
+      const qty = Math.max(1, Math.round(numVal || targetProd.minStock * 2 || 5));
+      const newOrder: Purchase = {
+        id: genId('OC'),
+        orden: `OC-IA-${String(Date.now()).slice(-4)}`,
+        proveedor: targetProd.proveedor || suppliers[0]?.empresa || 'Proveedor General',
+        productoId: targetProd.id,
+        producto: targetProd.nombre,
+        qty,
+        costo: Number(targetProd.costo || 0),
+        total: Number(targetProd.costo || 0) * qty,
+        fecha: todayISO(),
+        estado: 'Pendiente',
+        notas: noteVal || 'Reposición sugerida por Inventario Inteligente IA',
+      };
+      await handleCreatePurchase(newOrder);
+      return `Borrador de compra ${newOrder.orden} creado (${qty} ud de ${targetProd.nombre}).`;
+    }
+
+    if (action.actionType === 'launch_promo_campaign') {
+      return `Campaña aprobada lista para difusión manual: ${
+        noteVal || action.title
+      }`;
+    }
+
+    throw new Error('Tipo de operación no soportada.');
   };
 
   const handleReceivePurchase = async (purchase: Purchase) => {
@@ -3152,6 +3257,7 @@ export default function App() {
                   mode="admin"
                   empresaNombre={empresa.nombre}
                   adminContext={adminAiContext}
+                  onOpenAiCenter={() => setActiveTab('ai_center')}
                   onNotify={notify}
                 />
               </>
@@ -3477,6 +3583,20 @@ export default function App() {
                   userProfile={userProfile}
                   tickets={tickets}
                   onCreateTicket={handleCreateTicket}
+                />
+              )}
+              {activeTab === 'ai_center' && (
+                <AiControlCenterView
+                  empresa={empresa}
+                  products={products}
+                  sales={sales}
+                  purchases={purchases}
+                  customers={customers}
+                  tickets={tickets}
+                  reviews={reviews}
+                  userProfile={userProfile}
+                  onExecuteApprovedAction={handleExecuteApprovedAiAction}
+                  onNotify={notify}
                 />
               )}
               {activeTab === 'storefront' &&

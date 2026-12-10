@@ -679,6 +679,227 @@ app.post('/api/ai-agent', async (req, res) => {
   }
 });
 
+app.post('/api/ai-ecosystem', async (req, res) => {
+  try {
+    if (!aiClientRender) {
+      return res.status(503).json({
+        error: 'Agrega la variable GEMINI_API_KEY en Render para activar el Ecosistema IA.',
+      });
+    }
+
+    let actor = {uid: 'local-operator', email: 'operador@render', rol: 'superadmin', empresaId: ''};
+    if (supabaseAdmin) {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!token) {
+        return res.status(401).json({error: 'Inicia sesión para usar el Ecosistema IA.'});
+      }
+      const {data: authData, error: authErr} = await supabaseAdmin.auth.getUser(token);
+      if (authErr || !authData.user) {
+        return res.status(401).json({error: 'Sesión inválida para usar el Ecosistema IA.'});
+      }
+      const {data: prof} = await supabaseAdmin
+        .from('usuarios')
+        .select('rol, empresa_id, email')
+        .eq('uid', authData.user.id)
+        .maybeSingle();
+      actor = {
+        uid: authData.user.id,
+        email: prof?.email || authData.user.email || '',
+        rol: prof?.rol || 'vendedor',
+        empresaId: prof?.empresa_id || '',
+      };
+    }
+
+    const body = req.body || {};
+    const validAgents = new Set(['director','vendedor','inventario','pedidos','comercial','marketing','seguridad']);
+    const agentId = validAgents.has(body.agentId) ? body.agentId : 'director';
+    const message = sanitizeAiStr(body.message, 1500);
+    if (!message) {
+      return res.status(400).json({error: 'Instrucción requerida.'});
+    }
+
+    const snapshot = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : {};
+    const targetEmp = sanitizeAiStr(snapshot.empresaId || '', 32);
+    if (actor.rol !== 'superadmin' && actor.empresaId && targetEmp && actor.empresaId !== targetEmp) {
+      return res.status(403).json({error: 'No autorizado para consultar otra empresa.'});
+    }
+
+    const policy = body.policy && typeof body.policy === 'object' ? body.policy : {};
+    if (policy.enabled === false) {
+      return res.status(403).json({error: `El agente "${agentId}" está deshabilitado por política.`});
+    }
+
+    const policyLevel = Math.min(3, Math.max(1, Math.round(sanitizeAiNum(policy.maxPermissionLevel || 3))));
+    const roleCap = actor.rol === 'superadmin' || actor.rol === 'admin' ? 3 : 2;
+    const effectiveLevel = Math.min(policyLevel, roleCap);
+
+    const outOfStock = Array.isArray(snapshot.outOfStockProducts) ? snapshot.outOfStockProducts.slice(0, 15) : [];
+    const lowStock = Array.isArray(snapshot.lowStockProducts) ? snapshot.lowStockProducts.slice(0, 15) : [];
+    const slowMoving = Array.isArray(snapshot.slowMovingProducts) ? snapshot.slowMovingProducts.slice(0, 12) : [];
+    const topSelling = Array.isArray(snapshot.topSellingProducts) ? snapshot.topSellingProducts.slice(0, 12) : [];
+    const pendingOrders = Array.isArray(snapshot.pendingOrders) ? snapshot.pendingOrders.slice(0, 15) : [];
+    const alerts = Array.isArray(snapshot.detectedAlerts) ? snapshot.detectedAlerts.slice(0, 12) : [];
+
+    const systemInstruction = [
+      `Eres ${agentId === 'director' ? "el DIRECTOR DE IA YA'BI (coordinador de los 6 agentes)" : `el agente especializado "${agentId}"`} de "${sanitizeAiStr(snapshot.empresaNombre || "YA'BI Store", 80)}".`,
+      `Nivel máximo de permiso: ${effectiveLevel}. Basa cada cifra en el snapshot real. Distingue ingresos, utilidad bruta (${fmtCopRender(sanitizeAiNum(snapshot.grossProfitCOP))}), utilidad neta (${fmtCopRender(sanitizeAiNum(snapshot.netOperatingProfitCOP))}) y flujo de caja (${fmtCopRender(sanitizeAiNum(snapshot.netCashFlowCOP))}).`,
+      `Nunca modifiques datos directamente; si sugieres una acción Nivel 2/3 y nivel>=2, agrégala en proposedActions (update_product_price, adjust_product_stock, confirm_sale_payment, cancel_sale, mark_sale_returned, create_purchase_draft, launch_promo_campaign).`,
+      `Hoy: ${fmtCopRender(sanitizeAiNum(snapshot.todayRevenueCOP))} (${Math.round(sanitizeAiNum(snapshot.todayOrdersCount))} ord). Mes: ${fmtCopRender(sanitizeAiNum(snapshot.monthRevenueCOP))} (POS ${fmtCopRender(sanitizeAiNum(snapshot.posRevenueCOP))}, Web ${fmtCopRender(sanitizeAiNum(snapshot.webRevenueCOP))}), Compras ${fmtCopRender(sanitizeAiNum(snapshot.purchasesTotalCOP))}, Gastos ${fmtCopRender(sanitizeAiNum(snapshot.operatingExpensesCOP))}.`,
+      `Agotados: ${outOfStock.map((p) => `${sanitizeAiStr(p.nombre, 40)} [ID:${sanitizeAiStr(p.id, 40)}]`).join(', ') || 'Ninguno'}. Stock bajo: ${lowStock.map((p) => `${sanitizeAiStr(p.nombre, 40)} (${p.stock}/${p.minStock})`).join(', ') || 'Ninguno'}.`,
+      `Baja rotación: ${slowMoving.map((p) => sanitizeAiStr(p.nombre, 40)).join(', ') || 'Ninguno'}. Más vendidos: ${topSelling.map((p) => `${sanitizeAiStr(p.nombre, 40)} (${p.unitsSold30d}ud)`).join(', ') || 'Sin datos'}.`,
+      `Pendientes: ${pendingOrders.map((o) => `${sanitizeAiStr(o.orden, 20)} [ID:${sanitizeAiStr(o.id, 40)}] ${fmtCopRender(sanitizeAiNum(o.total))}`).join(', ') || 'Ninguno'}. Alertas: ${alerts.map((a) => sanitizeAiStr(a.title, 70)).join('; ') || 'Ninguna'}.`,
+    ].join('\n');
+
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-10) : [];
+    const history = rawHistory
+      .filter((h) => h && typeof h === 'object')
+      .map((h) => ({role: h.role === 'model' ? 'model' : 'user', text: sanitizeAiStr(h.text, 800)}))
+      .filter((h) => Boolean(h.text));
+
+    const contents = [
+      ...history.map((t) => ({role: t.role, parts: [{text: t.text}]})),
+      {role: 'user', parts: [{text: message}]},
+    ];
+
+    const callEco = (modelName, timeoutMs) =>
+      aiClientRender.models.generateContent({
+        model: modelName,
+        contents,
+        config: {
+          systemInstruction,
+          abortSignal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {type: Type.STRING},
+              delegatedAgents: {type: Type.ARRAY, items: {type: Type.STRING}},
+              copyDraft: {type: Type.STRING},
+              suggestedFollowUps: {type: Type.ARRAY, items: {type: Type.STRING}},
+              proposedActions: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    actionType: {type: Type.STRING},
+                    permissionLevel: {type: Type.INTEGER},
+                    title: {type: Type.STRING},
+                    rationale: {type: Type.STRING},
+                    targetId: {type: Type.STRING},
+                    targetLabel: {type: Type.STRING},
+                    numericValue: {type: Type.NUMBER},
+                    textNote: {type: Type.STRING},
+                  },
+                  required: ['actionType', 'permissionLevel', 'title', 'rationale'],
+                },
+              },
+            },
+            required: ['reply', 'delegatedAgents', 'suggestedFollowUps', 'proposedActions'],
+          },
+        },
+      });
+
+    let response;
+    try {
+      response = await callEco('gemini-4-hydrogen', 14000);
+    } catch (primaryErr) {
+      const msg = primaryErr instanceof Error ? `${primaryErr.name} ${primaryErr.message}` : '';
+      if (/503|UNAVAILABLE|high demand|overloaded|TimeoutError|AbortError|timed out/i.test(msg)) {
+        response = await callEco('gemini-3.5-flash-lite');
+      } else {
+        throw primaryErr;
+      }
+    }
+
+    const parsed = JSON.parse((response.text ?? '{}').trim() || '{}');
+    const validActionTypes = new Set([
+      'update_product_price',
+      'adjust_product_stock',
+      'confirm_sale_payment',
+      'cancel_sale',
+      'mark_sale_returned',
+      'create_purchase_draft',
+      'launch_promo_campaign',
+    ]);
+    const proposedActions =
+      effectiveLevel >= 2 && Array.isArray(parsed.proposedActions)
+        ? parsed.proposedActions
+            .filter((item) => item && typeof item === 'object' && validActionTypes.has(item.actionType))
+            .map((item) => {
+              const isLvl3 = ['update_product_price','adjust_product_stock','confirm_sale_payment','cancel_sale','mark_sale_returned'].includes(item.actionType);
+              return {
+                actionType: item.actionType,
+                permissionLevel: isLvl3 ? 3 : 2,
+                title: sanitizeAiStr(item.title, 110),
+                rationale: sanitizeAiStr(item.rationale, 240),
+                targetId: sanitizeAiStr(item.targetId, 64),
+                targetLabel: sanitizeAiStr(item.targetLabel, 90),
+                payload: {
+                  numericValue: sanitizeAiNum(item.numericValue),
+                  textNote: sanitizeAiStr(item.textNote, 240),
+                },
+              };
+            })
+            .slice(0, 4)
+        : [];
+
+    const usageMeta = response.usageMetadata;
+    const promptTokens = Number(usageMeta?.promptTokenCount || 0);
+    const outputTokens = Number(usageMeta?.candidatesTokenCount || 0);
+    const totalTokens = Number(usageMeta?.totalTokenCount || promptTokens + outputTokens);
+    const estimatedCostUsd = Number((((promptTokens / 1_000_000) * 0.1) + ((outputTokens / 1_000_000) * 0.4)).toFixed(6));
+
+    return res.json({
+      agentId,
+      reply: sanitizeAiStr(parsed.reply, 2500) || 'Consulta procesada.',
+      delegatedAgents: Array.isArray(parsed.delegatedAgents)
+        ? parsed.delegatedAgents.map((a) => sanitizeAiStr(a, 24)).filter((a) => validAgents.has(a) && a !== 'director').slice(0, 6)
+        : [],
+      copyDraft: sanitizeAiStr(parsed.copyDraft, 1800),
+      suggestedFollowUps: Array.isArray(parsed.suggestedFollowUps)
+        ? parsed.suggestedFollowUps.map((q) => sanitizeAiStr(q, 100)).filter(Boolean).slice(0, 3)
+        : [],
+      proposedActions,
+      actor: {uid: actor.uid, email: actor.email, rol: actor.rol},
+      usage: {promptTokens, outputTokens, totalTokens, estimatedCostUsd},
+    });
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : 'Error en Ecosistema IA';
+    const status = /API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(rawMsg)
+      ? 403
+      : /RESOURCE_EXHAUSTED|429/i.test(rawMsg)
+      ? 429
+      : /503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)
+      ? 503
+      : 502;
+    return res.status(status).json({
+      error:
+        status === 429
+          ? 'Límite temporal de consultas alcanzado. Intenta en unos segundos.'
+          : status === 503
+          ? 'El servicio de IA está con alta demanda. Intenta de nuevo en unos segundos.'
+          : status === 403
+          ? 'La clave GEMINI_API_KEY es inválida o no tiene permisos.'
+          : 'No se pudo completar la operación del Ecosistema IA.',
+    });
+  }
+});
+
+app.post('/api/ai-ecosystem/cron', (req, res) => {
+  const configuredSecret = (process.env.CRON_SECRET || '').trim();
+  if (!configuredSecret) {
+    return res.status(503).json({error: 'CRON_SECRET no configurado en Render.'});
+  }
+  const provided = String(req.headers['x-cron-secret'] || '').trim();
+  const bufA = Buffer.from(configuredSecret);
+  const bufB = Buffer.from(provided);
+  if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
+    return res.status(401).json({error: 'Secreto de cron inválido.'});
+  }
+  return res.json({ok: true, ranAt: new Date().toISOString()});
+});
+
 app.listen(port, '0.0.0.0', () => {
   console.log(`YA'BI Store Render API escuchando en puerto ${port}`);
 });

@@ -14,6 +14,7 @@ export type AppTab =
   | 'config'
   | 'reviews'
   | 'support'
+  | 'ai_center'
   | 'storefront';
 
 export type PaymentMethod =
@@ -247,3 +248,124 @@ export interface ToastMessage {
   text: string;
   tone: 'success' | 'info' | 'error';
 }
+
+export type AiAgentId =
+  | 'director'
+  | 'vendedor'
+  | 'inventario'
+  | 'pedidos'
+  | 'comercial'
+  | 'marketing'
+  | 'seguridad';
+
+export type AiPermissionLevel = 1 | 2 | 3;
+
+export type AiPendingActionType =
+  | 'update_product_price'
+  | 'adjust_product_stock'
+  | 'confirm_sale_payment'
+  | 'cancel_sale'
+  | 'mark_sale_returned'
+  | 'create_purchase_draft'
+  | 'launch_promo_campaign';
+
+export interface AiAgentPolicy {
+  id: string;
+  empresaId: string;
+  agentId: AiAgentId;
+  enabled: boolean;
+  maxPermissionLevel: AiPermissionLevel;
+  dailyQueryLimit: number;
+  autoRunEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface AiPendingAction {
+  id: string;
+  empresaId: string;
+  proposedByAgent: AiAgentId;
+  permissionLevel: 2 | 3;
+  actionType: AiPendingActionType;
+  title: string;
+  rationale: string;
+  targetId?: string;
+  targetLabel?: string;
+  payload: Record<string, unknown>;
+  status: 'pendiente' | 'aprobada' | 'rechazada' | 'ejecutada';
+  requestedBy: string;
+  createdAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  executionResult?: string;
+}
+
+export interface AiAuditLog {
+  id: string;
+  empresaId: string;
+  agentId: AiAgentId;
+  permissionLevel: AiPermissionLevel;
+  actorUid: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  summary: string;
+  status: 'ok' | 'blocked' | 'pending_approval' | 'error';
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  createdAt: string;
+}
+
+export interface AiAlert {
+  id: string;
+  empresaId: string;
+  agentId: AiAgentId;
+  severity: 'alta' | 'media' | 'baja';
+  category: 'inventario' | 'pedidos' | 'comercial' | 'seguridad' | 'marketing';
+  title: string;
+  detail: string;
+  metricValue?: string;
+  relatedId?: string;
+  createdAt: string;
+  acknowledged?: boolean;
+}
+
+export interface AiConversationMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+  delegatedAgents?: AiAgentId[];
+  copyDraft?: string;
+  suggestedFollowUps?: string[];
+  proposedActionIds?: string[];
+  createdAt: string;
+}
+
+export interface AiConversationRecord {
+  id: string;
+  empresaId: string;
+  agentId: AiAgentId;
+  title: string;
+  messages: AiConversationMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiAutomationRun {
+  id: string;
+  empresaId: string;
+  taskKey:
+    | 'stock_alerts'
+    | 'daily_sales_brief'
+    | 'pending_orders_check'
+    | 'slow_rotation_scan'
+    | 'security_anomaly_scan';
+  runWindow: string;
+  status: 'ok' | 'skipped_duplicate' | 'error';
+  alertsGenerated: number;
+  summary: string;
+  executedBy: string;
+  createdAt: string;
+}
+
