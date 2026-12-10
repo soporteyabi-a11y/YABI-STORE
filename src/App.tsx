@@ -363,8 +363,14 @@ export default function App() {
   const [publicStoreUnavailable, setPublicStoreUnavailable] = useState(false);
   const seenSalesScopeRef = useRef<string | null>(null);
   const seenSaleIdsRef = useRef<Set<string>>(new Set());
+  const isFlushingOfflineRef = useRef(false);
+  const salesRef = useRef<Sale[]>(sales);
   const notifMenuRef = useRef<HTMLDivElement>(null);
   const empresaMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    salesRef.current = sales;
+  }, [sales]);
 
   useEffect(() => {
     if (!notifMenuOpen && !empresaMenuOpen) return;
@@ -1009,50 +1015,64 @@ export default function App() {
   // Reintento automático de operaciones y ventas guardadas offline al recuperar conexión y sesión
   useEffect(() => {
     if (!isOnline || !userProfile || !isSupabaseConfigured) return;
+    if (isFlushingOfflineRef.current) return;
 
     let cancelled = false;
+    isFlushingOfflineRef.current = true;
+
     (async () => {
-      let totalSynced = 0;
-      const flushedQueue = await flushOfflineQueueCloud();
-      totalSynced += flushedQueue;
-      if (!cancelled) {
-        const remainingCount = await getOfflineQueueCountAsync();
-        setPendingSyncCount(remainingCount);
-      }
+      try {
+        const flushRes = await flushOfflineQueueCloud();
+        let totalSynced = flushRes.syncedCount;
+        const syncedSaleIds = new Set<string>(flushRes.syncedSaleIds);
+        const queuedPendingSaleIds = new Set<string>(flushRes.remainingSaleIds);
 
-      const pendingSales = sales.filter((s) => s.pendingSync);
-      const syncedSaleIds = new Set<string>();
-      for (const sale of pendingSales) {
-        try {
-          const cleanSale: Sale = {...sale, pendingSync: false};
-          await saveSaleCloud(empresa.id, cleanSale);
-          syncedSaleIds.add(sale.id);
-          totalSynced++;
-        } catch {
-          // retry on next online transition
+        if (!cancelled) {
+          const remainingCount = await getOfflineQueueCountAsync();
+          setPendingSyncCount(remainingCount);
         }
-      }
 
-      if (!cancelled && (syncedSaleIds.size > 0 || flushedQueue > 0)) {
-        if (syncedSaleIds.size > 0 || flushedQueue > 0) {
-          setSales((prev) => {
-            const updated = prev.map((s) =>
-              s.pendingSync && (syncedSaleIds.has(s.id) || flushedQueue > 0)
-                ? {...s, pendingSync: false}
-                : s
-            );
-            localStore.saveSales(updated, empresa.id);
-            return updated;
-          });
+        // Solo respalda con saveSaleCloud las ventas pendingSync que NO estén en cola de saveSaleCommit
+        const orphanPendingSales = salesRef.current.filter(
+          (s) => s.pendingSync && !syncedSaleIds.has(s.id) && !queuedPendingSaleIds.has(s.id)
+        );
+        for (const sale of orphanPendingSales) {
+          try {
+            const cleanSale: Sale = {...sale, pendingSync: false};
+            await saveSaleCloud(empresa.id, cleanSale);
+            syncedSaleIds.add(sale.id);
+            totalSynced++;
+          } catch {
+            // retry on next online transition
+          }
         }
-        notify(`${totalSynced} operación(es) offline sincronizada(s) en Supabase`, 'success');
+
+        if (!cancelled && (syncedSaleIds.size > 0 || totalSynced > 0)) {
+          if (syncedSaleIds.size > 0) {
+            setSales((prev) => {
+              let changed = false;
+              const updated = prev.map((s) => {
+                if (s.pendingSync && syncedSaleIds.has(s.id)) {
+                  changed = true;
+                  return {...s, pendingSync: false};
+                }
+                return s;
+              });
+              if (changed) localStore.saveSales(updated, empresa.id);
+              return changed ? updated : prev;
+            });
+          }
+          notify(`${totalSynced} operación(es) offline sincronizada(s) en Supabase`, 'success');
+        }
+      } finally {
+        isFlushingOfflineRef.current = false;
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [isOnline, userProfile, empresa.id, sales, notify]);
+  }, [isOnline, userProfile, empresa.id, pendingSyncCount, notify]);
 
   const appendEmailLog = (entry: Omit<EmailLog, 'id' | 'fecha'>) => {
     const newLog: EmailLog = {
@@ -1063,6 +1083,23 @@ export default function App() {
     const next = [newLog, ...emails].slice(0, 30);
     setEmails(next);
     localStore.saveEmails(next, empresa.id);
+  };
+
+  const nextSequentialCode = (prefix: string, existing: string[], floor: number): string => {
+    const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`^${escaped}(\\d+)$`, 'i');
+    const maxNum = existing.reduce((max, code) => {
+      const m = regex.exec((code || '').trim());
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, floor);
+    return `${prefix}${maxNum + 1}`;
+  };
+
+  const isCloudBusinessRejection = (err: unknown): boolean => {
+    const msg = err instanceof Error ? err.message : String(err || '');
+    return /stock insuficiente|no disponible|suscripci[óo]n pausada|no autorizado|conflicto|cup[óo]n|ya fue recibida|ya fue registrada|requiere|inv[áa]lid|tienda no disponible|carrito debe/i.test(
+      msg
+    );
   };
 
   const handleCompleteSale = async (payload: {
@@ -1092,7 +1129,11 @@ export default function App() {
     const total = Math.max(0, subtotal - payload.discount + envio);
     const costoTotal = payload.items.reduce((sum, i) => sum + i.product.costo * i.qty, 0);
     const totalQty = payload.items.reduce((sum, i) => sum + i.qty, 0);
-    const orderNum = `#${1005 + sales.length}`;
+    const orderNum = nextSequentialCode(
+      '#',
+      sales.map((s) => s.orden),
+      1004
+    );
     const isOnlineOrder = payload.origen === 'Tienda Online';
 
     let resolvedCustomer: Customer | null = payload.customer;
@@ -1207,6 +1248,8 @@ export default function App() {
         }
       : undefined;
 
+    const prevProductsSnapshot = products;
+    const prevSalesSnapshot = sales;
     if ((userProfile || isOnlineOrder) && isOnline && isSupabaseConfigured) {
       if (userProfile && dataSource !== 'cloud') {
         const nextSales = [sale, ...sales];
@@ -1220,7 +1263,16 @@ export default function App() {
       }
       try {
         await commitSaleCloud(empresa.id, sale, updatedStocks, cloudCustomerInfo);
-      } catch {
+      } catch (err: unknown) {
+        if (isCloudBusinessRejection(err)) {
+          setProducts(prevProductsSnapshot);
+          setSales(prevSalesSnapshot);
+          localStore.saveProducts(prevProductsSnapshot, empresa.id);
+          localStore.saveSales(prevSalesSnapshot, empresa.id);
+          const errMsg = err instanceof Error ? err.message : 'No se pudo completar la orden.';
+          notify(errMsg, 'error');
+          throw err instanceof Error ? err : new Error(errMsg);
+        }
         const offlineSale: Sale = {...sale, pendingSync: true};
         const nextSales = [offlineSale, ...sales];
         setProducts(nextProducts);
@@ -1698,6 +1750,14 @@ export default function App() {
           : action.actionType === 'cancel_sale'
           ? 'Cancelada'
           : 'Devuelta';
+      if (action.actionType === 'confirm_sale_payment' && targetSale.estado !== 'Pendiente') {
+        throw new Error(
+          `La orden ${targetSale.orden} está en estado "${targetSale.estado}" y no requiere confirmación de pago.`
+        );
+      }
+      if (targetSale.estado === nextEstado) {
+        throw new Error(`La orden ${targetSale.orden} ya se encuentra en estado ${nextEstado}.`);
+      }
       await handleUpdateSale(
         {
           ...targetSale,
@@ -1723,7 +1783,11 @@ export default function App() {
       const qty = Math.max(1, Math.round(numVal || targetProd.minStock * 2 || 5));
       const newOrder: Purchase = {
         id: genId('OC'),
-        orden: `OC-IA-${String(Date.now()).slice(-4)}`,
+        orden: nextSequentialCode(
+          'OC-',
+          purchases.map((p) => p.orden),
+          201
+        ),
         proveedor: targetProd.proveedor || suppliers[0]?.empresa || 'Proveedor General',
         productoId: targetProd.id,
         producto: targetProd.nombre,
@@ -1749,6 +1813,8 @@ export default function App() {
 
   const handleReceivePurchase = async (purchase: Purchase) => {
     if (purchase.estado === 'Recibida') return;
+    const prevPurchasesSnapshot = purchases;
+    const prevProductsSnapshot = products;
     const targetProd = products.find((p) => p.id === purchase.productoId);
     const newStock = (targetProd?.stock || 0) + purchase.qty;
 
@@ -1767,7 +1833,18 @@ export default function App() {
       if (isOnline) {
         try {
           await receivePurchaseCloud(empresa.id, purchase.id, purchase.productoId, newStock);
-        } catch {
+        } catch (err: unknown) {
+          if (isCloudBusinessRejection(err)) {
+            setPurchases(prevPurchasesSnapshot);
+            setProducts(prevProductsSnapshot);
+            localStore.savePurchases(prevPurchasesSnapshot, empresa.id);
+            localStore.saveProducts(prevProductsSnapshot, empresa.id);
+            notify(
+              err instanceof Error ? err.message : 'No se pudo recibir la orden en la nube.',
+              'error'
+            );
+            return;
+          }
           const queue = localStore.enqueueOfflineOp({
             id: genId('OP'),
             empresaId: empresa.id,

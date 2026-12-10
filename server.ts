@@ -254,6 +254,7 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
       });
     }
 
+    let effectiveAdminEmpresaId = '';
     if (mode === 'admin') {
       const authCheck = await verifyEcosystemUser(req);
       if (!authCheck.ok) {
@@ -274,6 +275,10 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
           error: 'No autorizado para consultar el Copiloto Admin de otra empresa.',
         });
       }
+      effectiveAdminEmpresaId =
+        authCheck.uid !== 'local-operator' && authCheck.rol !== 'superadmin'
+          ? authCheck.empresaId || ''
+          : targetEmpresaId || authCheck.empresaId || '';
     }
 
     const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
@@ -291,11 +296,21 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
     let systemInstruction = '';
     let validIds = new Set<string>();
     if (mode === 'storefront') {
-      const built = buildStorefrontPrompt((body.context || {}) as StorefrontContextPayload);
+      const hydrated = await hydrateStorefrontContextFromSupabase(
+        (body.context || {}) as StorefrontContextPayload
+      );
+      if (!hydrated.ok) {
+        return res.status(hydrated.status).json({error: hydrated.error});
+      }
+      const built = buildStorefrontPrompt(hydrated.context);
       systemInstruction = built.systemInstruction;
       validIds = built.validIds;
     } else {
-      systemInstruction = buildAdminPrompt((body.context || {}) as AdminContextPayload);
+      const adminCtx: AdminContextPayload = {
+        ...((body.context || {}) as AdminContextPayload),
+        ...(effectiveAdminEmpresaId ? {empresaId: effectiveAdminEmpresaId} : {}),
+      };
+      systemInstruction = buildAdminPrompt(adminCtx);
     }
 
     const contents = [
@@ -539,6 +554,195 @@ async function verifyEcosystemUser(req: Request): Promise<VerifiedAuthIdentity> 
   }
 }
 
+function getSupabaseRestEnv(): {
+  cleanUrl: string;
+  serviceKey: string;
+  readKey: string;
+} | null {
+  const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const anonKey = (process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const readKey = serviceKey || anonKey;
+  if (!/^https?:\/\/.+/i.test(rawUrl) || !readKey) return null;
+  return {
+    cleanUrl: rawUrl.replace(/\/+$/, ''),
+    serviceKey,
+    readKey,
+  };
+}
+
+function isEmpresaSubscriptionActiveRow(empRow: Record<string, unknown> | null): boolean {
+  if (!empRow) return false;
+  if (String(empRow.id || '').trim() === 'EMP001') {
+    return empRow.activa !== false;
+  }
+  if (empRow.activa !== true) return false;
+  const subStatus = String(empRow.suscripcion_estado || 'activa').trim().toLowerCase();
+  if (subStatus === 'pausada') return false;
+  const nowMs = Date.now();
+  if (subStatus === 'activa') {
+    if (!empRow.pagado_hasta) return true;
+    const paidMs = Date.parse(String(empRow.pagado_hasta));
+    return Number.isFinite(paidMs) ? paidMs > nowMs : false;
+  }
+  const trialBase = empRow.prueba_fin
+    ? Date.parse(String(empRow.prueba_fin))
+    : empRow.created_at
+    ? Date.parse(String(empRow.created_at)) + 7 * 24 * 60 * 60 * 1000
+    : NaN;
+  return Number.isFinite(trialBase) ? trialBase > nowMs : false;
+}
+
+async function hydrateStorefrontContextFromSupabase(
+  rawCtx: StorefrontContextPayload
+): Promise<
+  | {ok: true; context: StorefrontContextPayload}
+  | {ok: false; status: number; error: string}
+> {
+  const sbEnv = getSupabaseRestEnv();
+  const targetEmpId = sanitizeText(rawCtx.empresaId || '', 32);
+  if (!sbEnv || !/^[A-Za-z0-9_-]{2,32}$/.test(targetEmpId)) {
+    return {ok: true, context: rawCtx};
+  }
+
+  try {
+    const headers = {
+      apikey: sbEnv.readKey,
+      Authorization: `Bearer ${sbEnv.readKey}`,
+    };
+    const [empResp, prodResp] = await Promise.all([
+      fetch(
+        `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
+          targetEmpId
+        )}&select=id,nombre,ciudad,whatsapp,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+        {headers}
+      ),
+      fetch(
+        `${sbEnv.cleanUrl}/rest/v1/productos?empresa_id=eq.${encodeURIComponent(
+          targetEmpId
+        )}&estado=eq.Activo&select=id,nombre,cat,precio,stock,descripcion&limit=60`,
+        {headers}
+      ),
+    ]);
+
+    if (!empResp.ok) {
+      return {ok: true, context: rawCtx};
+    }
+    const empRows = (await empResp.json()) as Array<Record<string, unknown>>;
+    const empRow = Array.isArray(empRows) ? empRows[0] || null : null;
+    if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Esta tienda se encuentra temporalmente pausada.',
+      };
+    }
+
+    const shipCfg =
+      empRow.shipping_config && typeof empRow.shipping_config === 'object'
+        ? (empRow.shipping_config as Record<string, unknown>)
+        : {};
+    const prodRows = prodResp.ok
+      ? ((await prodResp.json()) as Array<Record<string, unknown>>)
+      : null;
+
+    return {
+      ok: true,
+      context: {
+        ...rawCtx,
+        empresaId: String(empRow.id || targetEmpId),
+        empresaNombre: String(empRow.nombre || rawCtx.empresaNombre || "YA'BI Store"),
+        ciudad: String(empRow.ciudad || rawCtx.ciudad || ''),
+        whatsapp: String(empRow.whatsapp || rawCtx.whatsapp || ''),
+        pagoContraEntrega:
+          typeof shipCfg.pagoContraEntrega === 'boolean'
+            ? shipCfg.pagoContraEntrega
+            : rawCtx.pagoContraEntrega,
+        nequi:
+          typeof shipCfg.nequiNumero === 'string'
+            ? shipCfg.nequiNumero
+            : rawCtx.nequi,
+        llaveBreB:
+          typeof shipCfg.llaveBreB === 'string'
+            ? shipCfg.llaveBreB
+            : rawCtx.llaveBreB,
+        bancoCuenta:
+          typeof shipCfg.bancoInfo === 'string'
+            ? shipCfg.bancoInfo
+            : rawCtx.bancoCuenta,
+        envioGratisDesde:
+          shipCfg.envioGratisDesde !== undefined
+            ? sanitizeNumber(shipCfg.envioGratisDesde)
+            : rawCtx.envioGratisDesde,
+        envioGratisSoloCiudadBase:
+          typeof shipCfg.envioGratisSoloCiudadBase === 'boolean'
+            ? shipCfg.envioGratisSoloCiudadBase
+            : rawCtx.envioGratisSoloCiudadBase,
+        ciudadBase:
+          typeof shipCfg.ciudadBase === 'string'
+            ? shipCfg.ciudadBase
+            : rawCtx.ciudadBase,
+        domicilioLocal:
+          shipCfg.domicilioLocal !== undefined
+            ? sanitizeNumber(shipCfg.domicilioLocal)
+            : rawCtx.domicilioLocal,
+        tarifaCercana:
+          shipCfg.tarifaCercana !== undefined
+            ? sanitizeNumber(shipCfg.tarifaCercana)
+            : rawCtx.tarifaCercana,
+        tarifaMedia:
+          shipCfg.tarifaMedia !== undefined
+            ? sanitizeNumber(shipCfg.tarifaMedia)
+            : rawCtx.tarifaMedia,
+        tarifaLejana:
+          shipCfg.tarifaLejana !== undefined
+            ? sanitizeNumber(shipCfg.tarifaLejana)
+            : rawCtx.tarifaLejana,
+        tarifaEspecial:
+          shipCfg.tarifaEspecial !== undefined
+            ? sanitizeNumber(shipCfg.tarifaEspecial)
+            : rawCtx.tarifaEspecial,
+        cuponActivo:
+          typeof shipCfg.cuponActivo === 'boolean'
+            ? shipCfg.cuponActivo
+            : rawCtx.cuponActivo,
+        cuponCodigo:
+          typeof shipCfg.cuponCodigo === 'string'
+            ? shipCfg.cuponCodigo
+            : rawCtx.cuponCodigo,
+        cuponPorcentaje:
+          shipCfg.cuponPorcentaje !== undefined
+            ? sanitizeNumber(shipCfg.cuponPorcentaje)
+            : rawCtx.cuponPorcentaje,
+        cuponMinimo:
+          shipCfg.cuponMinimo !== undefined
+            ? sanitizeNumber(shipCfg.cuponMinimo)
+            : rawCtx.cuponMinimo,
+        cuponSoloPrimeraCompra:
+          typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
+            ? shipCfg.cuponSoloPrimeraCompra
+            : rawCtx.cuponSoloPrimeraCompra,
+        acumularCuponYEnvioGratis:
+          typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
+            ? shipCfg.acumularCuponYEnvioGratis
+            : rawCtx.acumularCuponYEnvioGratis,
+        productos: Array.isArray(prodRows)
+          ? prodRows.map((p) => ({
+              id: String(p.id || ''),
+              nombre: String(p.nombre || ''),
+              cat: String(p.cat || 'General'),
+              precio: sanitizeNumber(p.precio),
+              stock: sanitizeNumber(p.stock),
+              desc: typeof p.descripcion === 'string' ? p.descripcion : undefined,
+            }))
+          : rawCtx.productos,
+      },
+    };
+  } catch {
+    return {ok: true, context: rawCtx};
+  }
+}
+
 function estimateGeminiCostUsd(promptTokens: number, outputTokens: number): number {
   const inputCost = (promptTokens / 1_000_000) * 0.1;
   const outputCost = (outputTokens / 1_000_000) * 0.4;
@@ -757,18 +961,82 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
       });
     }
 
+    const effectiveEmpresaId =
+      auth.uid !== 'local-operator' && auth.rol !== 'superadmin'
+        ? auth.empresaId || ''
+        : targetEmpresaId || auth.empresaId || '';
+
     const policy =
       body.policy && typeof body.policy === 'object'
         ? (body.policy as {enabled?: unknown; maxPermissionLevel?: unknown})
         : {};
-    if (policy.enabled === false) {
+    let policyEnabled = policy.enabled !== false;
+    let rawPolicyLevel = Math.round(sanitizeNumber(policy.maxPermissionLevel || 3));
+    let dailyLimit = 250;
+
+    const sbEnv = getSupabaseRestEnv();
+    if (sbEnv && sbEnv.serviceKey && auth.uid !== 'local-operator' && effectiveEmpresaId) {
+      try {
+        const srvHeaders = {
+          apikey: sbEnv.serviceKey,
+          Authorization: `Bearer ${sbEnv.serviceKey}`,
+        };
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const [polResp, logsResp] = await Promise.all([
+          fetch(
+            `${sbEnv.cleanUrl}/rest/v1/ai_agent_policies?empresa_id=eq.${encodeURIComponent(
+              effectiveEmpresaId
+            )}&agent_id=eq.${encodeURIComponent(
+              agentId
+            )}&select=enabled,max_permission_level,daily_query_limit&limit=1`,
+            {headers: srvHeaders}
+          ),
+          fetch(
+            `${sbEnv.cleanUrl}/rest/v1/ai_agent_logs?empresa_id=eq.${encodeURIComponent(
+              effectiveEmpresaId
+            )}&agent_id=eq.${encodeURIComponent(
+              agentId
+            )}&action=eq.ai_query&created_at=gte.${todayIso}T00:00:00.000Z&select=id&limit=300`,
+            {headers: srvHeaders}
+          ),
+        ]);
+        if (polResp.ok) {
+          const polRows = (await polResp.json()) as Array<{
+            enabled?: boolean;
+            max_permission_level?: number;
+            daily_query_limit?: number;
+          }>;
+          if (Array.isArray(polRows) && polRows[0]) {
+            if (typeof polRows[0].enabled === 'boolean') policyEnabled = polRows[0].enabled;
+            if (typeof polRows[0].max_permission_level === 'number') {
+              rawPolicyLevel = polRows[0].max_permission_level;
+            }
+            if (typeof polRows[0].daily_query_limit === 'number' && polRows[0].daily_query_limit > 0) {
+              dailyLimit = polRows[0].daily_query_limit;
+            }
+          }
+        }
+        if (logsResp.ok) {
+          const logRows = (await logsResp.json()) as Array<{id?: string}>;
+          if (Array.isArray(logRows) && logRows.length >= dailyLimit) {
+            return res.status(429).json({
+              error: `Se alcanzó el límite diario (${dailyLimit}) de consultas para este agente.`,
+            });
+          }
+        }
+      } catch {
+        // fallback gracefully if policy/log tables are not yet migrated
+      }
+    }
+
+    if (!policyEnabled) {
       return res.status(403).json({
         error: `El agente "${agentId}" se encuentra deshabilitado en la configuración de permisos.`,
       });
     }
 
     // Nivel máximo efectivo respetando política de empresa y rol del usuario
-    const policyLevel = Math.min(3, Math.max(1, Math.round(sanitizeNumber(policy.maxPermissionLevel || 3))));
+    const policyLevel = Math.min(3, Math.max(1, rawPolicyLevel));
     const roleCap = auth.rol === 'superadmin' || auth.rol === 'admin' ? 3 : 2;
     const effectiveLevel = Math.min(policyLevel, roleCap);
 
@@ -784,10 +1052,14 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
       }))
       .filter((h: HistoryTurn) => Boolean(h.text));
 
+    const scopedSnapshot = {
+      ...snapshot,
+      ...(effectiveEmpresaId ? {empresaId: effectiveEmpresaId} : {}),
+    };
     const systemInstruction = buildEcosystemSystemInstruction(
       agentId,
       effectiveLevel,
-      snapshot
+      scopedSnapshot
     );
 
     const contents = [
@@ -919,6 +1191,44 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
     const totalTokens = Number(usageMeta?.totalTokenCount || promptTokens + outputTokens);
     const estimatedCostUsd = estimateGeminiCostUsd(promptTokens, outputTokens);
 
+    let logPersisted = false;
+    if (sbEnv && sbEnv.serviceKey && auth.uid !== 'local-operator' && effectiveEmpresaId) {
+      try {
+        const logId = `ailog_srv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        const logSummary = `"${message.slice(0, 75)}" → ${
+          delegatedAgents.length > 0 ? `Delegado a: ${delegatedAgents.join(', ')}` : 'Respuesta directa'
+        }${proposedActions.length > 0 ? ` · ${proposedActions.length} propuesta(s) en espera` : ''}`;
+        const logInsertResp = await fetch(`${sbEnv.cleanUrl}/rest/v1/ai_agent_logs`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: sbEnv.serviceKey,
+            Authorization: `Bearer ${sbEnv.serviceKey}`,
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({
+            id: logId,
+            empresa_id: effectiveEmpresaId,
+            agent_id: agentId,
+            permission_level: proposedActions.length > 0 ? 2 : 1,
+            actor_uid: auth.uid || 'local',
+            actor_email: auth.email || 'equipo@yabi',
+            actor_role: auth.rol || 'vendedor',
+            action: 'ai_query',
+            summary: logSummary,
+            status: proposedActions.length > 0 ? 'pending_approval' : 'ok',
+            prompt_tokens: promptTokens,
+            output_tokens: outputTokens,
+            total_tokens: totalTokens,
+            estimated_cost_usd: estimatedCostUsd,
+          }),
+        });
+        if (logInsertResp.ok) logPersisted = true;
+      } catch {
+        logPersisted = false;
+      }
+    }
+
     return res.json({
       agentId,
       reply,
@@ -937,6 +1247,7 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
         totalTokens,
         estimatedCostUsd,
       },
+      logPersisted,
     });
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : 'Error en Ecosistema IA';
@@ -973,11 +1284,140 @@ app.post('/api/ai-ecosystem/cron', async (req: Request, res: Response) => {
   if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
     return res.status(401).json({error: 'Secreto de cron inválido.'});
   }
-  return res.json({
-    ok: true,
-    ranAt: new Date().toISOString(),
-    message: 'Verificación programada del ecosistema IA lista.',
-  });
+
+  const sbEnv = getSupabaseRestEnv();
+  const runWindow = new Date().toISOString().slice(0, 10);
+  if (!sbEnv || !sbEnv.serviceKey) {
+    return res.json({
+      ok: true,
+      ranAt: new Date().toISOString(),
+      companiesChecked: 0,
+      runsCreated: 0,
+      skippedDuplicates: 0,
+      message: 'Cron autenticado (sin SUPABASE_SERVICE_ROLE_KEY para barrido en la nube).',
+    });
+  }
+
+  try {
+    const srvHeaders = {
+      'Content-Type': 'application/json',
+      apikey: sbEnv.serviceKey,
+      Authorization: `Bearer ${sbEnv.serviceKey}`,
+    };
+    const empResp = await fetch(
+      `${sbEnv.cleanUrl}/rest/v1/empresas?select=id,nombre,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at`,
+      {headers: srvHeaders}
+    );
+    if (!empResp.ok) {
+      return res.status(503).json({error: 'No se pudieron consultar las empresas activas.'});
+    }
+    const empresas = ((await empResp.json()) as Array<Record<string, unknown>>).filter((e) =>
+      isEmpresaSubscriptionActiveRow(e)
+    );
+    let runsCreated = 0;
+    let skippedDuplicates = 0;
+
+    for (const emp of empresas) {
+      const empresaId = sanitizeText(emp.id || '', 32);
+      if (!empresaId) continue;
+
+      const existingResp = await fetch(
+        `${sbEnv.cleanUrl}/rest/v1/ai_automation_runs?empresa_id=eq.${encodeURIComponent(
+          empresaId
+        )}&run_window=eq.${encodeURIComponent(runWindow)}&status=eq.ok&select=task_key`,
+        {headers: srvHeaders}
+      );
+      const existingRows = existingResp.ok
+        ? ((await existingResp.json()) as Array<{task_key?: string}>)
+        : [];
+      const doneSet = new Set(existingRows.map((r) => String(r.task_key || '')));
+
+      if (doneSet.has('stock_alerts')) {
+        skippedDuplicates += 1;
+      } else {
+        const prodResp = await fetch(
+          `${sbEnv.cleanUrl}/rest/v1/productos?empresa_id=eq.${encodeURIComponent(
+            empresaId
+          )}&estado=eq.Activo&select=id,stock,min_stock`,
+          {headers: srvHeaders}
+        );
+        if (prodResp.ok) {
+          const prods = (await prodResp.json()) as Array<{stock?: number; min_stock?: number}>;
+          const outCount = prods.filter((p) => Number(p.stock || 0) <= 0).length;
+          const lowCount = prods.filter(
+            (p) => Number(p.stock || 0) > 0 && Number(p.stock || 0) <= Number(p.min_stock || 0)
+          ).length;
+          const alertsGenerated = outCount + lowCount;
+          const summary =
+            alertsGenerated > 0
+              ? `Cron inventario: ${outCount} agotados y ${lowCount} en stock mínimo.`
+              : 'Cron inventario: sin agotados ni stock mínimo.';
+          const runId = `autorun_cron_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+          const ins = await fetch(`${sbEnv.cleanUrl}/rest/v1/ai_automation_runs`, {
+            method: 'POST',
+            headers: {...srvHeaders, Prefer: 'return=minimal'},
+            body: JSON.stringify({
+              id: runId,
+              empresa_id: empresaId,
+              task_key: 'stock_alerts',
+              run_window: runWindow,
+              status: 'ok',
+              alerts_generated: alertsGenerated,
+              summary,
+              executed_by: 'cron@server',
+            }),
+          });
+          if (ins.ok) runsCreated += 1;
+        }
+      }
+
+      if (doneSet.has('pending_orders_check')) {
+        skippedDuplicates += 1;
+      } else {
+        const salesResp = await fetch(
+          `${sbEnv.cleanUrl}/rest/v1/ventas?empresa_id=eq.${encodeURIComponent(
+            empresaId
+          )}&estado=eq.Pendiente&select=id,fecha`,
+          {headers: srvHeaders}
+        );
+        if (salesResp.ok) {
+          const pending = (await salesResp.json()) as Array<{fecha?: string}>;
+          const delayed = pending.filter((s) => {
+            const ts = Date.parse(`${String(s.fecha || '').slice(0, 10)}T00:00:00Z`);
+            return Number.isFinite(ts) && Date.now() - ts >= 24 * 60 * 60 * 1000;
+          }).length;
+          const summary = `Cron pedidos: ${pending.length} pendiente(s) (${delayed} superan 24h).`;
+          const runId = `autorun_cron_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+          const ins = await fetch(`${sbEnv.cleanUrl}/rest/v1/ai_automation_runs`, {
+            method: 'POST',
+            headers: {...srvHeaders, Prefer: 'return=minimal'},
+            body: JSON.stringify({
+              id: runId,
+              empresa_id: empresaId,
+              task_key: 'pending_orders_check',
+              run_window: runWindow,
+              status: 'ok',
+              alerts_generated: pending.length,
+              summary,
+              executed_by: 'cron@server',
+            }),
+          });
+          if (ins.ok) runsCreated += 1;
+        }
+      }
+    }
+
+    return res.json({
+      ok: true,
+      ranAt: new Date().toISOString(),
+      companiesChecked: empresas.length,
+      runsCreated,
+      skippedDuplicates,
+      message: `Verificación programada completada (${empresas.length} empresas, ${runsCreated} ejecuciones nuevas).`,
+    });
+  } catch {
+    return res.status(500).json({error: 'Error ejecutando la verificación programada.'});
+  }
 });
 
 app.get('/.well-known/ard.json', (_req: Request, res: Response, next) => {

@@ -46,6 +46,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [returnNote, setReturnNote] = useState('');
   const [returnRestock, setReturnRestock] = useState(true);
   const [savingReturn, setSavingReturn] = useState(false);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
 
   const metrics = useMemo(() => {
     const valid = sales.filter(
@@ -349,12 +350,21 @@ export const SalesView: React.FC<SalesViewProps> = ({
                         {s.estado === 'Pendiente' && (
                           <button
                             type="button"
-                            onClick={() => void onUpdateSale({...s, estado: 'Pagada'})}
+                            disabled={approvingId === s.id}
+                            onClick={async () => {
+                              if (approvingId) return;
+                              setApprovingId(s.id);
+                              try {
+                                await onUpdateSale({...s, estado: 'Pagada'});
+                              } finally {
+                                setApprovingId(null);
+                              }
+                            }}
                             title="Confirmar pago recibido y marcar como Pagada"
-                            className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] hover:bg-emerald-500/20 text-xs font-semibold inline-flex items-center gap-1"
+                            className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] hover:bg-emerald-500/20 disabled:opacity-60 text-xs font-semibold inline-flex items-center gap-1"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            Aprobar
+                            {approvingId === s.id ? 'Aprobando…' : 'Aprobar'}
                           </button>
                         )}
                         {(s.estado === 'Pagada' || s.estado === 'Pendiente') && (

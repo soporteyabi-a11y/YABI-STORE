@@ -503,13 +503,44 @@ export async function runIdempotentAutomation(params: {
   const baseWindow = todayISO();
   const runWindow = forceWindowSuffix ? `${baseWindow}_${forceWindowSuffix}` : baseWindow;
 
-  const existingRuns = readLocalJson<AiAutomationRun[]>(
+  let existingRuns = readLocalJson<AiAutomationRun[]>(
     storageKey('automations', empresaId),
     []
   );
-  const alreadyRan = existingRuns.some(
+  let alreadyRan = existingRuns.some(
     (r) => r.taskKey === taskKey && r.runWindow === runWindow && r.status === 'ok'
   );
+  if (!alreadyRan && isSupabaseConfigured && supabase) {
+    try {
+      const {data} = await supabase
+        .from('ai_automation_runs')
+        .select('*')
+        .eq('empresa_id', empresaId)
+        .eq('task_key', taskKey)
+        .eq('run_window', runWindow)
+        .eq('status', 'ok')
+        .limit(1);
+      if (Array.isArray(data) && data.length > 0) {
+        alreadyRan = true;
+        const row = data[0] as Record<string, unknown>;
+        const cloudRun: AiAutomationRun = {
+          id: String(row.id),
+          empresaId: String(row.empresa_id || empresaId),
+          taskKey: row.task_key as AiAutomationRun['taskKey'],
+          runWindow: String(row.run_window),
+          status: 'ok',
+          alertsGenerated: Number(row.alerts_generated || 0),
+          summary: String(row.summary || ''),
+          executedBy: String(row.executed_by || 'Sistema'),
+          createdAt: String(row.created_at || new Date().toISOString()),
+        };
+        existingRuns = [cloudRun, ...existingRuns.filter((r) => r.id !== cloudRun.id)].slice(0, 40);
+        writeLocalJson(storageKey('automations', empresaId), existingRuns);
+      }
+    } catch {
+      // fallback gracefully to local check
+    }
+  }
   if (alreadyRan) {
     const dupRun: AiAutomationRun = {
       id: genId('autorun'),
@@ -674,18 +705,34 @@ export async function askEcosystemAgent(params: {
     throw new Error(`El agente "${agentId}" está deshabilitado en Configuración de Permisos.`);
   }
 
-  // Verificar límite diario por agente/empresa
+  // Verificar límite diario por agente/empresa (local + nube cuando está conectada)
   const todayPrefix = todayISO();
   const existingLogs = readLocalJson<AiAuditLog[]>(
     storageKey('logs', snapshot.empresaId),
     []
   );
-  const todayQueries = existingLogs.filter(
+  let todayQueries = existingLogs.filter(
     (l) =>
       l.agentId === agentId &&
       l.createdAt.startsWith(todayPrefix) &&
       l.action === 'ai_query'
   ).length;
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const {count} = await supabase
+        .from('ai_agent_logs')
+        .select('id', {count: 'exact', head: true})
+        .eq('empresa_id', snapshot.empresaId)
+        .eq('agent_id', agentId)
+        .eq('action', 'ai_query')
+        .gte('created_at', `${todayPrefix}T00:00:00.000Z`);
+      if (typeof count === 'number') {
+        todayQueries = Math.max(todayQueries, count);
+      }
+    } catch {
+      // ignore if cloud logs table is not yet created
+    }
+  }
   if (todayQueries >= policy.dailyQueryLimit) {
     throw new Error(
       `Se alcanzó el límite diario (${policy.dailyQueryLimit}) de consultas para este agente.`

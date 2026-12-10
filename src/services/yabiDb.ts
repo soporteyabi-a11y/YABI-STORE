@@ -661,8 +661,16 @@ export const localStore = {
   },
 };
 
-export async function flushOfflineQueueCloud(): Promise<number> {
-  if (!isSupabaseConfigured) return 0;
+export interface FlushOfflineQueueResult {
+  syncedCount: number;
+  syncedSaleIds: string[];
+  remainingSaleIds: string[];
+}
+
+export async function flushOfflineQueueCloud(): Promise<FlushOfflineQueueResult> {
+  if (!isSupabaseConfigured) {
+    return {syncedCount: 0, syncedSaleIds: [], remainingSaleIds: []};
+  }
 
   const [idbQueue, lsQueue] = await Promise.all([
     idbStore.getOfflineQueue<OfflineQueueItem>(),
@@ -676,9 +684,13 @@ export async function flushOfflineQueueCloud(): Promise<number> {
   }
 
   const queue = Array.from(mergedMap.values());
-  if (queue.length === 0) return 0;
+  if (queue.length === 0) {
+    return {syncedCount: 0, syncedSaleIds: [], remainingSaleIds: []};
+  }
 
-  let synced = 0;
+  let syncedCount = 0;
+  const syncedSaleIds: string[] = [];
+  const remainingSaleIds: string[] = [];
   const remaining: OfflineQueueItem[] = [];
 
   for (const op of queue) {
@@ -690,8 +702,10 @@ export async function flushOfflineQueueCloud(): Promise<number> {
           op.updatedStocks,
           op.customerInfo
         );
+        syncedSaleIds.push(op.sale.id);
       } else if (op.type === 'saveSale') {
         await saveSaleSupabase(op.empresaId, {...op.sale, pendingSync: false});
+        syncedSaleIds.push(op.sale.id);
       } else if (op.type === 'changeSaleStatus') {
         await changeSaleStatusSupabase(
           op.empresaId,
@@ -701,6 +715,7 @@ export async function flushOfflineQueueCloud(): Promise<number> {
           op.updatedStocks,
           op.stockDeltas
         );
+        syncedSaleIds.push(op.sale.id);
       } else if (op.type === 'saveProduct') {
         await saveProductSupabase(op.empresaId, op.product);
       } else if (op.type === 'deleteProduct') {
@@ -727,14 +742,17 @@ export async function flushOfflineQueueCloud(): Promise<number> {
         await saveEmpresaConfigSupabase(op.empresa);
       }
       await idbStore.removeOfflineOp(op.id);
-      synced++;
+      syncedCount++;
     } catch {
+      if (op.type === 'saveSaleCommit' || op.type === 'saveSale' || op.type === 'changeSaleStatus') {
+        remainingSaleIds.push(op.sale.id);
+      }
       remaining.push(op);
     }
   }
 
   localStore.saveOfflineQueue(remaining);
-  return synced;
+  return {syncedCount, syncedSaleIds, remainingSaleIds};
 }
 
 export async function saveSaleCloud(empresaId: string, sale: Sale): Promise<void> {

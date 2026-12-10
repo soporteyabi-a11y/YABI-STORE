@@ -28,6 +28,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const [costoUnit, setCostoUnit] = useState(products[0]?.costo || 0);
   const [notas, setNotas] = useState('');
   const [saving, setSaving] = useState(false);
+  const [receivingId, setReceivingId] = useState<string | null>(null);
 
   const metrics = useMemo(() => {
     const pending = purchases.filter((p) => p.estado === 'Pendiente');
@@ -79,7 +80,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
     if (!prod || qty <= 0) return;
     setSaving(true);
     try {
-      const ordenNum = `OC-${202 + purchases.length}`;
+      const maxSeq = purchases.reduce((max, p) => {
+        const m = /^OC-(\d+)$/i.exec((p.orden || '').trim());
+        return m ? Math.max(max, Number(m[1])) : max;
+      }, 201);
+      const ordenNum = `OC-${maxSeq + 1}`;
       const purchase: Purchase = {
         id: genId('OC'),
         orden: ordenNum,
@@ -238,11 +243,20 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
                     {isPending && (
                       <button
                         type="button"
-                        onClick={() => onReceivePurchase(c)}
-                        className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                        disabled={receivingId === c.id}
+                        onClick={async () => {
+                          if (receivingId) return;
+                          setReceivingId(c.id);
+                          try {
+                            await onReceivePurchase(c);
+                          } finally {
+                            setReceivingId(null);
+                          }
+                        }}
+                        className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
                       >
                         <PackageCheck className="w-4 h-4" />
-                        Recibir stock
+                        {receivingId === c.id ? 'Recibiendo…' : 'Recibir stock'}
                       </button>
                     )}
                   </div>

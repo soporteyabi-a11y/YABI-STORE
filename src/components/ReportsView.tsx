@@ -45,13 +45,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const revenue = activeSales.reduce((sum, s) => sum + s.total, 0);
     const totalShipping = activeSales.reduce((sum, s) => sum + Number(s.envio || 0), 0);
     const productRevenue = Math.max(0, revenue - totalShipping);
+    const productLookup = new Map<string, Product>();
+    for (const p of products) productLookup.set(p.id, p);
+
     const totalCost = activeSales.reduce((sum, s) => {
-      if (typeof s.costoTotal === 'number') return sum + s.costoTotal;
-      const prod = products.find((p) => p.id === s.productoId);
+      if (typeof s.costoTotal === 'number' && s.costoTotal > 0) return sum + s.costoTotal;
+      if (Array.isArray(s.items) && s.items.length > 0) {
+        return (
+          sum +
+          s.items.reduce((itemSum, it) => {
+            const p = productLookup.get(it.productoId);
+            const unitCost = Number(it.costo || p?.costo || 0);
+            return itemSum + unitCost * Number(it.qty || 1);
+          }, 0)
+        );
+      }
+      const prod = productLookup.get(s.productoId);
       const netSaleTotal = Math.max(0, s.total - Number(s.envio || 0));
       return sum + (prod ? prod.costo * s.qty : Math.round(netSaleTotal * 0.55));
     }, 0);
-    const profit = Math.max(0, productRevenue - totalCost);
+    const profit = productRevenue - totalCost;
     const marginPct = productRevenue > 0 ? Math.round((profit / productRevenue) * 100) : 0;
     const avgTicket = activeSales.length > 0 ? Math.round(revenue / activeSales.length) : 0;
 
@@ -98,23 +111,58 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   }, [filteredSales, products]);
 
   const handleExportCSV = () => {
+    const productLookup = new Map<string, Product>();
+    for (const p of products) productLookup.set(p.id, p);
     downloadCSV(
       `yabi-store-ventas-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Orden', 'Fecha', 'Hora', 'Canal', 'Cliente', 'Producto', 'Cantidad', 'Pago', 'Envío COP', 'Ciudad Destino', 'Total COP', 'Estado'],
-      filteredSales.map((s) => [
-        s.orden,
-        s.fecha,
-        s.hora || '',
-        s.origen || 'POS',
-        s.cliente,
-        s.producto,
-        s.qty,
-        s.pago,
-        Number(s.envio || 0),
-        s.ciudadDestino || '',
-        s.total,
-        s.estado,
-      ])
+      [
+        'Orden',
+        'Fecha',
+        'Hora',
+        'Canal',
+        'Vendedor',
+        'Cliente',
+        'Producto',
+        'Cantidad',
+        'Pago',
+        'Descuento COP',
+        'Envío COP',
+        'Ciudad Destino',
+        'Costo COP',
+        'Total COP',
+        'Estado',
+        'Motivo',
+      ],
+      filteredSales.map((s) => {
+        const estimatedCost =
+          typeof s.costoTotal === 'number' && s.costoTotal > 0
+            ? s.costoTotal
+            : Array.isArray(s.items) && s.items.length > 0
+            ? s.items.reduce(
+                (acc, it) =>
+                  acc + Number(it.costo || productLookup.get(it.productoId)?.costo || 0) * Number(it.qty || 1),
+                0
+              )
+            : (productLookup.get(s.productoId)?.costo || 0) * Number(s.qty || 1);
+        return [
+          s.orden,
+          s.fecha,
+          s.hora || '',
+          s.origen || 'POS',
+          s.vendedor || '',
+          s.cliente,
+          s.producto,
+          s.qty,
+          s.pago,
+          Number(s.desc || 0),
+          Number(s.envio || 0),
+          s.ciudadDestino || '',
+          estimatedCost,
+          s.total,
+          s.estado,
+          s.motivoDevolucion || '',
+        ];
+      })
     );
     onNotify('Reporte CSV descargado para contabilidad', 'success');
   };
@@ -240,13 +288,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
         <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Utilidad estimada</p>
-          <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1 truncate">
+          <p
+            className={`text-xl sm:text-2xl font-bold font-mono tabular-nums mt-1 truncate ${
+              stats.profit < 0
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-emerald-600 dark:text-emerald-400'
+            }`}
+          >
             {formatCOP(stats.profit)}
           </p>
         </div>
         <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Margen bruto</p>
-          <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+          <p
+            className={`text-xl sm:text-2xl font-bold font-mono tabular-nums mt-1 ${
+              stats.marginPct < 0
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-slate-900 dark:text-white'
+            }`}
+          >
             {stats.marginPct}%
           </p>
         </div>

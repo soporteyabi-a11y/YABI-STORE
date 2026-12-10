@@ -779,6 +779,13 @@ app.post('/api/ai-agent', async (req, res) => {
           error: 'No autorizado para consultar el Copiloto Admin de otra empresa.',
         });
       }
+      const effectiveAdminEmp =
+        !actor.localOperator && actor.rol !== 'superadmin'
+          ? actor.empresaId
+          : targetEmp || actor.empresaId;
+      if (effectiveAdminEmp) {
+        ctx = {...ctx, empresaId: effectiveAdminEmp};
+      }
     }
     const validIds = new Set();
     let systemInstruction = '';
@@ -807,12 +814,39 @@ app.post('/api/ai-agent', async (req, res) => {
           empresaNombre: empRow.nombre,
           ciudad: empRow.ciudad,
           whatsapp: empRow.whatsapp,
-          envioGratisDesde: shipCfg.envioGratisDesde,
-          cuponActivo: shipCfg.cuponActivo,
-          cuponCodigo: shipCfg.cuponCodigo,
-          cuponPorcentaje: shipCfg.cuponPorcentaje,
-          cuponMinimo: shipCfg.cuponMinimo,
-          acumularCuponYEnvioGratis: shipCfg.acumularCuponYEnvioGratis,
+          pagoContraEntrega:
+            typeof shipCfg.pagoContraEntrega === 'boolean' ? shipCfg.pagoContraEntrega : ctx.pagoContraEntrega,
+          nequi: typeof shipCfg.nequiNumero === 'string' ? shipCfg.nequiNumero : ctx.nequi,
+          llaveBreB: typeof shipCfg.llaveBreB === 'string' ? shipCfg.llaveBreB : ctx.llaveBreB,
+          bancoCuenta: typeof shipCfg.bancoInfo === 'string' ? shipCfg.bancoInfo : ctx.bancoCuenta,
+          envioGratisDesde:
+            shipCfg.envioGratisDesde !== undefined ? shipCfg.envioGratisDesde : ctx.envioGratisDesde,
+          envioGratisSoloCiudadBase:
+            typeof shipCfg.envioGratisSoloCiudadBase === 'boolean'
+              ? shipCfg.envioGratisSoloCiudadBase
+              : ctx.envioGratisSoloCiudadBase,
+          ciudadBase: typeof shipCfg.ciudadBase === 'string' ? shipCfg.ciudadBase : ctx.ciudadBase,
+          domicilioLocal:
+            shipCfg.domicilioLocal !== undefined ? shipCfg.domicilioLocal : ctx.domicilioLocal,
+          tarifaCercana:
+            shipCfg.tarifaCercana !== undefined ? shipCfg.tarifaCercana : ctx.tarifaCercana,
+          tarifaMedia: shipCfg.tarifaMedia !== undefined ? shipCfg.tarifaMedia : ctx.tarifaMedia,
+          tarifaLejana: shipCfg.tarifaLejana !== undefined ? shipCfg.tarifaLejana : ctx.tarifaLejana,
+          tarifaEspecial:
+            shipCfg.tarifaEspecial !== undefined ? shipCfg.tarifaEspecial : ctx.tarifaEspecial,
+          cuponActivo: typeof shipCfg.cuponActivo === 'boolean' ? shipCfg.cuponActivo : ctx.cuponActivo,
+          cuponCodigo: typeof shipCfg.cuponCodigo === 'string' ? shipCfg.cuponCodigo : ctx.cuponCodigo,
+          cuponPorcentaje:
+            shipCfg.cuponPorcentaje !== undefined ? shipCfg.cuponPorcentaje : ctx.cuponPorcentaje,
+          cuponMinimo: shipCfg.cuponMinimo !== undefined ? shipCfg.cuponMinimo : ctx.cuponMinimo,
+          cuponSoloPrimeraCompra:
+            typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
+              ? shipCfg.cuponSoloPrimeraCompra
+              : ctx.cuponSoloPrimeraCompra,
+          acumularCuponYEnvioGratis:
+            typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
+              ? shipCfg.acumularCuponYEnvioGratis
+              : ctx.acumularCuponYEnvioGratis,
           productos: Array.isArray(prodRows)
             ? prodRows.map((p) => ({
                 id: p.id,
@@ -834,14 +868,29 @@ app.post('/api/ai-agent', async (req, res) => {
           validIds.add(id);
           return `- [ID:${id}] ${sanitizeAiStr(p.nombre, 90)} | Cat: ${sanitizeAiStr(p.cat, 40)} | Precio: ${fmtCopRender(sanitizeAiNum(p.precio))} COP | Stock: ${Math.max(0, Math.round(sanitizeAiNum(p.stock)))} ud(s)${p.desc ? ` | ${sanitizeAiStr(p.desc, 140)}` : ''}`;
         });
+      const paymentMethods = [];
+      if (ctx.pagoContraEntrega) paymentMethods.push('Pago contra entrega');
+      if (ctx.nequi) paymentMethods.push(`Nequi (${sanitizeAiStr(ctx.nequi, 30)})`);
+      if (ctx.llaveBreB) paymentMethods.push(`Llave Bre-B (${sanitizeAiStr(ctx.llaveBreB, 40)})`);
+      if (ctx.bancoCuenta) paymentMethods.push('Transferencia bancaria');
+      if (paymentMethods.length === 0) paymentMethods.push('Acordar por WhatsApp / Transferencia');
       const couponRule = ctx.cuponActivo
-        ? `Cupón "${sanitizeAiStr(ctx.cuponCodigo, 30)}" (${sanitizeAiNum(ctx.cuponPorcentaje)}% desde ${fmtCopRender(sanitizeAiNum(ctx.cuponMinimo))} COP). ${ctx.acumularCuponYEnvioGratis ? 'Combinable con envío gratis.' : 'No combinable con envío gratis.'}`
+        ? `Cupón "${sanitizeAiStr(ctx.cuponCodigo, 30)}" (${sanitizeAiNum(ctx.cuponPorcentaje)}% desde ${fmtCopRender(sanitizeAiNum(ctx.cuponMinimo))} COP${ctx.cuponSoloPrimeraCompra ? ', solo primera compra' : ''}). ${ctx.acumularCuponYEnvioGratis ? 'Combinable con envío gratis.' : 'No combinable con envío gratis.'}`
         : 'Sin cupón activo.';
+      const freeShippingRule =
+        sanitizeAiNum(ctx.envioGratisDesde) > 0
+          ? `Envío gratis desde ${fmtCopRender(sanitizeAiNum(ctx.envioGratisDesde))} COP${ctx.envioGratisSoloCiudadBase ? ` únicamente en ${sanitizeAiStr(ctx.ciudadBase || ctx.ciudad || 'la ciudad base', 40)}` : ' a todo el país'}.`
+          : 'NO hay envío gratis automático configurado; aplican las tarifas de envío indicadas (o valor según ciudad destino).';
       systemInstruction = [
         `Eres el Asistente de Ventas de "${sanitizeAiStr(ctx.empresaNombre || "YA'BI Store", 80)}" en ${sanitizeAiStr(ctx.ciudad || 'Colombia', 50)}.`,
-        `Responde en español claro, cercano y en texto plano sin Markdown (máximo 90 palabras).`,
-        `Usa SOLO el catálogo y tarifas indicadas. Si recomiendas productos, devuelve sus IDs exactos en recommendedProductIds.`,
-        `Envío gratis: ${sanitizeAiNum(ctx.envioGratisDesde) > 0 ? `desde ${fmtCopRender(sanitizeAiNum(ctx.envioGratisDesde))} COP` : 'NO hay envío gratis automático configurado; aplican tarifas según ciudad destino'}. Cupón: ${couponRule}`,
+        `Responde en español claro, cercano y en texto plano sin Markdown (máximo 90 palabras salvo comparativas).`,
+        `Usa SOLO el catálogo, tarifas, cupón y medios de pago indicados. Si algo tiene stock 0 dilo con honestidad. Si recomiendas productos, devuelve sus IDs exactos en recommendedProductIds.`,
+        `- Ciudad base: ${sanitizeAiStr(ctx.ciudadBase || ctx.ciudad || 'Colombia', 50)}`,
+        `- Tarifas de envío: Domicilio local ${fmtCopRender(sanitizeAiNum(ctx.domicilioLocal))} · Cercana ${fmtCopRender(sanitizeAiNum(ctx.tarifaCercana))} · Nacional estándar ${fmtCopRender(sanitizeAiNum(ctx.tarifaMedia))} · Lejana ${fmtCopRender(sanitizeAiNum(ctx.tarifaLejana))} · Especial ${fmtCopRender(sanitizeAiNum(ctx.tarifaEspecial))}`,
+        `- Regla de envío gratis: ${freeShippingRule}`,
+        `- Regla de cupón: ${couponRule}`,
+        `- Medios de pago: ${paymentMethods.join(', ')}`,
+        `- WhatsApp: ${sanitizeAiStr(ctx.whatsapp || 'disponible en botón WhatsApp', 30)}`,
         `CATÁLOGO:\n${catalogLines.join('\n') || '(Vacío)'}`,
       ].join('\n');
     } else {
@@ -911,7 +960,13 @@ app.post('/api/ai-agent', async (req, res) => {
       }
     }
 
-    const parsed = JSON.parse((response.text ?? '{}').trim() || '{}');
+    const rawJson = (response.text ?? '{}').trim() || '{}';
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawJson);
+    } catch {
+      parsed = {reply: rawJson};
+    }
     return res.json({
       reply: sanitizeAiStr(parsed.reply, 2000) || 'No pude generar respuesta en este momento.',
       recommendedProductIds:
@@ -982,12 +1037,56 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       return res.status(403).json({error: 'No autorizado para consultar otra empresa.'});
     }
 
+    const effectiveEmpresaId =
+      !actor.localOperator && actor.rol !== 'superadmin'
+        ? actor.empresaId
+        : targetEmp || actor.empresaId;
+
     const policy = body.policy && typeof body.policy === 'object' ? body.policy : {};
-    if (policy.enabled === false) {
+    let policyEnabled = policy.enabled !== false;
+    let rawPolicyLevel = Math.round(sanitizeAiNum(policy.maxPermissionLevel || 3));
+    let dailyLimit = 250;
+
+    if (supabaseAdmin && !actor.localOperator && effectiveEmpresaId) {
+      try {
+        const todayStart = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+        const [{data: dbPol}, {count: todayCount}] = await Promise.all([
+          supabaseAdmin
+            .from('ai_agent_policies')
+            .select('enabled, max_permission_level, daily_query_limit')
+            .eq('empresa_id', effectiveEmpresaId)
+            .eq('agent_id', agentId)
+            .maybeSingle(),
+          supabaseAdmin
+            .from('ai_agent_logs')
+            .select('id', {count: 'exact', head: true})
+            .eq('empresa_id', effectiveEmpresaId)
+            .eq('agent_id', agentId)
+            .eq('action', 'ai_query')
+            .gte('created_at', todayStart),
+        ]);
+        if (dbPol) {
+          if (typeof dbPol.enabled === 'boolean') policyEnabled = dbPol.enabled;
+          if (typeof dbPol.max_permission_level === 'number') rawPolicyLevel = dbPol.max_permission_level;
+          if (typeof dbPol.daily_query_limit === 'number' && dbPol.daily_query_limit > 0) {
+            dailyLimit = dbPol.daily_query_limit;
+          }
+        }
+        if (typeof todayCount === 'number' && todayCount >= dailyLimit) {
+          return res.status(429).json({
+            error: `Se alcanzó el límite diario (${dailyLimit}) de consultas para este agente.`,
+          });
+        }
+      } catch {
+        // fallback gracefully if policy/log tables are pending migration
+      }
+    }
+
+    if (!policyEnabled) {
       return res.status(403).json({error: `El agente "${agentId}" está deshabilitado por política.`});
     }
 
-    const policyLevel = Math.min(3, Math.max(1, Math.round(sanitizeAiNum(policy.maxPermissionLevel || 3))));
+    const policyLevel = Math.min(3, Math.max(1, rawPolicyLevel));
     const roleCap = actor.rol === 'superadmin' || actor.rol === 'admin' ? 3 : 2;
     const effectiveLevel = Math.min(policyLevel, roleCap);
 
@@ -1069,7 +1168,13 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       }
     }
 
-    const parsed = JSON.parse((response.text ?? '{}').trim() || '{}');
+    const rawEcoJson = (response.text ?? '{}').trim() || '{}';
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawEcoJson);
+    } catch {
+      parsed = {reply: rawEcoJson};
+    }
     const validActionTypes = new Set([
       'update_product_price',
       'adjust_product_stock',
@@ -1111,7 +1216,6 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       ? parsed.delegatedAgents.map((a) => sanitizeAiStr(a, 24)).filter((a) => validAgents.has(a) && a !== 'director').slice(0, 6)
       : [];
 
-    const effectiveEmpresaId = targetEmp || actor.empresaId;
     let logPersisted = false;
     if (supabaseAdmin && !actor.localOperator && effectiveEmpresaId) {
       try {
@@ -1176,7 +1280,7 @@ app.post('/api/ai-ecosystem', async (req, res) => {
   }
 });
 
-app.post('/api/ai-ecosystem/cron', (req, res) => {
+app.post('/api/ai-ecosystem/cron', async (req, res) => {
   const configuredSecret = (process.env.CRON_SECRET || '').trim();
   if (!configuredSecret) {
     return res.status(503).json({error: 'CRON_SECRET no configurado en Render.'});
@@ -1187,7 +1291,112 @@ app.post('/api/ai-ecosystem/cron', (req, res) => {
   if (bufA.length !== bufB.length || !crypto.timingSafeEqual(bufA, bufB)) {
     return res.status(401).json({error: 'Secreto de cron inválido.'});
   }
-  return res.json({ok: true, ranAt: new Date().toISOString()});
+
+  const runWindow = new Date().toISOString().slice(0, 10);
+  if (!supabaseAdmin) {
+    return res.json({
+      ok: true,
+      ranAt: new Date().toISOString(),
+      companiesChecked: 0,
+      runsCreated: 0,
+      skippedDuplicates: 0,
+    });
+  }
+
+  try {
+    const {data: allEmp, error: empErr} = await supabaseAdmin
+      .from('empresas')
+      .select('id, nombre, activa, suscripcion_estado, prueba_fin, pagado_hasta, created_at');
+    if (empErr) {
+      return res.status(503).json({error: 'No se pudieron consultar empresas para cron.'});
+    }
+    const activeEmpresas = (allEmp || []).filter((e) => isEmpresaSubscriptionActiveRow(e));
+    let runsCreated = 0;
+    let skippedDuplicates = 0;
+
+    for (const emp of activeEmpresas) {
+      const empresaId = sanitizeAiStr(emp.id || '', 32);
+      if (!empresaId) continue;
+
+      const {data: existingRuns} = await supabaseAdmin
+        .from('ai_automation_runs')
+        .select('task_key')
+        .eq('empresa_id', empresaId)
+        .eq('run_window', runWindow)
+        .eq('status', 'ok');
+      const doneSet = new Set((existingRuns || []).map((r) => String(r.task_key || '')));
+
+      if (doneSet.has('stock_alerts')) {
+        skippedDuplicates += 1;
+      } else {
+        const {data: prods} = await supabaseAdmin
+          .from('productos')
+          .select('id, stock, min_stock')
+          .eq('empresa_id', empresaId)
+          .eq('estado', 'Activo');
+        if (Array.isArray(prods)) {
+          const outCount = prods.filter((p) => Number(p.stock || 0) <= 0).length;
+          const lowCount = prods.filter(
+            (p) => Number(p.stock || 0) > 0 && Number(p.stock || 0) <= Number(p.min_stock || 0)
+          ).length;
+          const alertsGenerated = outCount + lowCount;
+          const summary =
+            alertsGenerated > 0
+              ? `Cron inventario: ${outCount} agotados y ${lowCount} en stock mínimo.`
+              : 'Cron inventario: sin agotados ni stock mínimo.';
+          const {error: insErr} = await supabaseAdmin.from('ai_automation_runs').insert({
+            id: `autorun_cron_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+            empresa_id: empresaId,
+            task_key: 'stock_alerts',
+            run_window: runWindow,
+            status: 'ok',
+            alerts_generated: alertsGenerated,
+            summary,
+            executed_by: 'cron@render',
+          });
+          if (!insErr) runsCreated += 1;
+        }
+      }
+
+      if (doneSet.has('pending_orders_check')) {
+        skippedDuplicates += 1;
+      } else {
+        const {data: pending} = await supabaseAdmin
+          .from('ventas')
+          .select('id, fecha')
+          .eq('empresa_id', empresaId)
+          .eq('estado', 'Pendiente');
+        if (Array.isArray(pending)) {
+          const delayed = pending.filter((s) => {
+            const ts = Date.parse(`${String(s.fecha || '').slice(0, 10)}T00:00:00Z`);
+            return Number.isFinite(ts) && Date.now() - ts >= 24 * 60 * 60 * 1000;
+          }).length;
+          const summary = `Cron pedidos: ${pending.length} pendiente(s) (${delayed} superan 24h).`;
+          const {error: insErr} = await supabaseAdmin.from('ai_automation_runs').insert({
+            id: `autorun_cron_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+            empresa_id: empresaId,
+            task_key: 'pending_orders_check',
+            run_window: runWindow,
+            status: 'ok',
+            alerts_generated: pending.length,
+            summary,
+            executed_by: 'cron@render',
+          });
+          if (!insErr) runsCreated += 1;
+        }
+      }
+    }
+
+    return res.json({
+      ok: true,
+      ranAt: new Date().toISOString(),
+      companiesChecked: activeEmpresas.length,
+      runsCreated,
+      skippedDuplicates,
+    });
+  } catch {
+    return res.status(500).json({error: 'Error ejecutando la verificación programada.'});
+  }
 });
 
 app.use('/api', (_req, res) => {
