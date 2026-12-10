@@ -19,6 +19,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import {isSupabaseConfigured} from '../services/supabaseClient';
 import {localStore} from '../services/yabiDb';
 import type {AppTab, EmpresaConfig, Sale, UserProfile} from '../types/yabi';
 import {formatCOP} from '../utils/format';
@@ -156,7 +157,8 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
     activa: true,
   });
 
-  const canManageMultiEmpresa = !userProfile || userProfile.rol === 'superadmin';
+  const canManageMultiEmpresa =
+    (!isSupabaseConfigured && !userProfile) || userProfile?.rol === 'superadmin';
   const canEditActive =
     canManageMultiEmpresa || userProfile?.rol === 'admin';
 
@@ -904,11 +906,12 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                     Plan asignado
                   </label>
                   <select
+                    disabled={!canManageMultiEmpresa}
                     value={form.plan || 'Pro'}
                     onChange={(e) =>
                       setForm({...form, plan: e.target.value as EmpresaConfig['plan']})
                     }
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] disabled:opacity-60 text-sm text-slate-900 dark:text-white"
                   >
                     <option value="Básico">Básico</option>
                     <option value="Plata">Plata</option>
@@ -960,17 +963,19 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                 </label>
               )}
 
-              <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] cursor-pointer">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Empresa activa para operar en POS y Tienda Online
-                </span>
-                <input
-                  type="checkbox"
-                  checked={form.activa !== false}
-                  onChange={(e) => setForm({...form, activa: e.target.checked})}
-                  className="rounded border-slate-300 text-[#00C8FF]"
-                />
-              </label>
+              {canManageMultiEmpresa && (
+                <label className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] cursor-pointer">
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Empresa activa para operar en POS y Tienda Online
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={form.activa !== false}
+                    onChange={(e) => setForm({...form, activa: e.target.checked})}
+                    className="rounded border-slate-300 text-[#00C8FF]"
+                  />
+                </label>
+              )}
 
               <div className="flex items-center gap-2.5 pt-2">
                 <button

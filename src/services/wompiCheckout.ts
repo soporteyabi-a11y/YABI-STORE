@@ -51,7 +51,14 @@ export async function startWompiWebCheckout(params: {
       }),
     });
     if (!resp.ok) {
-      return {redirected: false, reason: 'No se pudo generar firma de integridad Wompi'};
+      let reason = 'No se pudo generar firma de integridad Wompi';
+      try {
+        const errJson = (await resp.json()) as {error?: string};
+        if (errJson?.error) reason = errJson.error;
+      } catch {
+        // ignore parse error
+      }
+      return {redirected: false, reason};
     }
     const data = (await resp.json()) as {signature?: string; amountInCents?: number};
     if (!data?.signature || !/^[a-f0-9]{64}$/i.test(data.signature)) {

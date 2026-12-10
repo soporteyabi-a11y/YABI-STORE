@@ -22,6 +22,8 @@ services:
         sync: false
       - key: WOMPI_PRIVATE_KEY
         sync: false
+      - key: WOMPI_ALLOW_SANDBOX
+        value: 'false'
       - key: GEMINI_API_KEY
         sync: false
       - key: CRON_SECRET

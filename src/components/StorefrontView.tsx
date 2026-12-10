@@ -114,9 +114,23 @@ function buildWhatsAppUrl(phone: string | undefined, text: string): string | nul
 function normalizeSocialUrl(raw: string | undefined, kind: 'instagram' | 'facebook'): string | null {
   const val = (raw || '').trim();
   if (!val) return null;
-  if (/^https?:\/\//i.test(val)) return val;
-  const handle = val.replace(/^@+/, '').replace(/^\/+/, '');
-  return kind === 'instagram' ? `https://instagram.com/${handle}` : `https://facebook.com/${handle}`;
+  if (/^https?:\/\//i.test(val)) {
+    try {
+      const parsed = new URL(val);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.toString();
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(val)) return null;
+  const handle = val.replace(/^@+/, '').replace(/^\/+/, '').replace(/[^\w.-]/g, '');
+  if (!handle) return null;
+  return kind === 'instagram'
+    ? `https://instagram.com/${encodeURIComponent(handle)}`
+    : `https://facebook.com/${encodeURIComponent(handle)}`;
 }
 
 export const StorefrontView: React.FC<StorefrontViewProps> = ({
@@ -1045,7 +1059,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </span>
                 {empresa.telefono && (
                   <a
-                    href={`tel:${empresa.telefono.replace(/\s+/g, '')}`}
+                    href={`tel:${empresa.telefono.replace(/[^+\d]/g, '')}`}
                     className="inline-flex items-center gap-1.5 font-mono tabular-nums hover:text-[#00E87C] transition-colors"
                   >
                     <Phone className="w-3.5 h-3.5 text-[#00E87C]" />
@@ -1793,7 +1807,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </p>
             {empresa.telefono && (
               <a
-                href={`tel:${empresa.telefono.replace(/\s+/g, '')}`}
+                href={`tel:${empresa.telefono.replace(/[^+\d]/g, '')}`}
                 className="inline-flex items-center gap-1.5 text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-[#00C8FF]"
               >
                 <Phone className="w-3.5 h-3.5 text-[#00E87C]" />

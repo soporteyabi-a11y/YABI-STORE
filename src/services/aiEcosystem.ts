@@ -422,12 +422,15 @@ export async function loadAiAuditLogs(empresaId: string): Promise<AiAuditLog[]> 
 /**
  * Append-only audit log insertion. No update or delete methods exist intentionally.
  */
-export async function appendAiAuditLog(log: AiAuditLog): Promise<AiAuditLog[]> {
+export async function appendAiAuditLog(
+  log: AiAuditLog,
+  options?: {skipCloudInsert?: boolean}
+): Promise<AiAuditLog[]> {
   const local = readLocalJson<AiAuditLog[]>(storageKey('logs', log.empresaId), []);
   const next = [log, ...local].slice(0, 150);
   writeLocalJson(storageKey('logs', log.empresaId), next);
 
-  if (isSupabaseConfigured && supabase) {
+  if (!options?.skipCloudInsert && isSupabaseConfigured && supabase) {
     try {
       await supabase.from('ai_agent_logs').insert({
         id: log.id,
@@ -782,7 +785,10 @@ export async function askEcosystemAgent(params: {
     }
     throw new Error(`Error del servidor IA: respuesta no JSON (código ${resp.status}).`);
   }
-  const data = (await resp.json()) as Partial<AskEcosystemResponse> & {error?: string};
+  const data = (await resp.json()) as Partial<AskEcosystemResponse> & {
+    error?: string;
+    logPersisted?: boolean;
+  };
   if (!resp.ok) {
     await appendAiAuditLog({
       id: genId('ailog'),
@@ -826,31 +832,34 @@ export async function askEcosystemAgent(params: {
     },
   };
 
-  await appendAiAuditLog({
-    id: genId('ailog'),
-    empresaId: snapshot.empresaId,
-    agentId,
-    permissionLevel: normalized.proposedActions.length > 0 ? 2 : 1,
-    actorUid: normalized.actor.uid,
-    actorEmail: normalized.actor.email,
-    actorRole: normalized.actor.rol,
-    action: 'ai_query',
-    summary: `"${message.slice(0, 75)}" → ${
-      normalized.delegatedAgents.length > 0
-        ? `Delegado a: ${normalized.delegatedAgents.join(', ')}`
-        : 'Respuesta directa'
-    }${
-      normalized.proposedActions.length > 0
-        ? ` · ${normalized.proposedActions.length} propuesta(s) en espera`
-        : ''
-    }`,
-    status: normalized.proposedActions.length > 0 ? 'pending_approval' : 'ok',
-    promptTokens: normalized.usage.promptTokens,
-    outputTokens: normalized.usage.outputTokens,
-    totalTokens: normalized.usage.totalTokens,
-    estimatedCostUsd: normalized.usage.estimatedCostUsd,
-    createdAt: new Date().toISOString(),
-  });
+  await appendAiAuditLog(
+    {
+      id: genId('ailog'),
+      empresaId: snapshot.empresaId,
+      agentId,
+      permissionLevel: normalized.proposedActions.length > 0 ? 2 : 1,
+      actorUid: normalized.actor.uid,
+      actorEmail: normalized.actor.email,
+      actorRole: normalized.actor.rol,
+      action: 'ai_query',
+      summary: `"${message.slice(0, 75)}" → ${
+        normalized.delegatedAgents.length > 0
+          ? `Delegado a: ${normalized.delegatedAgents.join(', ')}`
+          : 'Respuesta directa'
+      }${
+        normalized.proposedActions.length > 0
+          ? ` · ${normalized.proposedActions.length} propuesta(s) en espera`
+          : ''
+      }`,
+      status: normalized.proposedActions.length > 0 ? 'pending_approval' : 'ok',
+      promptTokens: normalized.usage.promptTokens,
+      outputTokens: normalized.usage.outputTokens,
+      totalTokens: normalized.usage.totalTokens,
+      estimatedCostUsd: normalized.usage.estimatedCostUsd,
+      createdAt: new Date().toISOString(),
+    },
+    {skipCloudInsert: Boolean(data.logPersisted)}
+  );
 
   return normalized;
 }

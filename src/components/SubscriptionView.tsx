@@ -2,6 +2,7 @@ import React from 'react';
 import {AlertTriangle, Check, Clock, Crown, MessageCircle} from 'lucide-react';
 import type {EmpresaConfig} from '../types/yabi';
 import {formatCOP} from '../utils/format';
+import {sanitizePaymentUrl} from '../services/wompiCheckout';
 import {
   buildSubscriptionPaymentWhatsAppUrl,
   evaluateSubscriptionStatus,
@@ -158,16 +159,20 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {platformOwner?.wompiLink && /^https?:\/\//i.test(platformOwner.wompiLink) && (
-              <a
-                href={platformOwner.wompiLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[40px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
-              >
-                Pagar en línea
-              </a>
-            )}
+            {(() => {
+              const safePayLink = sanitizePaymentUrl(platformOwner?.wompiLink);
+              if (!safePayLink) return null;
+              return (
+                <a
+                  href={safePayLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
+                >
+                  Pagar en línea
+                </a>
+              );
+            })()}
             {waPayUrl && (
               <a
                 href={waPayUrl}
@@ -262,22 +267,47 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                 </ul>
               </div>
 
-              <button
-                type="button"
-                disabled={isCurrent}
-                onClick={() => onChangePlan(plan.id)}
-                className={`w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors ${
-                  isCurrent
-                    ? 'bg-slate-100/70 dark:bg-[#070E1A]/55 text-slate-400 cursor-default'
-                    : 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] hover:opacity-90'
-                }`}
-              >
-                {isCurrent
-                  ? 'Plan activo'
-                  : isOwner
-                  ? `Activar ${plan.id} ($0)`
-                  : `Cambiar a ${plan.id}`}
-              </button>
+              {isCurrent ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold bg-slate-100/70 dark:bg-[#070E1A]/55 text-slate-400 cursor-default"
+                >
+                  Plan activo
+                </button>
+              ) : isOwner ? (
+                <button
+                  type="button"
+                  onClick={() => onChangePlan(plan.id)}
+                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] hover:opacity-90"
+                >
+                  {`Activar ${plan.id} ($0)`}
+                </button>
+              ) : (
+                <a
+                  href={
+                    buildSubscriptionPaymentWhatsAppUrl(platformOwner, {
+                      ...empresa,
+                      plan: plan.id,
+                    }) || '#'
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => {
+                    const targetUrl = buildSubscriptionPaymentWhatsAppUrl(platformOwner, {
+                      ...empresa,
+                      plan: plan.id,
+                    });
+                    if (!targetUrl) {
+                      e.preventDefault();
+                      onChangePlan(plan.id);
+                    }
+                  }}
+                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] hover:opacity-90 inline-flex items-center justify-center"
+                >
+                  {`Solicitar ${plan.id}`}
+                </a>
+              )}
             </div>
           );
         })}

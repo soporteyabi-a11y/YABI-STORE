@@ -248,6 +248,16 @@ AS $$
   SELECT empresa_id FROM public.usuarios WHERE uid = auth.uid() LIMIT 1;
 $$;
 
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT rol FROM public.usuarios WHERE uid = auth.uid() LIMIT 1;
+$$;
+
 CREATE OR REPLACE FUNCTION public.is_superadmin()
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -257,6 +267,45 @@ SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.usuarios WHERE uid = auth.uid() AND rol = 'superadmin'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_company_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.usuarios
+    WHERE uid = auth.uid() AND rol IN ('superadmin', 'admin')
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_company_subscription_active(p_empresa_id TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.empresas e
+    WHERE e.id = p_empresa_id
+      AND e.activa = true
+      AND (
+        e.id = 'EMP001'
+        OR (
+          COALESCE(e.suscripcion_estado, 'activa') <> 'pausada'
+          AND CASE
+            WHEN COALESCE(e.suscripcion_estado, 'activa') = 'activa'
+              THEN (e.pagado_hasta IS NULL OR e.pagado_hasta > now())
+            ELSE (COALESCE(e.prueba_fin, e.created_at + interval '7 days') > now())
+          END
+        )
+      )
   );
 $$;
 
@@ -287,10 +336,12 @@ DECLARE
   v_cliente_dir TEXT := NULLIF(trim(COALESCE(p_venta->>'cliente_dir', '')), '');
   v_tel_digits TEXT := regexp_replace(COALESCE(p_venta->>'cliente_tel', ''), '\D', '', 'g');
   v_existing_cliente_id TEXT;
+  v_existing_sale_emp TEXT;
   v_empresa_activa BOOLEAN;
   v_shipping_cfg JSONB;
   v_items JSONB := COALESCE(p_venta->'items', '[]'::jsonb);
   v_clean_items JSONB := '[]'::jsonb;
+  v_calc_subtotal NUMERIC := 0;
   v_calc_total NUMERIC := 0;
   v_calc_costo NUMERIC := 0;
   v_total_qty INTEGER := 0;
@@ -318,6 +369,8 @@ DECLARE
   v_envio_gratis_desde NUMERIC := 0;
   v_item_prod_id TEXT;
   v_item_qty INTEGER;
+  v_item_precio NUMERIC;
+  v_item_costo NUMERIC;
   v_db_prod RECORD;
   item JSONB;
 BEGIN
@@ -330,23 +383,108 @@ BEGIN
     RAISE EXCEPTION 'Empresa no encontrada';
   END IF;
 
-  -- Si hay sesión iniciada, exigir pertenencia a la empresa (salvo superadmin)
+  -- Evitar colisión o sobreescritura cruzada entre empresas por ID de venta
+  SELECT empresa_id INTO v_existing_sale_emp
+  FROM public.ventas
+  WHERE id = v_venta_id
+  FOR UPDATE;
+
+  IF FOUND AND v_existing_sale_emp IS DISTINCT FROM v_empresa_id THEN
+    RAISE EXCEPTION 'Conflicto de identificador de venta entre empresas';
+  END IF;
+
+  -- Si hay sesión iniciada, exigir pertenencia a la empresa (salvo superadmin) y suscripción activa
   IF v_uid IS NOT NULL THEN
     IF NOT public.is_superadmin() AND v_empresa_id IS DISTINCT FROM public.current_user_empresa_id() THEN
       RAISE EXCEPTION 'No autorizado para operar en esta empresa';
     END IF;
+    IF NOT public.is_superadmin() AND NOT public.is_company_subscription_active(v_empresa_id) THEN
+      RAISE EXCEPTION 'Suscripción pausada o vencida. Renueva tu plan para registrar ventas.';
+    END IF;
     IF v_estado NOT IN ('Pagada', 'Pendiente', 'Cancelada', 'Devuelta') THEN
       v_estado := 'Pagada';
     END IF;
+
+    IF v_existing_sale_emp IS NULL THEN
+      IF jsonb_typeof(v_items) = 'array' AND jsonb_array_length(v_items) > 0 THEN
+        v_first_prod_id := NULL;
+        v_first_prod_nombre := NULL;
+        FOR item IN SELECT * FROM jsonb_array_elements(v_items)
+        LOOP
+          v_item_prod_id := NULLIF(trim(COALESCE(item->>'productoId', item->>'id', '')), '');
+          v_item_qty := GREATEST(1, COALESCE((item->>'qty')::integer, 1));
+          v_item_precio := GREATEST(0, COALESCE((item->>'precio')::numeric, 0));
+          v_item_costo := GREATEST(0, COALESCE((item->>'costo')::numeric, 0));
+
+          IF v_item_prod_id IS NOT NULL THEN
+            SELECT id, nombre, sku, precio, costo, stock
+            INTO v_db_prod
+            FROM public.productos
+            WHERE id = v_item_prod_id AND empresa_id = v_empresa_id
+            FOR UPDATE;
+          ELSE
+            v_db_prod := NULL;
+          END IF;
+
+          IF v_db_prod.id IS NOT NULL THEN
+            UPDATE public.productos
+            SET stock = GREATEST(0, stock - v_item_qty),
+                updated_at = now()
+            WHERE id = v_db_prod.id AND empresa_id = v_empresa_id;
+
+            v_item_precio := COALESCE(v_db_prod.precio, v_item_precio);
+            v_item_costo := COALESCE(v_db_prod.costo, v_item_costo);
+            v_clean_items := v_clean_items || jsonb_build_array(
+              jsonb_build_object(
+                'productoId', v_db_prod.id,
+                'nombre', v_db_prod.nombre,
+                'sku', v_db_prod.sku,
+                'precio', v_item_precio,
+                'costo', v_item_costo,
+                'qty', v_item_qty
+              )
+            );
+            IF v_first_prod_id IS NULL THEN
+              v_first_prod_id := v_db_prod.id;
+              v_first_prod_nombre := v_db_prod.nombre;
+              v_first_precio := v_item_precio;
+            END IF;
+          ELSE
+            v_clean_items := v_clean_items || jsonb_build_array(item);
+            IF v_first_prod_id IS NULL THEN
+              v_first_prod_id := v_item_prod_id;
+              v_first_prod_nombre := NULLIF(trim(COALESCE(item->>'nombre', '')), '');
+              v_first_precio := v_item_precio;
+            END IF;
+          END IF;
+
+          v_calc_subtotal := v_calc_subtotal + (v_item_precio * v_item_qty);
+          v_calc_costo := v_calc_costo + (v_item_costo * v_item_qty);
+          v_total_qty := v_total_qty + v_item_qty;
+        END LOOP;
+
+        IF jsonb_array_length(v_clean_items) > 1 AND v_first_prod_nombre IS NOT NULL THEN
+          v_first_prod_nombre := v_first_prod_nombre || ' (+' || (jsonb_array_length(v_clean_items) - 1)::text || ')';
+        END IF;
+
+        v_descuento := LEAST(v_calc_subtotal, v_descuento);
+        v_calc_total := GREATEST(0, v_calc_subtotal - v_descuento) + v_envio_req;
+        v_items := v_clean_items;
+      ELSE
+        v_calc_total := GREATEST(0, COALESCE((p_venta->>'total')::numeric, 0));
+        v_calc_costo := GREATEST(0, COALESCE((p_venta->>'costo_total')::numeric, 0));
+        v_total_qty := GREATEST(1, COALESCE((p_venta->>'qty')::integer, 1));
+      END IF;
+    END IF;
   ELSE
-    -- Pedidos anónimos desde Tienda Online: validar empresa activa, precios, stock y estado Pendiente
+    -- Pedidos anónimos desde Tienda Online: validar empresa activa, suscripción, precios, stock y estado Pendiente
     IF v_origen <> 'Tienda Online' THEN
       RAISE EXCEPTION 'Autenticación requerida para ventas POS';
     END IF;
-    IF v_empresa_activa IS NOT TRUE THEN
+    IF v_empresa_activa IS NOT TRUE OR NOT public.is_company_subscription_active(v_empresa_id) THEN
       RAISE EXCEPTION 'Tienda no disponible para compras en línea';
     END IF;
-    IF EXISTS (SELECT 1 FROM public.ventas WHERE id = v_venta_id) THEN
+    IF v_existing_sale_emp IS NOT NULL THEN
       RAISE EXCEPTION 'Este pedido ya fue registrado';
     END IF;
     IF jsonb_typeof(v_items) <> 'array' OR jsonb_array_length(v_items) = 0 THEN
@@ -585,16 +723,16 @@ BEGIN
       v_cliente_id,
       p_venta->>'cliente',
       v_first_prod_id,
-      v_first_prod_nombre,
+      COALESCE(v_first_prod_nombre, p_venta->>'producto'),
       v_items,
       v_first_precio,
-      GREATEST(1, COALESCE((p_venta->>'qty')::integer, 1)),
+      GREATEST(1, v_total_qty),
       v_descuento,
       v_envio_req,
       v_ciudad_destino,
       v_distancia_km,
-      GREATEST(0, COALESCE((p_venta->>'total')::numeric, 0)),
-      GREATEST(0, COALESCE((p_venta->>'costo_total')::numeric, 0)),
+      v_calc_total,
+      v_calc_costo,
       p_venta->>'pago',
       COALESCE((p_venta->>'fecha')::date, CURRENT_DATE),
       p_venta->>'hora',
@@ -608,16 +746,20 @@ BEGIN
     ON CONFLICT (id) DO UPDATE SET
       estado = EXCLUDED.estado,
       transportadora = EXCLUDED.transportadora,
-      guia = EXCLUDED.guia;
+      guia = EXCLUDED.guia
+    WHERE public.ventas.empresa_id = v_empresa_id;
 
-    FOR item IN SELECT * FROM jsonb_array_elements(COALESCE(p_stock_updates, '[]'::jsonb))
-    LOOP
-      UPDATE public.productos
-      SET stock = GREATEST(0, (item->>'stock')::integer),
-          updated_at = now()
-      WHERE id = item->>'id'
-        AND empresa_id = v_empresa_id;
-    END LOOP;
+    -- Fallback solo para llamadas legacy sin items detallados y venta nueva
+    IF v_existing_sale_emp IS NULL AND v_total_qty = 0 THEN
+      FOR item IN SELECT * FROM jsonb_array_elements(COALESCE(p_stock_updates, '[]'::jsonb))
+      LOOP
+        UPDATE public.productos
+        SET stock = GREATEST(0, (item->>'stock')::integer),
+            updated_at = now()
+        WHERE id = item->>'id'
+          AND empresa_id = v_empresa_id;
+      END LOOP;
+    END IF;
   END IF;
 END;
 $$;
@@ -798,19 +940,49 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_compra RECORD;
+  v_target_prod_id TEXT;
 BEGIN
-  IF auth.uid() IS NULL OR (NOT public.is_superadmin() AND p_empresa_id IS DISTINCT FROM public.current_user_empresa_id()) THEN
+  IF auth.uid() IS NULL OR (
+    NOT public.is_superadmin()
+    AND (
+      p_empresa_id IS DISTINCT FROM public.current_user_empresa_id()
+      OR public.current_user_role() NOT IN ('admin', 'bodega')
+    )
+  ) THEN
     RAISE EXCEPTION 'No autorizado para recibir compras en esta empresa';
+  END IF;
+
+  IF NOT public.is_superadmin() AND NOT public.is_company_subscription_active(p_empresa_id) THEN
+    RAISE EXCEPTION 'Suscripción pausada o vencida. Renueva tu plan para recibir inventario.';
+  END IF;
+
+  SELECT id, producto_id, qty, estado
+  INTO v_compra
+  FROM public.compras
+  WHERE id = p_compra_id AND empresa_id = p_empresa_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Orden de compra no encontrada';
+  END IF;
+
+  IF v_compra.estado = 'Recibida' THEN
+    RETURN;
   END IF;
 
   UPDATE public.compras
   SET estado = 'Recibida'
   WHERE id = p_compra_id AND empresa_id = p_empresa_id;
 
-  UPDATE public.productos
-  SET stock = GREATEST(0, p_nuevo_stock),
-      updated_at = now()
-  WHERE id = p_producto_id AND empresa_id = p_empresa_id;
+  v_target_prod_id := COALESCE(NULLIF(trim(COALESCE(p_producto_id, '')), ''), v_compra.producto_id);
+  IF v_target_prod_id IS NOT NULL THEN
+    UPDATE public.productos
+    SET stock = GREATEST(0, stock + GREATEST(1, v_compra.qty)),
+        updated_at = now()
+    WHERE id = v_target_prod_id AND empresa_id = p_empresa_id;
+  END IF;
 END;
 $$;
 
@@ -1360,7 +1532,7 @@ BEGIN
   FROM public.empresas
   WHERE id = p_empresa_id;
 
-  IF NOT FOUND OR v_empresa_activa IS NOT TRUE THEN
+  IF NOT FOUND OR v_empresa_activa IS NOT TRUE OR NOT public.is_company_subscription_active(p_empresa_id) THEN
     RETURN jsonb_build_object('eligible', false, 'reason', 'Tienda no disponible.');
   END IF;
 
@@ -1437,6 +1609,33 @@ ALTER TABLE public.ventas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.soporte ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.resenas ENABLE ROW LEVEL SECURITY;
 
+-- Trigger para impedir que usuarios no-superadmin alteren su plan o estado de suscripción
+CREATE OR REPLACE FUNCTION public.protect_empresa_subscription_fields()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NOT NULL AND NOT public.is_superadmin() THEN
+    IF NEW.plan IS DISTINCT FROM OLD.plan
+      OR NEW.activa IS DISTINCT FROM OLD.activa
+      OR NEW.suscripcion_estado IS DISTINCT FROM OLD.suscripcion_estado
+      OR NEW.prueba_fin IS DISTINCT FROM OLD.prueba_fin
+      OR NEW.pagado_hasta IS DISTINCT FROM OLD.pagado_hasta THEN
+      RAISE EXCEPTION 'Solo el propietario de YA''BI Store puede modificar el plan o el estado de suscripción.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_protect_empresa_subscription ON public.empresas;
+CREATE TRIGGER trg_protect_empresa_subscription
+  BEFORE UPDATE ON public.empresas
+  FOR EACH ROW
+  EXECUTE FUNCTION public.protect_empresa_subscription_fields();
+
 -- Catálogo público en Tienda Online (lectura anónima de empresas, productos y banners activos)
 DROP POLICY IF EXISTS "Lectura publica empresa storefront" ON public.empresas;
 CREATE POLICY "Lectura publica empresa storefront" ON public.empresas
@@ -1450,11 +1649,26 @@ DROP POLICY IF EXISTS "Catalogo publico banners" ON public.banners;
 CREATE POLICY "Catalogo publico banners" ON public.banners
   FOR SELECT USING (estado = 'Activo' OR empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
 
--- Políticas por empresa autenticada
+-- Políticas por empresa autenticada y por rol
 DROP POLICY IF EXISTS "Acceso empresa propia" ON public.empresas;
-CREATE POLICY "Acceso empresa propia" ON public.empresas
-  FOR ALL USING (id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Crear empresa superadmin" ON public.empresas;
+CREATE POLICY "Crear empresa superadmin" ON public.empresas
+  FOR INSERT WITH CHECK (public.is_superadmin());
+
+DROP POLICY IF EXISTS "Editar empresa admin propio" ON public.empresas;
+CREATE POLICY "Editar empresa admin propio" ON public.empresas
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (id = public.current_user_empresa_id() AND public.is_company_admin())
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (id = public.current_user_empresa_id() AND public.is_company_admin())
+  );
+
+DROP POLICY IF EXISTS "Eliminar empresa superadmin" ON public.empresas;
+CREATE POLICY "Eliminar empresa superadmin" ON public.empresas
+  FOR DELETE USING (public.is_superadmin());
 
 DROP POLICY IF EXISTS "Acceso usuarios empresa" ON public.usuarios;
 CREATE POLICY "Acceso usuarios empresa" ON public.usuarios
@@ -1523,43 +1737,252 @@ CREATE POLICY "Gestion usuarios admin delete" ON public.usuarios
   );
 
 DROP POLICY IF EXISTS "Gestion productos empresa" ON public.productos;
-CREATE POLICY "Gestion productos empresa" ON public.productos
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Insertar productos bodega admin" ON public.productos;
+CREATE POLICY "Insertar productos bodega admin" ON public.productos
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Editar productos bodega admin" ON public.productos;
+CREATE POLICY "Editar productos bodega admin" ON public.productos
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Eliminar productos bodega admin" ON public.productos;
+CREATE POLICY "Eliminar productos bodega admin" ON public.productos
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Gestion clientes empresa" ON public.clientes;
-CREATE POLICY "Gestion clientes empresa" ON public.clientes
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Lectura clientes empresa" ON public.clientes;
+CREATE POLICY "Lectura clientes empresa" ON public.clientes
+  FOR SELECT USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Escribir clientes empresa" ON public.clientes;
+CREATE POLICY "Escribir clientes empresa" ON public.clientes
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_subscription_active(empresa_id))
+  );
+DROP POLICY IF EXISTS "Editar clientes empresa" ON public.clientes;
+CREATE POLICY "Editar clientes empresa" ON public.clientes
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_subscription_active(empresa_id))
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_subscription_active(empresa_id))
+  );
+DROP POLICY IF EXISTS "Eliminar clientes admin" ON public.clientes;
+CREATE POLICY "Eliminar clientes admin" ON public.clientes
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+  );
 
 DROP POLICY IF EXISTS "Gestion proveedores empresa" ON public.proveedores;
-CREATE POLICY "Gestion proveedores empresa" ON public.proveedores
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Lectura proveedores empresa" ON public.proveedores;
+CREATE POLICY "Lectura proveedores empresa" ON public.proveedores
+  FOR SELECT USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Gestion proveedores bodega admin" ON public.proveedores;
+CREATE POLICY "Gestion proveedores bodega admin" ON public.proveedores
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Editar proveedores bodega admin" ON public.proveedores;
+CREATE POLICY "Editar proveedores bodega admin" ON public.proveedores
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Eliminar proveedores bodega admin" ON public.proveedores;
+CREATE POLICY "Eliminar proveedores bodega admin" ON public.proveedores
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Gestion compras empresa" ON public.compras;
-CREATE POLICY "Gestion compras empresa" ON public.compras
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Lectura compras empresa" ON public.compras;
+CREATE POLICY "Lectura compras empresa" ON public.compras
+  FOR SELECT USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Insertar compras bodega admin" ON public.compras;
+CREATE POLICY "Insertar compras bodega admin" ON public.compras
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Editar compras bodega admin" ON public.compras;
+CREATE POLICY "Editar compras bodega admin" ON public.compras
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Eliminar compras bodega admin" ON public.compras;
+CREATE POLICY "Eliminar compras bodega admin" ON public.compras
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.current_user_role() IN ('admin', 'bodega')
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Gestion banners empresa" ON public.banners;
-CREATE POLICY "Gestion banners empresa" ON public.banners
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Insertar banners admin" ON public.banners;
+CREATE POLICY "Insertar banners admin" ON public.banners
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Editar banners admin" ON public.banners;
+CREATE POLICY "Editar banners admin" ON public.banners
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Eliminar banners admin" ON public.banners;
+CREATE POLICY "Eliminar banners admin" ON public.banners
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
 
 DROP POLICY IF EXISTS "Gestion ventas empresa" ON public.ventas;
-CREATE POLICY "Gestion ventas empresa" ON public.ventas
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Lectura ventas empresa" ON public.ventas;
+CREATE POLICY "Lectura ventas empresa" ON public.ventas
+  FOR SELECT USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Insertar ventas empresa" ON public.ventas;
+CREATE POLICY "Insertar ventas empresa" ON public.ventas
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_subscription_active(empresa_id))
+  );
+DROP POLICY IF EXISTS "Editar ventas empresa" ON public.ventas;
+CREATE POLICY "Editar ventas empresa" ON public.ventas
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_subscription_active(empresa_id))
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_subscription_active(empresa_id))
+  );
+DROP POLICY IF EXISTS "Eliminar ventas admin" ON public.ventas;
+CREATE POLICY "Eliminar ventas admin" ON public.ventas
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+  );
 
 DROP POLICY IF EXISTS "Gestion soporte empresa" ON public.soporte;
-CREATE POLICY "Gestion soporte empresa" ON public.soporte
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
+DROP POLICY IF EXISTS "Lectura soporte empresa" ON public.soporte;
+CREATE POLICY "Lectura soporte empresa" ON public.soporte
+  FOR SELECT USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Escribir soporte empresa" ON public.soporte;
+CREATE POLICY "Escribir soporte empresa" ON public.soporte
+  FOR INSERT WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Editar soporte empresa" ON public.soporte;
+CREATE POLICY "Editar soporte empresa" ON public.soporte
+  FOR UPDATE USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
   WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Eliminar soporte admin" ON public.soporte;
+CREATE POLICY "Eliminar soporte admin" ON public.soporte
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+  );
 
 DROP POLICY IF EXISTS "Envio consulta publica tienda" ON public.soporte;
 CREATE POLICY "Envio consulta publica tienda" ON public.soporte
-  FOR INSERT WITH CHECK (estado = 'Abierto');
+  FOR INSERT WITH CHECK (
+    estado = 'Abierto'
+    AND EXISTS (
+      SELECT 1 FROM public.empresas e
+      WHERE e.id = empresa_id AND e.activa = true
+    )
+  );
 
 DROP POLICY IF EXISTS "Lectura publica resenas aprobadas" ON public.resenas;
 CREATE POLICY "Lectura publica resenas aprobadas" ON public.resenas
@@ -1581,9 +2004,43 @@ CREATE POLICY "Envio publico resena tienda" ON public.resenas
   );
 
 DROP POLICY IF EXISTS "Gestion resenas empresa" ON public.resenas;
-CREATE POLICY "Gestion resenas empresa" ON public.resenas
-  FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
-  WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Insertar resenas admin" ON public.resenas;
+CREATE POLICY "Insertar resenas admin" ON public.resenas
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+    )
+  );
+DROP POLICY IF EXISTS "Editar resenas admin" ON public.resenas;
+CREATE POLICY "Editar resenas admin" ON public.resenas
+  FOR UPDATE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  )
+  WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
+DROP POLICY IF EXISTS "Eliminar resenas admin" ON public.resenas;
+CREATE POLICY "Eliminar resenas admin" ON public.resenas
+  FOR DELETE USING (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+    )
+  );
 
 -- ============================================================================
 -- Storage Bucket para Productos y Banners (yabi-media) - Seguro ante permisos
@@ -1815,7 +2272,13 @@ CREATE POLICY "Lectura auditoria IA solo admin" ON public.ai_agent_logs
 
 DROP POLICY IF EXISTS "Insercion auditoria IA empresa" ON public.ai_agent_logs;
 CREATE POLICY "Insercion auditoria IA empresa" ON public.ai_agent_logs
-  FOR INSERT WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND actor_uid = auth.uid()::text
+    )
+  );
 
 DROP POLICY IF EXISTS "Acceso ejecuciones automaticas IA" ON public.ai_automation_runs;
 CREATE POLICY "Acceso ejecuciones automaticas IA" ON public.ai_automation_runs

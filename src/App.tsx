@@ -666,8 +666,7 @@ export default function App() {
                 notify(ctx.setupWarning, 'error');
               }
               setUnlinkedAccount(Boolean(ctx.unlinkedAccount));
-              const fallbackRole: UserProfile['rol'] =
-                ctx.ownerSuggested || ctx.empresa.id === 'EMP001' ? 'superadmin' : 'admin';
+              const fallbackRole: UserProfile['rol'] = 'vendedor';
               const resolvedProfile: UserProfile = ctx.profile || {
                 uid: fbUser.uid,
                 nombre: fbUser.displayName || fbUser.email || 'Usuario YA’BI',
@@ -2221,35 +2220,50 @@ export default function App() {
       return;
     }
 
-    const nextList = localStore.upsertEmpresa(updated);
+    const safeUpdated: EmpresaConfig =
+      !options?.isNew &&
+      userProfile &&
+      userProfile.rol !== 'superadmin' &&
+      updated.id === empresa.id
+        ? {
+            ...updated,
+            plan: empresa.plan,
+            activa: empresa.activa,
+            suscripcionEstado: empresa.suscripcionEstado,
+            pruebaFin: empresa.pruebaFin,
+            pagadoHasta: empresa.pagadoHasta,
+          }
+        : updated;
+
+    const nextList = localStore.upsertEmpresa(safeUpdated);
     setEmpresas((prev) => {
       if (prev.length === 0) return nextList;
-      return prev.some((e) => e.id === updated.id)
-        ? prev.map((e) => (e.id === updated.id ? updated : e))
-        : [...prev, updated];
+      return prev.some((e) => e.id === safeUpdated.id)
+        ? prev.map((e) => (e.id === safeUpdated.id ? safeUpdated : e))
+        : [...prev, safeUpdated];
     });
-    if (updated.id === empresa.id) {
-      setEmpresa(updated);
+    if (safeUpdated.id === empresa.id) {
+      setEmpresa(safeUpdated);
     }
     if (userProfile) {
       if (isOnline) {
         try {
-          await saveEmpresaConfigCloud(updated);
+          await saveEmpresaConfigCloud(safeUpdated);
         } catch {
           const queue = localStore.enqueueOfflineOp({
             id: genId('OP'),
-            empresaId: updated.id,
+            empresaId: safeUpdated.id,
             type: 'saveEmpresa',
-            empresa: updated,
+            empresa: safeUpdated,
           });
           setPendingSyncCount(queue.length);
         }
       } else {
         const queue = localStore.enqueueOfflineOp({
           id: genId('OP'),
-          empresaId: updated.id,
+          empresaId: safeUpdated.id,
           type: 'saveEmpresa',
-          empresa: updated,
+          empresa: safeUpdated,
         });
         setPendingSyncCount(queue.length);
       }
@@ -2258,6 +2272,13 @@ export default function App() {
   };
 
   const handleChangePlan = async (plan: NonNullable<EmpresaConfig['plan']>) => {
+    if (isSupabaseConfigured && userProfile && userProfile.rol !== 'superadmin') {
+      notify(
+        'Para cambiar o renovar tu plan, reporta el pago al propietario de YA’BI Store.',
+        'info'
+      );
+      return;
+    }
     const updated = {...empresa, plan};
     await handleSaveEmpresa(updated);
     notify(`Plan actualizado a ${plan}`, 'success');
@@ -2589,7 +2610,8 @@ export default function App() {
     return null;
   };
 
-  const canSwitchEmpresas = !userProfile || userProfile.rol === 'superadmin';
+  const canSwitchEmpresas =
+    (!isSupabaseConfigured && !userProfile) || userProfile?.rol === 'superadmin';
 
   const activeTitle =
     activeTab === 'storefront'
@@ -2610,7 +2632,8 @@ export default function App() {
     return platformOwnerRemote || localStore.getEmpresa('EMP001');
   }, [empresas, empresa, platformOwnerRemote]);
 
-  const isOwnerOperator = !userProfile || userProfile.rol === 'superadmin';
+  const isOwnerOperator =
+    (!isSupabaseConfigured && !userProfile) || userProfile?.rol === 'superadmin';
   const activeSubEval = useMemo(
     () =>
       evaluateSubscriptionStatus(empresa, {
@@ -3439,7 +3462,7 @@ export default function App() {
                   employees={employees}
                   activeEmpresaId={empresa.id}
                   activeEmpresaNombre={empresa.nombre}
-                  isSuperAdmin={!userProfile || userProfile.rol === 'superadmin'}
+                  isSuperAdmin={(!isSupabaseConfigured && !userProfile) || userProfile?.rol === 'superadmin'}
                   currentUserUid={userProfile?.uid}
                   isCloudConnected={dataSource === 'cloud'}
                   unlinkedAccount={unlinkedAccount}
@@ -3530,7 +3553,7 @@ export default function App() {
                   platformOwner={platformOwnerEmpresa}
                   productsCount={products.length}
                   employeesCount={employees.length}
-                  isOwner={!userProfile || userProfile.rol === 'superadmin'}
+                  isOwner={(!isSupabaseConfigured && !userProfile) || userProfile?.rol === 'superadmin'}
                   unlinkedAccount={unlinkedAccount}
                   onClaimOwner={handleClaimOwner}
                   onChangePlan={handleChangePlan}

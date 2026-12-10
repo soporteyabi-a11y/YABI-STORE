@@ -6,20 +6,82 @@ import {GoogleGenAI, Type} from '@google/genai';
 import 'dotenv/config';
 
 const app = express();
+app.set('trust proxy', 1);
 const port = Number(process.env.PORT) || 4000;
+
+const RATE_BUCKETS = new Map();
+function checkSlidingRateLimit(key, maxRequests, windowMs) {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  if (RATE_BUCKETS.size > 5000) {
+    for (const [k, stamps] of RATE_BUCKETS.entries()) {
+      const fresh = stamps.filter((t) => t > cutoff);
+      if (fresh.length === 0) RATE_BUCKETS.delete(k);
+      else RATE_BUCKETS.set(k, fresh);
+    }
+  }
+  const existing = RATE_BUCKETS.get(key) || [];
+  const recent = existing.filter((t) => t > cutoff);
+  if (recent.length >= maxRequests) {
+    return false;
+  }
+  recent.push(now);
+  RATE_BUCKETS.set(key, recent);
+  return true;
+}
+
+function isEmpresaSubscriptionActiveRow(empRow) {
+  if (!empRow) return false;
+  if (String(empRow.id || '').trim() === 'EMP001') {
+    return empRow.activa !== false;
+  }
+  if (empRow.activa !== true) return false;
+  const subStatus = String(empRow.suscripcion_estado || 'activa').trim().toLowerCase();
+  if (subStatus === 'pausada') return false;
+  const nowMs = Date.now();
+  if (subStatus === 'activa') {
+    if (!empRow.pagado_hasta) return true;
+    const paidMs = Date.parse(String(empRow.pagado_hasta));
+    return Number.isFinite(paidMs) ? paidMs > nowMs : false;
+  }
+  const trialBase = empRow.prueba_fin
+    ? Date.parse(String(empRow.prueba_fin))
+    : empRow.created_at
+    ? Date.parse(String(empRow.created_at)) + 7 * 24 * 60 * 60 * 1000
+    : NaN;
+  return Number.isFinite(trialBase) ? trialBase > nowMs : false;
+}
+
+function normalizeOriginValue(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean || clean === '*') return '';
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+  } catch {
+    // Fallback below for host-only strings without spaces
+  }
+  return clean.replace(/\/+$/, '');
+}
 
 const allowedOrigins = (
   process.env.ALLOWED_ORIGIN || 'http://localhost:3000,http://localhost:5173'
 )
   .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
+  .map(normalizeOriginValue)
   .filter(Boolean);
 
 app.use(
   cors({
     origin(origin, callback) {
-      const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
-      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalizedOrigin = normalizeOriginValue(origin);
+      if (normalizedOrigin && allowedOrigins.includes(normalizedOrigin)) {
         callback(null, true);
         return;
       }
@@ -336,12 +398,29 @@ app.post('/api/emails/send', requireAdminUser, async (req, res) => {
 
 // Firma de integridad SHA-256 para checkout Wompi Colombia
 app.post('/api/wompi/signature', async (req, res) => {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkSlidingRateLimit(`wompi_sig:${clientIp}`, 30, 5 * 60 * 1000)) {
+    return res.status(429).json({error: 'Demasiadas solicitudes de pago. Intenta en unos minutos.'});
+  }
+  if (!supabaseAdmin) {
+    return res.status(503).json({error: 'Supabase no configurado en Render para validar pedidos Wompi'});
+  }
+
   const {reference, amountInCents, currency = 'COP', sandbox = false} = req.body || {};
-  const integritySecret = sandbox
-    ? process.env.WOMPI_TEST_INTEGRITY_SECRET || process.env.WOMPI_INTEGRITY_SECRET
-    : process.env.WOMPI_INTEGRITY_SECRET;
+  const isSandbox = sandbox === true;
+  if (isSandbox && process.env.WOMPI_ALLOW_SANDBOX !== 'true') {
+    return res.status(403).json({error: 'El modo pruebas de Wompi está deshabilitado en este servidor'});
+  }
+
+  const integritySecret = isSandbox
+    ? (process.env.WOMPI_TEST_INTEGRITY_SECRET || '').trim()
+    : (process.env.WOMPI_INTEGRITY_SECRET || '').trim();
   if (!integritySecret) {
-    return res.status(503).json({error: 'WOMPI_INTEGRITY_SECRET no configurado'});
+    return res.status(503).json({
+      error: isSandbox
+        ? 'WOMPI_TEST_INTEGRITY_SECRET no configurado'
+        : 'WOMPI_INTEGRITY_SECRET no configurado',
+    });
   }
   if (
     typeof reference !== 'string' ||
@@ -353,50 +432,80 @@ app.post('/api/wompi/signature', async (req, res) => {
     return res.status(400).json({error: 'Referencia y monto en centavos válidos requeridos'});
   }
 
-  let authoritativeAmount = amountInCents;
-  if (supabaseAdmin) {
-    const {data: saleRow} = await supabaseAdmin
-      .from('ventas')
-      .select('total, estado')
-      .eq('id', reference.trim())
-      .maybeSingle();
-    if (!saleRow) {
-      return res.status(404).json({error: 'Pedido no encontrado para generar firma'});
-    }
-    if (saleRow.estado === 'Pagada') {
-      return res.status(409).json({error: 'Este pedido ya figura como pagado'});
-    }
-    const expectedCents = Math.round(Number(saleRow.total) * 100);
-    if (expectedCents <= 0 || expectedCents !== amountInCents) {
-      return res.status(400).json({error: 'El monto no coincide con el pedido registrado'});
-    }
-    authoritativeAmount = expectedCents;
+  const cleanRef = reference.trim();
+  const {data: saleRow} = await supabaseAdmin
+    .from('ventas')
+    .select('id, empresa_id, total, estado')
+    .eq('id', cleanRef)
+    .maybeSingle();
+  if (!saleRow) {
+    return res.status(404).json({error: 'Pedido no encontrado para generar firma'});
+  }
+  if (saleRow.estado !== 'Pendiente') {
+    return res.status(409).json({error: `Este pedido tiene estado "${saleRow.estado}" y no admite pago nuevo`});
   }
 
-  const raw = `${reference.trim()}${authoritativeAmount}COP${integritySecret}`;
+  const {data: empRow} = await supabaseAdmin
+    .from('empresas')
+    .select('id, activa, wompi_public_key, suscripcion_estado, prueba_fin, pagado_hasta, created_at')
+    .eq('id', saleRow.empresa_id)
+    .maybeSingle();
+  if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
+    return res.status(403).json({error: 'La tienda no está activa para recibir pagos en línea'});
+  }
+
+  const storePubKey = String(empRow.wompi_public_key || '').trim();
+  if (isSandbox && !storePubKey.startsWith('pub_test_')) {
+    return res.status(403).json({error: 'Esta tienda no tiene habilitada una llave de pruebas Wompi'});
+  }
+  if (!isSandbox && !storePubKey.startsWith('pub_prod_')) {
+    return res.status(400).json({error: 'Esta tienda no tiene configurada una llave Wompi de producción'});
+  }
+
+  const expectedCents = Math.round(Number(saleRow.total) * 100);
+  if (expectedCents <= 0 || expectedCents !== amountInCents) {
+    return res.status(400).json({error: 'El monto no coincide con el pedido registrado'});
+  }
+
+  const raw = `${cleanRef}${expectedCents}COP${integritySecret}`;
   const signature = crypto.createHash('sha256').update(raw).digest('hex');
-  res.json({signature, amountInCents: authoritativeAmount});
+  res.json({signature, amountInCents: expectedCents});
 });
 
 // Verificación de estado de transacción Wompi al volver del checkout
 app.get('/api/wompi/transactions/:id', async (req, res) => {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkSlidingRateLimit(`wompi_tx:${clientIp}`, 30, 5 * 60 * 1000)) {
+    return res.status(429).json({error: 'Demasiadas consultas de transacción. Espera unos minutos.'});
+  }
+  if (!supabaseAdmin) {
+    return res.status(503).json({error: 'Supabase no configurado en Render para verificar pagos'});
+  }
+
   const txId = String(req.params.id || '').trim();
   if (!/^[A-Za-z0-9_-]{4,80}$/.test(txId)) {
     return res.status(400).json({error: 'ID de transacción inválido'});
   }
   const useSandbox = req.query.sandbox === '1';
+  if (useSandbox && process.env.WOMPI_ALLOW_SANDBOX !== 'true') {
+    return res.status(403).json({error: 'Verificación de transacciones sandbox deshabilitada'});
+  }
+
   const baseApi = useSandbox ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
   const privKey = useSandbox
-    ? process.env.WOMPI_TEST_PRIVATE_KEY || process.env.WOMPI_PRIVATE_KEY
-    : process.env.WOMPI_PRIVATE_KEY;
+    ? (process.env.WOMPI_TEST_PRIVATE_KEY || '').trim()
+    : (process.env.WOMPI_PRIVATE_KEY || '').trim();
+  if (!privKey) {
+    return res.status(503).json({
+      error: useSandbox
+        ? 'WOMPI_TEST_PRIVATE_KEY no configurado en Render'
+        : 'WOMPI_PRIVATE_KEY no configurado en Render',
+    });
+  }
 
   try {
-    const headers = {};
-    if (privKey) {
-      headers.Authorization = `Bearer ${privKey}`;
-    }
     const wompiRes = await fetch(`${baseApi}/transactions/${encodeURIComponent(txId)}`, {
-      headers,
+      headers: {Authorization: `Bearer ${privKey}`},
     });
     const body = await wompiRes.json();
     const tx = body?.data;
@@ -404,19 +513,40 @@ app.get('/api/wompi/transactions/:id', async (req, res) => {
       return res.status(502).json({error: 'No se pudo consultar la transacción en Wompi'});
     }
 
+    const txEnv = typeof tx.environment === 'string' ? tx.environment.trim().toLowerCase() : '';
+    if (txEnv && ((useSandbox && txEnv !== 'test') || (!useSandbox && txEnv === 'test'))) {
+      return res.status(403).json({error: 'Entorno de transacción Wompi incompatible'});
+    }
+
     const txRef = typeof tx.reference === 'string' ? tx.reference.trim() : '';
     const txStatus = typeof tx.status === 'string' ? tx.status : 'PENDING';
     const txCents = Number(tx.amount_in_cents || 0);
-
     const txCurrency = typeof tx.currency === 'string' ? tx.currency.toUpperCase() : 'COP';
-    if (txStatus === 'APPROVED' && txCurrency === 'COP' && txRef && supabaseAdmin) {
+
+    if (txStatus === 'APPROVED' && txCurrency === 'COP' && txRef) {
       const {data: saleRow} = await supabaseAdmin
         .from('ventas')
-        .select('id, total, estado')
+        .select('id, empresa_id, total, estado')
         .eq('id', txRef)
         .maybeSingle();
-      if (saleRow && txCents >= Math.round(Number(saleRow.total) * 100) && saleRow.estado !== 'Pagada') {
-        await supabaseAdmin.from('ventas').update({estado: 'Pagada'}).eq('id', txRef);
+      if (saleRow && saleRow.estado === 'Pendiente' && txCents >= Math.round(Number(saleRow.total) * 100)) {
+        const {data: empRow} = await supabaseAdmin
+          .from('empresas')
+          .select('wompi_public_key, activa')
+          .eq('id', saleRow.empresa_id)
+          .maybeSingle();
+        const storePubKey = String(empRow?.wompi_public_key || '').trim();
+        const keyMatchesEnv = useSandbox
+          ? storePubKey.startsWith('pub_test_')
+          : storePubKey.startsWith('pub_prod_');
+        if (!empRow || empRow.activa !== true || !keyMatchesEnv) {
+          return res.status(403).json({error: 'La llave Wompi de la tienda no coincide con el entorno de pago'});
+        }
+        await supabaseAdmin
+          .from('ventas')
+          .update({estado: 'Pagada'})
+          .eq('id', txRef)
+          .eq('estado', 'Pendiente');
       }
     }
 
@@ -434,11 +564,22 @@ app.get('/api/wompi/transactions/:id', async (req, res) => {
 
 // Webhook oficial de Wompi (Events secret) para aprobar pedidos automáticamente
 app.post('/api/wompi/webhook', async (req, res) => {
-  const eventsSecret = process.env.WOMPI_EVENTS_SECRET;
+  if (!supabaseAdmin) {
+    return res.status(503).json({error: 'Supabase no configurado en Render para procesar webhook'});
+  }
+  const payload = req.body || {};
+  const isTestEvent = String(payload?.environment || '').trim().toLowerCase() === 'test';
+  if (isTestEvent && process.env.WOMPI_ALLOW_SANDBOX !== 'true') {
+    return res.status(403).json({error: 'Eventos sandbox de Wompi deshabilitados'});
+  }
+
+  const eventsSecret = isTestEvent
+    ? (process.env.WOMPI_TEST_EVENTS_SECRET || '').trim()
+    : (process.env.WOMPI_EVENTS_SECRET || '').trim();
   if (!eventsSecret) {
     return res.status(503).json({error: 'WOMPI_EVENTS_SECRET no configurado'});
   }
-  const payload = req.body || {};
+
   const properties = payload?.signature?.properties;
   const timestamp = payload?.timestamp;
   const incomingChecksum = String(
@@ -487,17 +628,35 @@ app.post('/api/wompi/webhook', async (req, res) => {
     tx &&
     tx.status === 'APPROVED' &&
     txCurrency === 'COP' &&
-    typeof tx.reference === 'string' &&
-    supabaseAdmin
+    typeof tx.reference === 'string'
   ) {
     const ref = tx.reference.trim();
     const {data: saleRow} = await supabaseAdmin
       .from('ventas')
-      .select('id, total')
+      .select('id, empresa_id, total, estado')
       .eq('id', ref)
       .maybeSingle();
-    if (saleRow && Number(tx.amount_in_cents || 0) >= Math.round(Number(saleRow.total) * 100)) {
-      await supabaseAdmin.from('ventas').update({estado: 'Pagada'}).eq('id', ref);
+    if (
+      saleRow &&
+      saleRow.estado === 'Pendiente' &&
+      Number(tx.amount_in_cents || 0) >= Math.round(Number(saleRow.total) * 100)
+    ) {
+      const {data: empRow} = await supabaseAdmin
+        .from('empresas')
+        .select('wompi_public_key, activa')
+        .eq('id', saleRow.empresa_id)
+        .maybeSingle();
+      const storePubKey = String(empRow?.wompi_public_key || '').trim();
+      const envOk = isTestEvent
+        ? storePubKey.startsWith('pub_test_')
+        : storePubKey.startsWith('pub_prod_');
+      if (empRow && empRow.activa === true && envOk) {
+        await supabaseAdmin
+          .from('ventas')
+          .update({estado: 'Pagada'})
+          .eq('id', ref)
+          .eq('estado', 'Pendiente');
+      }
     }
   }
 
@@ -529,6 +688,60 @@ function fmtCopRender(amount) {
   return `$${Math.round(amount).toLocaleString('es-CO')}`;
 }
 
+async function verifyTeamMember(req) {
+  if (!supabaseAdmin) {
+    if (process.env.ALLOW_LOCAL_OPERATOR === 'true') {
+      return {
+        ok: true,
+        localOperator: true,
+        uid: 'local-operator',
+        email: 'operador@render',
+        rol: 'superadmin',
+        empresaId: '',
+      };
+    }
+    return {
+      ok: false,
+      status: 503,
+      error:
+        supabaseInitError ||
+        'Supabase no configurado en Render (revisa SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY).',
+    };
+  }
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return {ok: false, status: 401, error: 'Inicia sesión en tu cuenta de equipo para continuar.'};
+  }
+  const {data: authData, error: authErr} = await supabaseAdmin.auth.getUser(token);
+  if (authErr || !authData.user) {
+    return {ok: false, status: 401, error: 'Sesión inválida o expirada.'};
+  }
+  const {data: prof, error: profErr} = await supabaseAdmin
+    .from('usuarios')
+    .select('rol, empresa_id, email')
+    .eq('uid', authData.user.id)
+    .maybeSingle();
+  if (profErr) {
+    return {ok: false, status: 503, error: 'No se pudo validar tu perfil en YA\'BI Store.'};
+  }
+  if (!prof) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Tu cuenta aún no está vinculada a una empresa activa en YA'BI Store.",
+    };
+  }
+  return {
+    ok: true,
+    localOperator: false,
+    uid: authData.user.id,
+    email: prof.email || authData.user.email || '',
+    rol: prof.rol || 'vendedor',
+    empresaId: String(prof.empresa_id || '').trim(),
+  };
+}
+
 app.post('/api/ai-agent', async (req, res) => {
   try {
     if (!aiClientRender) {
@@ -543,23 +756,76 @@ app.post('/api/ai-agent', async (req, res) => {
       return res.status(400).json({error: 'Modo y mensaje válido requeridos.'});
     }
 
-    if (mode === 'admin' && supabaseAdmin) {
-      const authHeader = req.headers.authorization || '';
-      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      if (!token) {
-        return res.status(401).json({error: 'Inicia sesión para usar el Copiloto Admin.'});
-      }
-      const {data: authData, error: authErr} = await supabaseAdmin.auth.getUser(token);
-      if (authErr || !authData.user) {
-        return res.status(401).json({error: 'Sesión inválida para usar el Copiloto Admin.'});
-      }
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!checkSlidingRateLimit(`ai_agent:${mode}:${clientIp}`, mode === 'storefront' ? 20 : 60, 5 * 60 * 1000)) {
+      return res.status(429).json({
+        error: 'Demasiadas consultas en poco tiempo. Espera unos minutos antes de volver a intentar.',
+      });
     }
 
-    const ctx = body.context || {};
+    let ctx = body.context && typeof body.context === 'object' ? body.context : {};
+    if (mode === 'admin') {
+      const actor = await verifyTeamMember(req);
+      if (!actor.ok) {
+        return res.status(actor.status || 401).json({error: actor.error});
+      }
+      const targetEmp = sanitizeAiStr(ctx.empresaId || '', 32);
+      if (
+        !actor.localOperator &&
+        actor.rol !== 'superadmin' &&
+        (!actor.empresaId || (targetEmp && actor.empresaId !== targetEmp))
+      ) {
+        return res.status(403).json({
+          error: 'No autorizado para consultar el Copiloto Admin de otra empresa.',
+        });
+      }
+    }
     const validIds = new Set();
     let systemInstruction = '';
 
     if (mode === 'storefront') {
+      const targetEmpId = sanitizeAiStr(ctx.empresaId || '', 32);
+      if (supabaseAdmin && /^[A-Za-z0-9_-]{2,32}$/.test(targetEmpId)) {
+        const {data: empRow} = await supabaseAdmin
+          .from('empresas')
+          .select('id, nombre, ciudad, whatsapp, shipping_config, activa, suscripcion_estado, prueba_fin, pagado_hasta, created_at')
+          .eq('id', targetEmpId)
+          .maybeSingle();
+        if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
+          return res.status(403).json({error: 'Esta tienda se encuentra temporalmente pausada.'});
+        }
+        const {data: prodRows} = await supabaseAdmin
+          .from('productos')
+          .select('id, nombre, cat, precio, stock, descripcion')
+          .eq('empresa_id', targetEmpId)
+          .eq('estado', 'Activo')
+          .limit(60);
+        const shipCfg = empRow.shipping_config && typeof empRow.shipping_config === 'object' ? empRow.shipping_config : {};
+        ctx = {
+          ...ctx,
+          empresaId: empRow.id,
+          empresaNombre: empRow.nombre,
+          ciudad: empRow.ciudad,
+          whatsapp: empRow.whatsapp,
+          envioGratisDesde: shipCfg.envioGratisDesde,
+          cuponActivo: shipCfg.cuponActivo,
+          cuponCodigo: shipCfg.cuponCodigo,
+          cuponPorcentaje: shipCfg.cuponPorcentaje,
+          cuponMinimo: shipCfg.cuponMinimo,
+          acumularCuponYEnvioGratis: shipCfg.acumularCuponYEnvioGratis,
+          productos: Array.isArray(prodRows)
+            ? prodRows.map((p) => ({
+                id: p.id,
+                nombre: p.nombre,
+                cat: p.cat,
+                precio: p.precio,
+                stock: p.stock,
+                desc: p.descripcion,
+              }))
+            : [],
+        };
+      }
+
       const products = Array.isArray(ctx.productos) ? ctx.productos.slice(0, 60) : [];
       const catalogLines = products
         .filter((p) => p && typeof p.id === 'string' && typeof p.nombre === 'string')
@@ -687,28 +953,15 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       });
     }
 
-    let actor = {uid: 'local-operator', email: 'operador@render', rol: 'superadmin', empresaId: ''};
-    if (supabaseAdmin) {
-      const authHeader = req.headers.authorization || '';
-      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-      if (!token) {
-        return res.status(401).json({error: 'Inicia sesión para usar el Ecosistema IA.'});
-      }
-      const {data: authData, error: authErr} = await supabaseAdmin.auth.getUser(token);
-      if (authErr || !authData.user) {
-        return res.status(401).json({error: 'Sesión inválida para usar el Ecosistema IA.'});
-      }
-      const {data: prof} = await supabaseAdmin
-        .from('usuarios')
-        .select('rol, empresa_id, email')
-        .eq('uid', authData.user.id)
-        .maybeSingle();
-      actor = {
-        uid: authData.user.id,
-        email: prof?.email || authData.user.email || '',
-        rol: prof?.rol || 'vendedor',
-        empresaId: prof?.empresa_id || '',
-      };
+    const actor = await verifyTeamMember(req);
+    if (!actor.ok) {
+      return res.status(actor.status || 401).json({error: actor.error});
+    }
+
+    if (!checkSlidingRateLimit(`ai_eco:${actor.uid || req.ip || 'unknown'}`, 60, 5 * 60 * 1000)) {
+      return res.status(429).json({
+        error: 'Límite temporal del Ecosistema IA alcanzado. Intenta nuevamente en unos minutos.',
+      });
     }
 
     const body = req.body || {};
@@ -721,7 +974,11 @@ app.post('/api/ai-ecosystem', async (req, res) => {
 
     const snapshot = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : {};
     const targetEmp = sanitizeAiStr(snapshot.empresaId || '', 32);
-    if (actor.rol !== 'superadmin' && actor.empresaId && targetEmp && actor.empresaId !== targetEmp) {
+    if (
+      !actor.localOperator &&
+      actor.rol !== 'superadmin' &&
+      (!actor.empresaId || (targetEmp && actor.empresaId !== targetEmp))
+    ) {
       return res.status(403).json({error: 'No autorizado para consultar otra empresa.'});
     }
 
@@ -850,12 +1107,44 @@ app.post('/api/ai-ecosystem', async (req, res) => {
     const totalTokens = Number(usageMeta?.totalTokenCount || promptTokens + outputTokens);
     const estimatedCostUsd = Number((((promptTokens / 1_000_000) * 0.1) + ((outputTokens / 1_000_000) * 0.4)).toFixed(6));
 
+    const delegatedAgents = Array.isArray(parsed.delegatedAgents)
+      ? parsed.delegatedAgents.map((a) => sanitizeAiStr(a, 24)).filter((a) => validAgents.has(a) && a !== 'director').slice(0, 6)
+      : [];
+
+    const effectiveEmpresaId = targetEmp || actor.empresaId;
+    let logPersisted = false;
+    if (supabaseAdmin && !actor.localOperator && effectiveEmpresaId) {
+      try {
+        const logId = `ailog_srv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+        const logSummary = `"${message.slice(0, 75)}" → ${
+          delegatedAgents.length > 0 ? `Delegado a: ${delegatedAgents.join(', ')}` : 'Respuesta directa'
+        }${proposedActions.length > 0 ? ` · ${proposedActions.length} propuesta(s) en espera` : ''}`;
+        const {error: logErr} = await supabaseAdmin.from('ai_agent_logs').insert({
+          id: logId,
+          empresa_id: effectiveEmpresaId,
+          agent_id: agentId,
+          permission_level: proposedActions.length > 0 ? 2 : 1,
+          actor_uid: actor.uid,
+          actor_email: actor.email || 'equipo@yabi',
+          actor_role: actor.rol || 'vendedor',
+          action: 'ai_query',
+          summary: logSummary,
+          status: proposedActions.length > 0 ? 'pending_approval' : 'ok',
+          prompt_tokens: promptTokens,
+          output_tokens: outputTokens,
+          total_tokens: totalTokens,
+          estimated_cost_usd: estimatedCostUsd,
+        });
+        if (!logErr) logPersisted = true;
+      } catch {
+        logPersisted = false;
+      }
+    }
+
     return res.json({
       agentId,
       reply: sanitizeAiStr(parsed.reply, 2500) || 'Consulta procesada.',
-      delegatedAgents: Array.isArray(parsed.delegatedAgents)
-        ? parsed.delegatedAgents.map((a) => sanitizeAiStr(a, 24)).filter((a) => validAgents.has(a) && a !== 'director').slice(0, 6)
-        : [],
+      delegatedAgents,
       copyDraft: sanitizeAiStr(parsed.copyDraft, 1800),
       suggestedFollowUps: Array.isArray(parsed.suggestedFollowUps)
         ? parsed.suggestedFollowUps.map((q) => sanitizeAiStr(q, 100)).filter(Boolean).slice(0, 3)
@@ -863,6 +1152,7 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       proposedActions,
       actor: {uid: actor.uid, email: actor.email, rol: actor.rol},
       usage: {promptTokens, outputTokens, totalTokens, estimatedCostUsd},
+      logPersisted,
     });
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : 'Error en Ecosistema IA';

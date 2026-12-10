@@ -99,36 +99,7 @@ function formatCOPServer(amount: number): string {
   return `$${Math.round(amount).toLocaleString('es-CO')}`;
 }
 
-async function verifyAdminBearerIfSupabase(req: Request): Promise<{ok: boolean; status?: number; error?: string}> {
-  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const supabaseAnonOrService = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.VITE_SUPABASE_ANON_KEY ||
-    ''
-  ).trim();
-  if (!supabaseUrl || !supabaseAnonOrService) {
-    return {ok: true};
-  }
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!token) {
-    return {ok: false, status: 401, error: 'Inicia sesión en tu cuenta de equipo para usar el Copiloto Admin.'};
-  }
-  try {
-    const userResp = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/auth/v1/user`, {
-      headers: {
-        apikey: supabaseAnonOrService,
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    if (!userResp.ok) {
-      return {ok: false, status: 401, error: 'Sesión expirada o inválida para usar el Copiloto Admin.'};
-    }
-    return {ok: true};
-  } catch {
-    return {ok: false, status: 503, error: 'No se pudo validar la sesión con Supabase.'};
-  }
-}
+// Session + tenant verification for AI Admin & Ecosystem routes is handled by verifyEcosystemUser.
 
 function buildStorefrontPrompt(ctx: StorefrontContextPayload): {systemInstruction: string; validIds: Set<string>} {
   const products = Array.isArray(ctx.productos) ? ctx.productos.slice(0, 60) : [];
@@ -225,7 +196,26 @@ function buildAdminPrompt(ctx: AdminContextPayload): string {
 }
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({limit: '512kb'}));
+
+const AI_RATE_BUCKETS = new Map<string, number[]>();
+function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  if (AI_RATE_BUCKETS.size > 5000) {
+    for (const [k, stamps] of AI_RATE_BUCKETS.entries()) {
+      const fresh = stamps.filter((t) => t > cutoff);
+      if (fresh.length === 0) AI_RATE_BUCKETS.delete(k);
+      else AI_RATE_BUCKETS.set(k, fresh);
+    }
+  }
+  const recent = (AI_RATE_BUCKETS.get(key) || []).filter((t) => t > cutoff);
+  if (recent.length >= maxRequests) return false;
+  recent.push(now);
+  AI_RATE_BUCKETS.set(key, recent);
+  return true;
+}
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
@@ -252,10 +242,37 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
       });
     }
 
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const rlAllowed = checkRateLimit(
+      `ai_agent:${mode}:${clientIp}`,
+      mode === 'storefront' ? 20 : 60,
+      5 * 60 * 1000
+    );
+    if (!rlAllowed) {
+      return res.status(429).json({
+        error: 'Demasiadas consultas en poco tiempo. Espera unos minutos antes de volver a intentar.',
+      });
+    }
+
     if (mode === 'admin') {
-      const authCheck = await verifyAdminBearerIfSupabase(req);
+      const authCheck = await verifyEcosystemUser(req);
       if (!authCheck.ok) {
         return res.status(authCheck.status || 401).json({error: authCheck.error});
+      }
+      const targetEmpresaId = sanitizeText(
+        (body.context && typeof body.context === 'object'
+          ? (body.context as AdminContextPayload).empresaId
+          : '') || '',
+        32
+      );
+      if (
+        authCheck.uid !== 'local-operator' &&
+        authCheck.rol !== 'superadmin' &&
+        (!authCheck.empresaId || (targetEmpresaId && authCheck.empresaId !== targetEmpresaId))
+      ) {
+        return res.status(403).json({
+          error: 'No autorizado para consultar el Copiloto Admin de otra empresa.',
+        });
       }
     }
 
@@ -450,11 +467,18 @@ async function verifyEcosystemUser(req: Request): Promise<VerifiedAuthIdentity> 
   const apiKey = serviceKey || anonKey;
 
   if (!supabaseUrl || !apiKey) {
+    if (process.env.ALLOW_LOCAL_OPERATOR === 'true' || (!isProd && process.env.ALLOW_LOCAL_OPERATOR !== 'false')) {
+      return {
+        ok: true,
+        uid: 'local-operator',
+        email: 'operador@local',
+        rol: 'superadmin',
+      };
+    }
     return {
-      ok: true,
-      uid: 'local-operator',
-      email: 'operador@local',
-      rol: 'superadmin',
+      ok: false,
+      status: 503,
+      error: 'Configura SUPABASE_URL y las credenciales de Supabase para habilitar el Ecosistema IA.',
     };
   }
 
@@ -482,27 +506,32 @@ async function verifyEcosystemUser(req: Request): Promise<VerifiedAuthIdentity> 
     const userJson = (await userResp.json()) as {id?: string; email?: string};
     const uid = sanitizeText(userJson.id || '', 64);
     const email = sanitizeText(userJson.email || '', 120);
-
-    let rol = 'vendedor';
-    let empresaId = '';
-    if (uid) {
-      const profileResp = await fetch(
-        `${cleanUrl}/rest/v1/usuarios?uid=eq.${encodeURIComponent(uid)}&select=rol,empresa_id&limit=1`,
-        {
-          headers: {
-            apikey: apiKey,
-            Authorization: `Bearer ${serviceKey || token}`,
-          },
-        }
-      );
-      if (profileResp.ok) {
-        const rows = (await profileResp.json()) as Array<{rol?: string; empresa_id?: string}>;
-        if (Array.isArray(rows) && rows[0]) {
-          rol = sanitizeText(rows[0].rol || 'vendedor', 24) || 'vendedor';
-          empresaId = sanitizeText(rows[0].empresa_id || '', 32);
-        }
-      }
+    if (!uid) {
+      return {ok: false, status: 401, error: 'Identidad de sesión inválida.'};
     }
+
+    const profileResp = await fetch(
+      `${cleanUrl}/rest/v1/usuarios?uid=eq.${encodeURIComponent(uid)}&select=rol,empresa_id&limit=1`,
+      {
+        headers: {
+          apikey: apiKey,
+          Authorization: `Bearer ${serviceKey || token}`,
+        },
+      }
+    );
+    if (!profileResp.ok) {
+      return {ok: false, status: 503, error: "No se pudo validar tu perfil en YA'BI Store."};
+    }
+    const rows = (await profileResp.json()) as Array<{rol?: string; empresa_id?: string}>;
+    if (!Array.isArray(rows) || !rows[0]) {
+      return {
+        ok: false,
+        status: 403,
+        error: "Tu cuenta aún no está vinculada a una empresa activa en YA'BI Store.",
+      };
+    }
+    const rol = sanitizeText(rows[0].rol || 'vendedor', 24) || 'vendedor';
+    const empresaId = sanitizeText(rows[0].empresa_id || '', 32);
 
     return {ok: true, uid, email, rol, empresaId};
   } catch {
@@ -696,6 +725,13 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
       return res.status(auth.status || 401).json({error: auth.error});
     }
 
+    const ecoRlKey = `ai_eco:${auth.uid || req.ip || 'unknown'}`;
+    if (!checkRateLimit(ecoRlKey, 60, 5 * 60 * 1000)) {
+      return res.status(429).json({
+        error: 'Límite temporal del Ecosistema IA alcanzado. Espera unos minutos e intenta nuevamente.',
+      });
+    }
+
     const body = req.body || {};
     const requestedAgent = String(body.agentId || 'director').trim() as EcosystemAgentId;
     const agentId: EcosystemAgentId = VALID_ECOSYSTEM_AGENTS.has(requestedAgent)
@@ -712,10 +748,9 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
         : {};
     const targetEmpresaId = sanitizeText(snapshot.empresaId || '', 32);
     if (
+      auth.uid !== 'local-operator' &&
       auth.rol !== 'superadmin' &&
-      auth.empresaId &&
-      targetEmpresaId &&
-      auth.empresaId !== targetEmpresaId
+      (!auth.empresaId || (targetEmpresaId && auth.empresaId !== targetEmpresaId))
     ) {
       return res.status(403).json({
         error: 'No autorizado para consultar el ecosistema IA de otra empresa.',

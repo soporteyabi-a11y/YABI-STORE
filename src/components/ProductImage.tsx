@@ -21,6 +21,25 @@ function getCategoryIcon(category: string) {
   return Package;
 }
 
+function sanitizeImageSrc(raw?: string): string | null {
+  const val = (raw || '').trim();
+  if (!val) return null;
+  if (val.startsWith('/') && !val.startsWith('//')) return val;
+  if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(val)) {
+    return val;
+  }
+  if (val.startsWith('blob:')) return val;
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export const ProductImage: React.FC<ProductImageProps> = ({
   src,
   alt,
@@ -32,12 +51,13 @@ export const ProductImage: React.FC<ProductImageProps> = ({
 }) => {
   const [failed, setFailed] = useState(false);
   const Icon = getCategoryIcon(category);
+  const safeSrc = sanitizeImageSrc(src);
 
   useEffect(() => {
     setFailed(false);
-  }, [src]);
+  }, [safeSrc]);
 
-  if (!src || failed) {
+  if (!safeSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 text-slate-400 dark:text-slate-500 ${className}`}
@@ -54,7 +74,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
         className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200/80 dark:from-[#0B172A] dark:to-[#070E1A] ${className}`}
       >
         <img
-          src={src}
+          src={safeSrc}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
@@ -63,7 +83,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
           decoding="async"
         />
         <img
-          src={src}
+          src={safeSrc}
           alt={alt}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
@@ -77,7 +97,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={safeSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

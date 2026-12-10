@@ -28,6 +28,7 @@ import {
   Truck,
   XCircle,
 } from 'lucide-react';
+import {isSupabaseConfigured} from '../services/supabaseClient';
 import type {
   AiAgentId,
   AiAgentPolicy,
@@ -158,7 +159,9 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
   const isAuthorizedAdmin =
-    !userProfile || userProfile.rol === 'superadmin' || userProfile.rol === 'admin';
+    (!isSupabaseConfigured && !userProfile) ||
+    userProfile?.rol === 'superadmin' ||
+    userProfile?.rol === 'admin';
 
   const snapshot = useMemo(
     () =>
