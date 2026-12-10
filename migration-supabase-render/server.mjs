@@ -137,22 +137,35 @@ async function requireAdminUser(req, res, next) {
   next();
 }
 
-app.get('/', (_req, res) => {
-  res.json({
+function getRenderReadinessStatus() {
+  return {
     ok: true,
     service: 'yabi-store-render-api',
-    health: '/health',
     supabaseConfigured: Boolean(supabaseAdmin),
+    aiConfigured: Boolean(aiClientRender),
+    wompiConfigured: Boolean(
+      (process.env.WOMPI_INTEGRITY_SECRET || '').trim() &&
+        (process.env.WOMPI_EVENTS_SECRET || '').trim() &&
+        (process.env.WOMPI_PRIVATE_KEY || '').trim()
+    ),
+    wompiSandboxEnabled: process.env.WOMPI_ALLOW_SANDBOX === 'true',
+    emailConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
+    cronConfigured: Boolean((process.env.CRON_SECRET || '').trim()),
+    corsConfigured: Boolean((process.env.ALLOWED_ORIGIN || '').trim()),
+    allowedOriginsCount: allowedOrigins.length,
+    ...(supabaseInitError ? {initError: supabaseInitError} : {}),
+  };
+}
+
+app.get('/', (_req, res) => {
+  res.json({
+    ...getRenderReadinessStatus(),
+    health: '/health',
   });
 });
 
 app.get('/health', (_req, res) => {
-  res.json({
-    ok: true,
-    service: 'yabi-store-render-api',
-    supabaseConfigured: Boolean(supabaseAdmin),
-    ...(supabaseInitError ? {initError: supabaseInitError} : {}),
-  });
+  res.json(getRenderReadinessStatus());
 });
 
 // Equivalente a Cloud Function createEmployeeAccount

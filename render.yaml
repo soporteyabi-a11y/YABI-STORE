@@ -1,0 +1,64 @@
+services:
+  - type: web
+    name: yabi-store-api
+    runtime: node
+    plan: free
+    rootDir: migration-supabase-render
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: "YA'BI Store <notificaciones@yabistore.co>"
+      - key: WOMPI_INTEGRITY_SECRET
+        sync: false
+      - key: WOMPI_EVENTS_SECRET
+        sync: false
+      - key: WOMPI_PRIVATE_KEY
+        sync: false
+      - key: WOMPI_ALLOW_SANDBOX
+        value: 'false'
+      - key: WOMPI_TEST_INTEGRITY_SECRET
+        sync: false
+      - key: WOMPI_TEST_EVENTS_SECRET
+        sync: false
+      - key: WOMPI_TEST_PRIVATE_KEY
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: ALLOW_LOCAL_OPERATOR
+        value: 'false'
+
+  - type: web
+    name: yabi-store-web
+    runtime: static
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: '22'
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: VITE_RENDER_API_URL
+        fromService:
+          type: web
+          name: yabi-store-api
+          envVarKey: RENDER_EXTERNAL_URL

@@ -218,9 +218,19 @@ function checkRateLimit(key: string, maxRequests: number, windowMs: number): boo
 }
 
 app.get('/api/health', (_req: Request, res: Response) => {
+  const sbEnv = getSupabaseRestEnv();
   res.json({
     ok: true,
     aiConfigured: Boolean(aiClient),
+    supabaseConfigured: Boolean(sbEnv && sbEnv.serviceKey),
+    wompiConfigured: Boolean(
+      (process.env.WOMPI_INTEGRITY_SECRET || '').trim() &&
+        (process.env.WOMPI_EVENTS_SECRET || '').trim() &&
+        (process.env.WOMPI_PRIVATE_KEY || '').trim()
+    ),
+    wompiSandboxEnabled: process.env.WOMPI_ALLOW_SANDBOX === 'true',
+    emailConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
+    cronConfigured: Boolean((process.env.CRON_SECRET || '').trim()),
   });
 });
 

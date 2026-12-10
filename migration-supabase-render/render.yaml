@@ -8,14 +8,20 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
+      - key: NODE_VERSION
+        value: '22'
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: ALLOWED_ORIGIN
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: EMAIL_FROM
+        value: "YA'BI Store <notificaciones@yabistore.co>"
       - key: WOMPI_INTEGRITY_SECRET
         sync: false
       - key: WOMPI_EVENTS_SECRET
@@ -24,8 +30,13 @@ services:
         sync: false
       - key: WOMPI_ALLOW_SANDBOX
         value: 'false'
-      - key: GEMINI_API_KEY
+      - key: WOMPI_TEST_INTEGRITY_SECRET
+        sync: false
+      - key: WOMPI_TEST_EVENTS_SECRET
+        sync: false
+      - key: WOMPI_TEST_PRIVATE_KEY
         sync: false
       - key: CRON_SECRET
         sync: false
-
+      - key: ALLOW_LOCAL_OPERATOR
+        value: 'false'
