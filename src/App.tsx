@@ -35,8 +35,10 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import {AiAgentWidget} from './components/AiAgentWidget';
 import {StorefrontView} from './components/StorefrontView';
 import {useOnlineStatus, usePWAInstall} from './hooks/usePWAInstall';
+import type {AdminAiContext} from './services/aiAgent';
 
 const AuthModal = lazy(() =>
   import('./components/AuthModal').then((m) => ({default: m.AuthModal}))
@@ -158,6 +160,7 @@ import type {
 } from './types/yabi';
 import {mergeRecordsById, type YabiBackupBundle} from './utils/backupRestore';
 import {currentTimeHM, downloadCSV, formatCOP, genId, todayISO} from './utils/format';
+import {resolveShippingConfig} from './utils/shippingColombia';
 import {evaluateSubscriptionStatus, formatShortDateEs} from './utils/subscriptionTrial';
 
 interface OrderNotification {
@@ -2544,6 +2547,117 @@ export default function App() {
 
   const isPublicCustomerView = publicStoreMode && !userProfile && activeTab === 'storefront';
 
+  const adminAiContext = useMemo<AdminAiContext | undefined>(() => {
+    if (isPublicCustomerView) return undefined;
+    const monthKey = todayISO().slice(0, 7);
+    const validMonthSales = sales.filter(
+      (s) =>
+        s.estado !== 'Cancelada' &&
+        s.estado !== 'Devuelta' &&
+        (s.fecha || '').startsWith(monthKey)
+    );
+    const periodRevenueCOP = validMonthSales.reduce((acc, s) => acc + Number(s.total || 0), 0);
+    const posRevenueCOP = validMonthSales
+      .filter((s) => (s.origen || 'POS') === 'POS')
+      .reduce((acc, s) => acc + Number(s.total || 0), 0);
+    const webRevenueCOP = validMonthSales
+      .filter((s) => (s.origen || 'POS') === 'Tienda Online')
+      .reduce((acc, s) => acc + Number(s.total || 0), 0);
+
+    const monthPurchases = purchases.filter((p) => (p.fecha || '').startsWith(monthKey));
+    const purchasesTotalCOP = monthPurchases.reduce((acc, p) => acc + Number(p.total || 0), 0);
+
+    const shippingCfg = resolveShippingConfig(empresa);
+    const operatingExpensesCOP = (shippingCfg.gastosOperativos || [])
+      .filter((g) => (g.fecha || '').startsWith(monthKey))
+      .reduce((acc, g) => acc + Number(g.monto || 0), 0);
+
+    const netFlowCOP = periodRevenueCOP - (purchasesTotalCOP + operatingExpensesCOP);
+    const netMarginPct =
+      periodRevenueCOP > 0
+        ? (netFlowCOP / periodRevenueCOP) * 100
+        : purchasesTotalCOP + operatingExpensesCOP > 0
+        ? -100
+        : 0;
+
+    const clientMap = new Map<string, {nombre: string; orders: number; totalCOP: number}>();
+    for (const s of validMonthSales) {
+      const rawName = (s.cliente || 'Cliente Mostrador').trim();
+      const matched = s.clienteId
+        ? customers.find((c) => c.id === s.clienteId)
+        : customers.find((c) => c.nombre.trim().toLowerCase() === rawName.toLowerCase());
+      const key = matched ? `cid:${matched.id}` : `name:${rawName.toLowerCase()}`;
+      const cur = clientMap.get(key) || {
+        nombre: matched ? matched.nombre : rawName,
+        orders: 0,
+        totalCOP: 0,
+      };
+      cur.orders += 1;
+      cur.totalCOP += Number(s.total || 0);
+      clientMap.set(key, cur);
+    }
+    const sortedClients = Array.from(clientMap.values()).sort(
+      (a, b) => b.orders - a.orders || b.totalCOP - a.totalCOP
+    );
+    const topClientRaw = sortedClients[0] || null;
+    const topClient = topClientRaw
+      ? {
+          ...topClientRaw,
+          sharePct:
+            periodRevenueCOP > 0 ? (topClientRaw.totalCOP / periodRevenueCOP) * 100 : 0,
+        }
+      : null;
+
+    const highestSaleRaw =
+      [...validMonthSales].sort((a, b) => Number(b.total || 0) - Number(a.total || 0))[0] || null;
+    const highestSale = highestSaleRaw
+      ? {
+          orden: highestSaleRaw.orden,
+          cliente: highestSaleRaw.cliente,
+          producto: highestSaleRaw.producto,
+          totalCOP: Number(highestSaleRaw.total || 0),
+        }
+      : null;
+
+    const activeProducts = products.filter(
+      (p) => (p.estado || 'Activo').trim().toLowerCase() !== 'inactivo'
+    );
+    const lowStockProducts = activeProducts
+      .filter((p) => p.stock <= p.minStock)
+      .slice(0, 15)
+      .map((p) => ({
+        nombre: p.nombre,
+        sku: p.sku,
+        stock: p.stock,
+        minStock: p.minStock,
+      }));
+
+    return {
+      empresaId: empresa.id,
+      empresaNombre: empresa.nombre,
+      ciudad: empresa.ciudad,
+      plan: empresa.plan || 'Pro',
+      periodLabel: monthKey,
+      totalSalesCount: validMonthSales.length,
+      pendingOrdersCount: pendingOnlineOrders.length,
+      periodRevenueCOP,
+      posRevenueCOP,
+      webRevenueCOP,
+      purchasesTotalCOP,
+      operatingExpensesCOP,
+      netFlowCOP,
+      netMarginPct,
+      lowStockProducts,
+      topProducts: activeProducts.slice(0, 12).map((p) => ({
+        nombre: p.nombre,
+        precio: p.precio,
+        stock: p.stock,
+      })),
+      topClient,
+      highestSale,
+    };
+  }, [isPublicCustomerView, empresa, sales, purchases, products, customers, pendingOnlineOrders.length]);
+
   return (
     <div className="min-h-screen flex yabi-grid-bg text-slate-900 dark:text-slate-100 relative overflow-x-clip">
       {/* Subtle decorative concentric orbital rings matching YA'BI Store canvas */}
@@ -3033,6 +3147,13 @@ export default function App() {
                   <Download className="w-3.5 h-3.5 text-[#00C8FF]" />
                   <span className="hidden sm:inline">CSV</span>
                 </button>
+
+                <AiAgentWidget
+                  mode="admin"
+                  empresaNombre={empresa.nombre}
+                  adminContext={adminAiContext}
+                  onNotify={notify}
+                />
               </>
             )}
 

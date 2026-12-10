@@ -46,6 +46,8 @@ import {
   resolveCityEntry,
   resolveShippingConfig,
 } from '../utils/shippingColombia';
+import {AiAgentWidget} from './AiAgentWidget';
+import type {StorefrontAiContext} from '../services/aiAgent';
 import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage} from './ProductImage';
 
@@ -354,10 +356,49 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const shippingCfg = useMemo(() => resolveShippingConfig(empresa), [empresa]);
   const isProductActive = (p: Product) =>
     (p.estado || 'Activo').trim().toLowerCase() !== 'inactivo';
+  const activeCatalogProducts = useMemo(
+    () => products.filter(isProductActive),
+    [products]
+  );
   const featuredProduct = useMemo(() => {
-    const active = products.filter(isProductActive);
-    return active.find((p) => p.destacado) || active[0] || null;
-  }, [products]);
+    return activeCatalogProducts.find((p) => p.destacado) || activeCatalogProducts[0] || null;
+  }, [activeCatalogProducts]);
+
+  const storefrontAiContext = useMemo<StorefrontAiContext>(
+    () => ({
+      empresaId: empresa.id,
+      empresaNombre: empresa.nombre,
+      ciudad: empresa.ciudad,
+      whatsapp: empresa.whatsapp || empresa.telefono,
+      pagoContraEntrega: empresa.pagoContraEntrega,
+      nequi: empresa.nequiNumero,
+      llaveBreB: empresa.llaveBreB,
+      bancoCuenta: empresa.bancoInfo,
+      envioGratisDesde: shippingCfg.envioGratisDesde,
+      envioGratisSoloCiudadBase: shippingCfg.envioGratisSoloCiudadBase,
+      ciudadBase: shippingCfg.ciudadBase,
+      domicilioLocal: shippingCfg.domicilioLocal,
+      tarifaCercana: shippingCfg.tarifaCercana,
+      tarifaMedia: shippingCfg.tarifaMedia,
+      tarifaLejana: shippingCfg.tarifaLejana,
+      tarifaEspecial: shippingCfg.tarifaEspecial,
+      cuponActivo: shippingCfg.cuponActivo,
+      cuponCodigo: shippingCfg.cuponCodigo,
+      cuponPorcentaje: shippingCfg.cuponPorcentaje,
+      cuponMinimo: shippingCfg.cuponMinimo,
+      cuponSoloPrimeraCompra: shippingCfg.cuponSoloPrimeraCompra,
+      acumularCuponYEnvioGratis: shippingCfg.acumularCuponYEnvioGratis,
+      productos: activeCatalogProducts.slice(0, 60).map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        cat: p.cat,
+        precio: p.precio,
+        stock: p.stock,
+        desc: p.desc,
+      })),
+    }),
+    [empresa, shippingCfg, activeCatalogProducts]
+  );
   const approvedReviews = useMemo(
     () =>
       reviews
@@ -2742,6 +2783,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Storefront AI Sales Assistant */}
+      <AiAgentWidget
+        mode="storefront"
+        empresaNombre={empresa.nombre}
+        storefrontContext={storefrontAiContext}
+        products={activeCatalogProducts}
+        onAddToCart={addToCart}
+        onNotify={onNotify}
+        hasFloatingWhatsapp={Boolean(generalWaUrl)}
+        hidden={cartOpen || supportOpen || Boolean(detailProduct)}
+      />
 
       {/* Floating WhatsApp Button for Storefront Visitors */}
       {generalWaUrl && (

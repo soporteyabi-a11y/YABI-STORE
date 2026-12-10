@@ -10,6 +10,7 @@
     "import": "node import_yabi_json.mjs"
   },
   "dependencies": {
+    "@google/genai": "^2.32.0",
     "@supabase/supabase-js": "^2.49.1",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",

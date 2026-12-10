@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import cors from 'cors';
 import {createClient} from '@supabase/supabase-js';
+import {GoogleGenAI, Type} from '@google/genai';
 import 'dotenv/config';
 
 const app = express();
@@ -501,6 +502,181 @@ app.post('/api/wompi/webhook', async (req, res) => {
   }
 
   res.json({received: true});
+});
+
+// Agente IA (Asistente de Tienda Online y Copiloto Admin) con Gemini
+const geminiApiKeyRender = (process.env.GEMINI_API_KEY || '').trim();
+const aiClientRender = geminiApiKeyRender
+  ? new GoogleGenAI({
+      apiKey: geminiApiKeyRender,
+      httpOptions: {
+        headers: {'User-Agent': 'aistudio-build'},
+      },
+    })
+  : null;
+
+function sanitizeAiStr(val, maxLen) {
+  if (typeof val !== 'string') return '';
+  return val.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, maxLen);
+}
+
+function sanitizeAiNum(val) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function fmtCopRender(amount) {
+  return `$${Math.round(amount).toLocaleString('es-CO')}`;
+}
+
+app.post('/api/ai-agent', async (req, res) => {
+  try {
+    if (!aiClientRender) {
+      return res.status(503).json({
+        error: 'Agrega la variable GEMINI_API_KEY en tu servicio de Render para activar el agente IA.',
+      });
+    }
+    const body = req.body || {};
+    const mode = body.mode === 'admin' ? 'admin' : body.mode === 'storefront' ? 'storefront' : null;
+    const message = sanitizeAiStr(body.message, 1200);
+    if (!mode || !message) {
+      return res.status(400).json({error: 'Modo y mensaje válido requeridos.'});
+    }
+
+    if (mode === 'admin' && supabaseAdmin) {
+      const authHeader = req.headers.authorization || '';
+      const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!token) {
+        return res.status(401).json({error: 'Inicia sesión para usar el Copiloto Admin.'});
+      }
+      const {data: authData, error: authErr} = await supabaseAdmin.auth.getUser(token);
+      if (authErr || !authData.user) {
+        return res.status(401).json({error: 'Sesión inválida para usar el Copiloto Admin.'});
+      }
+    }
+
+    const ctx = body.context || {};
+    const validIds = new Set();
+    let systemInstruction = '';
+
+    if (mode === 'storefront') {
+      const products = Array.isArray(ctx.productos) ? ctx.productos.slice(0, 60) : [];
+      const catalogLines = products
+        .filter((p) => p && typeof p.id === 'string' && typeof p.nombre === 'string')
+        .map((p) => {
+          const id = sanitizeAiStr(p.id, 64);
+          validIds.add(id);
+          return `- [ID:${id}] ${sanitizeAiStr(p.nombre, 90)} | Cat: ${sanitizeAiStr(p.cat, 40)} | Precio: ${fmtCopRender(sanitizeAiNum(p.precio))} COP | Stock: ${Math.max(0, Math.round(sanitizeAiNum(p.stock)))} ud(s)${p.desc ? ` | ${sanitizeAiStr(p.desc, 140)}` : ''}`;
+        });
+      const couponRule = ctx.cuponActivo
+        ? `Cupón "${sanitizeAiStr(ctx.cuponCodigo, 30)}" (${sanitizeAiNum(ctx.cuponPorcentaje)}% desde ${fmtCopRender(sanitizeAiNum(ctx.cuponMinimo))} COP). ${ctx.acumularCuponYEnvioGratis ? 'Combinable con envío gratis.' : 'No combinable con envío gratis.'}`
+        : 'Sin cupón activo.';
+      systemInstruction = [
+        `Eres el Asistente de Ventas de "${sanitizeAiStr(ctx.empresaNombre || "YA'BI Store", 80)}" en ${sanitizeAiStr(ctx.ciudad || 'Colombia', 50)}.`,
+        `Responde en español claro, cercano y en texto plano sin Markdown (máximo 90 palabras).`,
+        `Usa SOLO el catálogo y tarifas indicadas. Si recomiendas productos, devuelve sus IDs exactos en recommendedProductIds.`,
+        `Envío gratis: ${sanitizeAiNum(ctx.envioGratisDesde) > 0 ? `desde ${fmtCopRender(sanitizeAiNum(ctx.envioGratisDesde))} COP` : 'NO hay envío gratis automático configurado; aplican tarifas según ciudad destino'}. Cupón: ${couponRule}`,
+        `CATÁLOGO:\n${catalogLines.join('\n') || '(Vacío)'}`,
+      ].join('\n');
+    } else {
+      const lowStock = Array.isArray(ctx.lowStockProducts) ? ctx.lowStockProducts.slice(0, 15) : [];
+      const topProducts = Array.isArray(ctx.topProducts) ? ctx.topProducts.slice(0, 12) : [];
+      const topClientLine = ctx.topClient
+        ? `Cliente con más compras: ${sanitizeAiStr(ctx.topClient.nombre, 60)} (${Math.round(sanitizeAiNum(ctx.topClient.orders))} compras, ${fmtCopRender(sanitizeAiNum(ctx.topClient.totalCOP))}).`
+        : 'Cliente con más compras: Sin registros.';
+      const highestSaleLine = ctx.highestSale
+        ? `Venta más alta: ${sanitizeAiStr(ctx.highestSale.orden, 20)} por ${fmtCopRender(sanitizeAiNum(ctx.highestSale.totalCOP))} (${sanitizeAiStr(ctx.highestSale.producto, 50)}).`
+        : 'Venta más alta: Sin ventas.';
+      systemInstruction = [
+        `Eres el Copiloto Operativo de "${sanitizeAiStr(ctx.empresaNombre || "YA'BI Store", 80)}" (${sanitizeAiStr(ctx.empresaId || 'EMP001', 20)}).`,
+        `Basa cada cifra en el resumen operativo adjunto (control interno no DIAN). Si piden textos o anuncios, colócalo en copyDraft.`,
+        `Facturación: ${fmtCopRender(sanitizeAiNum(ctx.periodRevenueCOP))} (POS ${fmtCopRender(sanitizeAiNum(ctx.posRevenueCOP))}, Web ${fmtCopRender(sanitizeAiNum(ctx.webRevenueCOP))}) | Compras: ${fmtCopRender(sanitizeAiNum(ctx.purchasesTotalCOP))} | Gastos internos: ${fmtCopRender(sanitizeAiNum(ctx.operatingExpensesCOP))} | Flujo neto: ${fmtCopRender(sanitizeAiNum(ctx.netFlowCOP))} (${sanitizeAiNum(ctx.netMarginPct).toFixed(1)}%).`,
+        topClientLine,
+        highestSaleLine,
+        `Stock bajo: ${lowStock.map((p) => `${sanitizeAiStr(p.nombre, 40)} (${p.stock}/${p.minStock})`).join(', ') || 'Ninguno'}.`,
+        `Catálogo: ${topProducts.map((p) => `${sanitizeAiStr(p.nombre, 40)} (${fmtCopRender(sanitizeAiNum(p.precio))})`).join(', ') || 'Sin productos'}.`,
+      ].join('\n');
+    }
+
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
+    const history = rawHistory
+      .filter((h) => h && typeof h === 'object')
+      .map((h) => ({
+        role: h.role === 'model' ? 'model' : 'user',
+        text: sanitizeAiStr(h.text, 700),
+      }))
+      .filter((h) => Boolean(h.text));
+
+    const contents = [
+      ...history.map((t) => ({role: t.role, parts: [{text: t.text}]})),
+      {role: 'user', parts: [{text: message}]},
+    ];
+
+    const callRenderModel = (modelName, timeoutMs) =>
+      aiClientRender.models.generateContent({
+        model: modelName,
+        contents,
+        config: {
+          systemInstruction,
+          abortSignal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              reply: {type: Type.STRING},
+              recommendedProductIds: {type: Type.ARRAY, items: {type: Type.STRING}},
+              copyDraft: {type: Type.STRING},
+              suggestedFollowUps: {type: Type.ARRAY, items: {type: Type.STRING}},
+            },
+            required: ['reply', 'recommendedProductIds', 'suggestedFollowUps'],
+          },
+        },
+      });
+
+    let response;
+    try {
+      response = await callRenderModel('gemini-4-hydrogen', 12000);
+    } catch (primaryErr) {
+      const primaryMsg = primaryErr instanceof Error ? `${primaryErr.name} ${primaryErr.message}` : '';
+      if (/503|UNAVAILABLE|high demand|overloaded|TimeoutError|AbortError|timed out/i.test(primaryMsg)) {
+        response = await callRenderModel('gemini-3.5-flash-lite');
+      } else {
+        throw primaryErr;
+      }
+    }
+
+    const parsed = JSON.parse((response.text ?? '{}').trim() || '{}');
+    return res.json({
+      reply: sanitizeAiStr(parsed.reply, 2000) || 'No pude generar respuesta en este momento.',
+      recommendedProductIds:
+        mode === 'storefront' && Array.isArray(parsed.recommendedProductIds)
+          ? parsed.recommendedProductIds.map((id) => sanitizeAiStr(id, 64)).filter((id) => validIds.has(id)).slice(0, 3)
+          : [],
+      copyDraft: mode === 'admin' ? sanitizeAiStr(parsed.copyDraft, 1600) : '',
+      suggestedFollowUps: Array.isArray(parsed.suggestedFollowUps)
+        ? parsed.suggestedFollowUps.map((q) => sanitizeAiStr(q, 90)).filter(Boolean).slice(0, 3)
+        : [],
+    });
+  } catch (err) {
+    const rawMsg = err instanceof Error ? err.message : 'Error consultando el agente IA';
+    const status = /API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(rawMsg)
+      ? 403
+      : /RESOURCE_EXHAUSTED|429/i.test(rawMsg)
+      ? 429
+      : /503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)
+      ? 503
+      : 502;
+    return res.status(status).json({
+      error:
+        status === 429
+          ? 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
+          : status === 503
+          ? 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.'
+          : status === 403
+          ? 'La clave GEMINI_API_KEY configurada no tiene permisos o es inválida.'
+          : 'No se pudo obtener respuesta del servicio de IA en este momento.',
+    });
+  }
 });
 
 app.listen(port, '0.0.0.0', () => {
