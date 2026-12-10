@@ -338,6 +338,7 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [emailsOpen, setEmailsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [openSidebarGroup, setOpenSidebarGroup] = useState<NavEntry['group'] | null>(null);
   const [empresaMenuOpen, setEmpresaMenuOpen] = useState(false);
   const [receiptSale, setReceiptSale] = useState<Sale | null>(null);
   const [receiptCash, setReceiptCash] = useState<number | undefined>(undefined);
@@ -380,6 +381,16 @@ export default function App() {
       document.removeEventListener('keydown', handleEsc);
     };
   }, [notifMenuOpen, empresaMenuOpen]);
+
+  useEffect(() => {
+    setOpenSidebarGroup(null);
+  }, [activeTab]);
+
+  const handleEnterModule = useCallback((tabId: AppTab) => {
+    setActiveTab(tabId);
+    setOpenSidebarGroup(null);
+    setMobileMenuOpen(false);
+  }, []);
 
   const isOnline = useOnlineStatus();
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
@@ -2478,14 +2489,6 @@ export default function App() {
       : SIDEBAR_ITEMS.find((item) => item.id === activeTab)?.label || 'Dashboard';
 
   const mobilePrimaryTabs: AppTab[] = ['dashboard', 'pos', 'inventory', 'sales'];
-  const mobileSheetTabs: {
-    id: AppTab;
-    label: string;
-    icon: React.ComponentType<{className?: string}>;
-  }[] = [
-    ...SIDEBAR_ITEMS.filter((item) => !mobilePrimaryTabs.includes(item.id)),
-    {id: 'storefront', label: 'Ver Tienda', icon: ShoppingBag},
-  ];
 
   const pendingOnlineOrders = useMemo(
     () => sales.filter((s) => s.origen === 'Tienda Online' && s.estado === 'Pendiente'),
@@ -2642,48 +2645,88 @@ export default function App() {
           )}
         </div>
 
-        {/* Grouped Navigation */}
-        <nav className="flex-1 px-3 py-3 space-y-4 overflow-y-auto" aria-label="Navegación principal">
+        {/* Grouped Collapsible Navigation */}
+        <nav className="flex-1 px-3 py-3 space-y-2 overflow-y-auto" aria-label="Navegación principal">
           {SIDEBAR_GROUPS.map((group) => {
             const items = SIDEBAR_ITEMS.filter((item) => item.group === group);
+            const isGroupOpen = openSidebarGroup === group;
+            const activeItemInGroup = items.find((item) => item.id === activeTab);
             return (
-              <div key={group} className="space-y-1">
-                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-                  {group}
-                </p>
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  const count = getSidebarCount(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveTab(item.id)}
-                      className={`w-full min-h-[38px] px-3 rounded-xl text-[13px] font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-                        active
-                          ? 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-sky-500/30 dark:border-[#00C8FF]/30'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0B1525] border border-transparent'
+              <div
+                key={group}
+                className="rounded-xl border border-slate-200/70 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#0B1525]/35 overflow-hidden"
+              >
+                <button
+                  type="button"
+                  aria-expanded={isGroupOpen}
+                  onClick={() =>
+                    setOpenSidebarGroup((prev) => (prev === group ? null : group))
+                  }
+                  className={`w-full min-h-[42px] px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                    activeItemInGroup || isGroupOpen
+                      ? 'bg-sky-500/10 dark:bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-[#0B1525]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-widest">
+                      {group}
+                    </p>
+                    {activeItemInGroup && !isGroupOpen && (
+                      <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
+                        {activeItemInGroup.label}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                      {items.length}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                        isGroupOpen ? 'rotate-180' : ''
                       }`}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {count !== null && (
-                        <span
-                          className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center ${
+                    />
+                  </div>
+                </button>
+
+                {isGroupOpen && (
+                  <div className="p-1.5 space-y-1 border-t border-slate-200/70 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/55">
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      const active = activeTab === item.id;
+                      const count = getSidebarCount(item.id);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleEnterModule(item.id)}
+                          className={`w-full min-h-[36px] px-2.5 rounded-lg text-[13px] font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap cursor-pointer ${
                             active
-                              ? 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14]'
-                              : 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF]'
+                              ? 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-sky-500/30 dark:border-[#00C8FF]/30'
+                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0B1525] border border-transparent'
                           }`}
                         >
-                          {count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          {count !== null && (
+                            <span
+                              className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center ${
+                                active
+                                  ? 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14]'
+                                  : 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF]'
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -3445,10 +3488,16 @@ export default function App() {
       </nav>
       )}
 
-      {/* Mobile "Más" Bottom Sheet */}
+      {/* Mobile "Más" Bottom Sheet (Grouped Collapsible Menu) */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/70 backdrop-blur-sm">
-          <div className="bg-white dark:bg-[#0B1525] rounded-t-3xl border-t border-slate-200 dark:border-[#0D1E35] p-5 space-y-4 pb-safe max-h-[80vh] overflow-y-auto">
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/70 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#0B1525] rounded-t-3xl border-t border-slate-200 dark:border-[#0D1E35] p-5 space-y-3 pb-safe max-h-[82vh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -3464,30 +3513,87 @@ export default function App() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {mobileSheetTabs.map((item) => {
-                const Icon = item.icon;
-                const active = activeTab === item.id;
+
+            <div className="space-y-2">
+              {SIDEBAR_GROUPS.map((group) => {
+                const items = SIDEBAR_ITEMS.filter((item) => item.group === group);
+                const isGroupOpen = openSidebarGroup === group;
+                const activeItemInGroup = items.find((item) => item.id === activeTab);
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`min-h-[52px] p-3.5 rounded-2xl border text-left flex items-center gap-3 ${
-                      active
-                        ? 'bg-sky-600 dark:bg-[#00C8FF] border-transparent text-white dark:text-[#050A14]'
-                        : 'bg-slate-50 dark:bg-[#070E1A] border-slate-200 dark:border-[#0D1E35] text-slate-800 dark:text-slate-200'
-                    }`}
+                  <div
+                    key={group}
+                    className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 overflow-hidden"
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="text-xs font-semibold truncate">{item.label}</span>
-                  </button>
+                    <button
+                      type="button"
+                      aria-expanded={isGroupOpen}
+                      onClick={() =>
+                        setOpenSidebarGroup((prev) => (prev === group ? null : group))
+                      }
+                      className={`w-full min-h-[46px] px-4 py-2.5 flex items-center justify-between gap-2 text-left ${
+                        activeItemInGroup || isGroupOpen
+                          ? 'text-sky-600 dark:text-[#00C8FF]'
+                          : 'text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-widest">
+                          {group}
+                        </p>
+                        {activeItemInGroup && !isGroupOpen && (
+                          <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                            {activeItemInGroup.label}
+                          </p>
+                        )}
+                      </div>
+                      <ChevronDown
+                        className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+                          isGroupOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {isGroupOpen && (
+                      <div className="p-2.5 pt-2 border-t border-slate-200/80 dark:border-[#0D1E35] grid grid-cols-2 gap-2 bg-white dark:bg-[#0B1525]">
+                        {items.map((item) => {
+                          const Icon = item.icon;
+                          const active = activeTab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleEnterModule(item.id)}
+                              className={`min-h-[46px] px-3 py-2.5 rounded-xl border text-left flex items-center gap-2.5 ${
+                                active
+                                  ? 'bg-sky-600 dark:bg-[#00C8FF] border-transparent text-white dark:text-[#050A14]'
+                                  : 'bg-slate-50 dark:bg-[#070E1A] border-slate-200 dark:border-[#0D1E35] text-slate-800 dark:text-slate-200'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <span className="text-xs font-semibold truncate">{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
+
+              <button
+                type="button"
+                onClick={() => handleEnterModule('storefront')}
+                className={`w-full min-h-[46px] px-4 rounded-2xl border text-left flex items-center gap-3 ${
+                  activeTab === 'storefront'
+                    ? 'bg-sky-600 dark:bg-[#00C8FF] border-transparent text-white dark:text-[#050A14]'
+                    : 'bg-slate-50 dark:bg-[#070E1A] border-slate-200 dark:border-[#0D1E35] text-slate-800 dark:text-slate-200'
+                }`}
+              >
+                <ShoppingBag className="w-4 h-4 shrink-0" />
+                <span className="text-xs font-semibold">Ver Tienda Online</span>
+              </button>
             </div>
+
             <button
               type="button"
               onClick={() => {
