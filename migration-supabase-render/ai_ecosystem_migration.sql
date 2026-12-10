@@ -176,7 +176,13 @@ CREATE POLICY "Lectura auditoria IA solo admin" ON public.ai_agent_logs
 
 DROP POLICY IF EXISTS "Insercion auditoria IA empresa" ON public.ai_agent_logs;
 CREATE POLICY "Insercion auditoria IA empresa" ON public.ai_agent_logs
-  FOR INSERT WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND actor_uid = auth.uid()::text
+    )
+  );
 
 DROP POLICY IF EXISTS "Acceso ejecuciones automaticas IA" ON public.ai_automation_runs;
 CREATE POLICY "Acceso ejecuciones automaticas IA" ON public.ai_automation_runs

@@ -167,10 +167,34 @@ export const EmailsModal: React.FC<EmailsModalProps> = ({open, emails, onClose})
                   <p className="text-xs font-mono text-slate-400 truncate mt-0.5">
                     Para: {em.para} · {em.fecha}
                   </p>
+                  {em.detalle && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {em.detalle}
+                    </p>
+                  )}
                 </div>
-                <span className="shrink-0 px-2 py-0.5 rounded border border-[#00C8FF]/40 bg-[#00C8FF]/10 text-[#00C8FF] text-[10px] font-bold uppercase">
-                  {em.tipo}
-                </span>
+                <div className="shrink-0 flex flex-col items-end gap-1">
+                  <span className="px-2 py-0.5 rounded border border-[#00C8FF]/40 bg-[#00C8FF]/10 text-[#00C8FF] text-[10px] font-bold uppercase">
+                    {em.tipo}
+                  </span>
+                  {em.estado && (
+                    <span
+                      className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                        em.estado === 'enviado'
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-[#00E87C]'
+                          : em.estado === 'error'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {em.estado === 'enviado'
+                        ? 'Enviado'
+                        : em.estado === 'error'
+                        ? 'Error'
+                        : 'Bitácora'}
+                    </span>
+                  )}
+                </div>
               </div>
             ))
           )}

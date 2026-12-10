@@ -4,6 +4,7 @@ import {
   Check,
   Clock,
   ExternalLink,
+  Mail,
   MessageCircle,
   Printer,
   RotateCcw,
@@ -18,6 +19,8 @@ interface ReceiptModalProps {
   sale: Sale | null;
   empresa: EmpresaConfig;
   cashReceived?: number;
+  customerEmail?: string;
+  onSendEmail?: (email: string, receiptText: string) => Promise<void> | void;
   onClose: () => void;
   onNotify: (msg: string) => void;
 }
@@ -26,6 +29,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   sale,
   empresa,
   cashReceived,
+  customerEmail,
+  onSendEmail,
   onClose,
   onNotify,
 }) => {
@@ -409,25 +414,31 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           )}
         </div>
 
-        <div
-          className={`p-4 border-t border-slate-200 dark:border-[#0D1E35] grid gap-2.5 pb-safe ${
-            waHref ? 'grid-cols-3' : 'grid-cols-2'
-          }`}
-        >
+        <div className="p-4 border-t border-slate-200 dark:border-[#0D1E35] flex flex-wrap gap-2 pb-safe">
           <button
             type="button"
             onClick={handleCopyText}
-            className="min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#070E1A] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            className="flex-1 min-w-[96px] min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#070E1A] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Share2 className="w-4 h-4" />
             Copiar
           </button>
+          {onSendEmail && customerEmail && customerEmail.includes('@') && (
+            <button
+              type="button"
+              onClick={() => onSendEmail(customerEmail, receiptText)}
+              className="flex-1 min-w-[96px] min-h-[44px] px-3 py-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs sm:text-sm font-semibold hover:bg-sky-500/20 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Mail className="w-4 h-4" />
+              Correo
+            </button>
+          )}
           {waHref && (
             <a
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              className="flex-1 min-w-[112px] min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-4 h-4" />
               {isPending ? 'Enviar soporte' : 'WhatsApp'}
@@ -436,7 +447,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className="min-h-[44px] px-3 py-2.5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            className="flex-1 min-w-[100px] min-h-[44px] px-3 py-2.5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Printer className="w-4 h-4" />
             Imprimir

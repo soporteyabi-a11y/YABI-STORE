@@ -98,6 +98,7 @@ const SupportView = lazy(() =>
 const TeamView = lazy(() =>
   import('./components/TeamView').then((m) => ({default: m.TeamView}))
 );
+import {sendTransactionalEmail} from './services/notifications';
 import {checkWompiTransactionStatus} from './services/wompiCheckout';
 import {
   changeSaleStatusCloud,
@@ -624,7 +625,9 @@ export default function App() {
 
       const wompiTxId = queryParams.get('id')?.trim();
       if (wompiTxId && /^[A-Za-z0-9_-]{4,80}$/.test(wompiTxId)) {
-        const isSandbox = Boolean(empresa.wompiPublicKey?.trim().startsWith('pub_test_'));
+        const envParam = (queryParams.get('env') || '').trim().toLowerCase();
+        const isSandbox =
+          envParam === 'test' || Boolean(empresa.wompiPublicKey?.trim().startsWith('pub_test_'));
         checkWompiTransactionStatus(wompiTxId, isSandbox).then((tx) => {
           if (!tx) return;
           if (tx.status === 'APPROVED') {
@@ -1074,15 +1077,71 @@ export default function App() {
     };
   }, [isOnline, userProfile, empresa.id, pendingSyncCount, notify]);
 
-  const appendEmailLog = (entry: Omit<EmailLog, 'id' | 'fecha'>) => {
+  const appendEmailLog = (
+    entry: Omit<EmailLog, 'id' | 'fecha'>,
+    options?: {textBody?: string; allowNotifyOnSend?: boolean}
+  ) => {
+    const logId = genId('EM');
+    const canDispatchCloud = Boolean(userProfile && isOnline && options?.textBody?.trim());
     const newLog: EmailLog = {
-      id: genId('EM'),
+      id: logId,
       ...entry,
       fecha: `${todayISO()} ${currentTimeHM()}`,
+      estado: entry.estado || 'bitacora',
+      detalle:
+        entry.detalle ||
+        (canDispatchCloud
+          ? 'Enviando correo transaccional...'
+          : !userProfile
+          ? 'Registrado en bitácora local (pedido público)'
+          : !isOnline
+          ? 'Registrado en bitácora local (sin conexión)'
+          : 'Registrado en bitácora local'),
     };
-    const next = [newLog, ...emails].slice(0, 30);
-    setEmails(next);
-    localStore.saveEmails(next, empresa.id);
+    const empresaSnapshotId = empresa.id;
+    setEmails((prev) => {
+      const next = [newLog, ...prev].slice(0, 30);
+      localStore.saveEmails(next, empresaSnapshotId);
+      return next;
+    });
+
+    if (canDispatchCloud && options?.textBody) {
+      void sendTransactionalEmail({
+        to: entry.para,
+        subject: entry.asunto,
+        textBody: options.textBody,
+        tipo: entry.tipo,
+      }).then((res) => {
+        const nextEstado: EmailLog['estado'] = res.sent
+          ? 'enviado'
+          : res.mode === 'error'
+          ? 'error'
+          : 'bitacora';
+        setEmails((prev) => {
+          const next = prev.map((item) =>
+            item.id === logId
+              ? {
+                  ...item,
+                  estado: nextEstado,
+                  detalle: res.message || item.detalle,
+                }
+              : item
+          );
+          localStore.saveEmails(next, empresaSnapshotId);
+          return next;
+        });
+        if (options.allowNotifyOnSend) {
+          if (res.sent) {
+            notify(`Correo enviado a ${entry.para}`, 'success');
+          } else if (res.mode === 'error') {
+            notify(res.message || 'No se pudo enviar el correo', 'error');
+          } else {
+            notify(res.message || 'Registrado en bitácora (sin Resend)', 'info');
+          }
+        }
+      });
+    }
+    return logId;
   };
 
   const nextSequentialCode = (prefix: string, existing: string[], floor: number): string => {
@@ -1316,11 +1375,36 @@ export default function App() {
     }
 
     if (resolvedCustomer?.email) {
-      appendEmailLog({
-        para: resolvedCustomer.email,
-        asunto: `Recibo de compra ${orderNum} — ${empresa.nombre}`,
-        tipo: 'Recibo',
-      });
+      const itemsText = (sale.items || [])
+        .map((it) => `- ${it.qty}x ${it.nombre}: ${formatCOP(it.precio * it.qty)}`)
+        .join('\n');
+      const receiptEmailBody = [
+        `Hola ${sale.cliente},`,
+        '',
+        `Registramos tu ${isOnlineOrder ? 'pedido' : 'compra'} ${orderNum} en ${empresa.nombre}.`,
+        `Fecha: ${sale.fecha} ${sale.hora || ''}`,
+        `Canal: ${sale.origen || 'POS'}`,
+        `Estado: ${sale.estado} (${sale.pago})`,
+        '',
+        'Detalle:',
+        itemsText || `- ${sale.qty}x ${sale.producto}`,
+        sale.desc > 0 ? `Descuento: -${formatCOP(sale.desc)}` : '',
+        sale.envio && sale.envio > 0 ? `Envío: ${formatCOP(sale.envio)}` : '',
+        `Total: ${formatCOP(sale.total)}`,
+        '',
+        `Gracias por comprar en ${empresa.nombre}.`,
+      ]
+        .filter((line) => line !== '')
+        .join('\n');
+
+      appendEmailLog(
+        {
+          para: resolvedCustomer.email,
+          asunto: `Recibo de compra ${orderNum} — ${empresa.nombre}`,
+          tipo: 'Recibo',
+        },
+        {textBody: receiptEmailBody}
+      );
     }
 
     setReceiptCash(payload.cashReceived);
@@ -1531,6 +1615,35 @@ export default function App() {
         }
       } else {
         enqueueOp(nextSale);
+      }
+    }
+
+    if (prevSale?.estado === 'Pendiente' && nextSale.estado === 'Pagada') {
+      const matchedCustomer = customers.find((c) => c.id === nextSale.clienteId);
+      const customerEmail = matchedCustomer?.email?.trim();
+      if (customerEmail && customerEmail.includes('@')) {
+        appendEmailLog(
+          {
+            para: customerEmail,
+            asunto: `Pago confirmado ${nextSale.orden} — ${empresa.nombre}`,
+            tipo: 'Recibo',
+          },
+          {
+            textBody: [
+              `Hola ${nextSale.cliente},`,
+              '',
+              `Confirmamos la aprobación del pago de tu orden ${nextSale.orden} en ${empresa.nombre}.`,
+              `Total pagado: ${formatCOP(nextSale.total)} (${nextSale.pago}).`,
+              nextSale.transportadora
+                ? `Transportadora: ${nextSale.transportadora}${nextSale.guia ? ` · Guía: ${nextSale.guia}` : ''}`
+                : '',
+              '',
+              'Pronto recibirás actualizaciones de despacho.',
+            ]
+              .filter((line) => line !== '')
+              .join('\n'),
+          }
+        );
       }
     }
 
@@ -2484,11 +2597,24 @@ export default function App() {
       });
       setPendingSyncCount(queue.length);
     }
-    appendEmailLog({
-      para: 'soporteyabi@gmail.com',
-      asunto: `Ticket ${ticket.id}: ${ticket.asunto}`,
-      tipo: 'Soporte',
-    });
+    appendEmailLog(
+      {
+        para: 'soporteyabi@gmail.com',
+        asunto: `Ticket ${ticket.id}: ${ticket.asunto}`,
+        tipo: 'Soporte',
+      },
+      {
+        textBody: [
+          `Nuevo ticket de soporte ${ticket.id}`,
+          `Empresa: ${empresa.nombre} (${empresa.id})`,
+          `Prioridad: ${ticket.prioridad}`,
+          `Creado por: ${ticket.creadoPor || userProfile?.nombre || 'Equipo'}`,
+          `Fecha: ${ticket.fecha}`,
+          '',
+          ticket.mensaje,
+        ].join('\n'),
+      }
+    );
     notify(`Mensaje ${ticket.id} enviado a ${empresa.nombre}`, 'success');
   };
 
@@ -4004,6 +4130,25 @@ export default function App() {
             sale={receiptSale}
             empresa={empresa}
             cashReceived={receiptCash}
+            customerEmail={
+              userProfile
+                ? customers.find((c) => c.id === receiptSale.clienteId)?.email
+                : undefined
+            }
+            onSendEmail={
+              userProfile
+                ? (email, textBody) => {
+                    appendEmailLog(
+                      {
+                        para: email,
+                        asunto: `Comprobante ${receiptSale.orden} — ${empresa.nombre}`,
+                        tipo: 'Recibo',
+                      },
+                      {textBody, allowNotifyOnSend: true}
+                    );
+                  }
+                : undefined
+            }
             onClose={() => setReceiptSale(null)}
             onNotify={(msg) => notify(msg, 'success')}
           />

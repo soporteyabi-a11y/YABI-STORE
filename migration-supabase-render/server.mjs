@@ -366,34 +366,90 @@ app.delete('/api/employees/:uid', requireAdminUser, async (req, res) => {
   }
 });
 
+function escapeHtmlRender(raw) {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // Envío de correos transaccionales vía Resend API
-app.post('/api/emails/send', requireAdminUser, async (req, res) => {
-  const {to, subject, html} = req.body || {};
-  if (typeof to !== 'string' || !to.includes('@') || typeof subject !== 'string' || !subject.trim()) {
-    return res.status(400).json({error: 'Destinatario y asunto válidos requeridos'});
+app.post('/api/emails/send', async (req, res) => {
+  const auth = await verifyTeamMember(req);
+  if (!auth.ok) {
+    return res.status(auth.status || 401).json({error: auth.error});
   }
-  const resendKey = process.env.RESEND_API_KEY;
+  if (!auth.localOperator && !['superadmin', 'admin', 'vendedor'].includes(auth.rol || '')) {
+    return res.status(403).json({error: 'Rol sin permiso para enviar notificaciones por correo.'});
+  }
+
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkSlidingRateLimit(`email:${auth.uid || clientIp}`, 30, 5 * 60 * 1000)) {
+    return res.status(429).json({error: 'Demasiados correos en poco tiempo. Espera unos minutos.'});
+  }
+
+  const {to, subject, textBody, html} = req.body || {};
+  const cleanTo = sanitizeAiStr(to, 180).toLowerCase();
+  const cleanSubject = sanitizeAiStr(subject, 160);
+  const cleanTextBody =
+    typeof textBody === 'string'
+      ? textBody.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, 4000)
+      : typeof html === 'string'
+      ? html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 4000)
+      : '';
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanTo) || !cleanSubject || !cleanTextBody) {
+    return res.status(400).json({error: 'Destinatario, asunto y contenido de texto válidos requeridos.'});
+  }
+
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
   if (!resendKey) {
     return res.json({
+      ok: true,
+      sent: false,
       queued: false,
+      mode: 'log_only',
       message: 'RESEND_API_KEY no configurada; correo registrado solo en bitácora.',
     });
   }
-  const resp = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${resendKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM || 'YA’BI Store <notificaciones@yabistore.co>',
-      to: [to.trim()],
-      subject: subject.trim(),
-      html: typeof html === 'string' && html.trim() ? html : `<p>${subject.trim()}</p>`,
-    }),
-  });
-  const data = await resp.json();
-  res.status(resp.ok ? 200 : 502).json(data);
+
+  const safeHtml = [
+    `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">`,
+    `<h2 style="margin:0 0 12px;font-size:18px;">${escapeHtmlRender(cleanSubject)}</h2>`,
+    `<pre style="white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.55;margin:0;color:#334155;">${escapeHtmlRender(cleanTextBody)}</pre>`,
+    `<p style="margin-top:20px;font-size:12px;color:#64748b;">Notificación automática generada por YA&apos;BI Store.</p>`,
+    `</div>`,
+  ].join('');
+
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: (process.env.EMAIL_FROM || '').trim() || "YA'BI Store <notificaciones@yabistore.co>",
+        to: [cleanTo],
+        subject: cleanSubject,
+        text: cleanTextBody,
+        html: safeHtml,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return res.status(502).json({
+        sent: false,
+        error: data?.message || 'No se pudo entregar el correo mediante Resend.',
+      });
+    }
+    return res.json({ok: true, sent: true, id: data?.id || null});
+  } catch {
+    return res.status(502).json({sent: false, error: 'Error conectando con el proveedor de correo.'});
+  }
 });
 
 // Firma de integridad SHA-256 para checkout Wompi Colombia
@@ -506,8 +562,9 @@ app.get('/api/wompi/transactions/:id', async (req, res) => {
   try {
     const wompiRes = await fetch(`${baseApi}/transactions/${encodeURIComponent(txId)}`, {
       headers: {Authorization: `Bearer ${privKey}`},
+      signal: AbortSignal.timeout(10000),
     });
-    const body = await wompiRes.json();
+    const body = await wompiRes.json().catch(() => ({}));
     const tx = body?.data;
     if (!wompiRes.ok || !tx) {
       return res.status(502).json({error: 'No se pudo consultar la transacción en Wompi'});
@@ -532,14 +589,14 @@ app.get('/api/wompi/transactions/:id', async (req, res) => {
       if (saleRow && saleRow.estado === 'Pendiente' && txCents >= Math.round(Number(saleRow.total) * 100)) {
         const {data: empRow} = await supabaseAdmin
           .from('empresas')
-          .select('wompi_public_key, activa')
+          .select('id, wompi_public_key, activa, suscripcion_estado, prueba_fin, pagado_hasta, created_at')
           .eq('id', saleRow.empresa_id)
           .maybeSingle();
         const storePubKey = String(empRow?.wompi_public_key || '').trim();
         const keyMatchesEnv = useSandbox
           ? storePubKey.startsWith('pub_test_')
           : storePubKey.startsWith('pub_prod_');
-        if (!empRow || empRow.activa !== true || !keyMatchesEnv) {
+        if (!empRow || !isEmpresaSubscriptionActiveRow(empRow) || !keyMatchesEnv) {
           return res.status(403).json({error: 'La llave Wompi de la tienda no coincide con el entorno de pago'});
         }
         await supabaseAdmin
@@ -613,10 +670,10 @@ app.post('/api/wompi/webhook', async (req, res) => {
     .update(`${propValues}${timestamp}${eventsSecret}`)
     .digest('hex');
 
-  const isValid = crypto.timingSafeEqual(
-    Buffer.from(expectedHex, 'hex'),
-    Buffer.from(incomingChecksum, 'hex')
-  );
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const incomingBuf = Buffer.from(incomingChecksum, 'hex');
+  const isValid =
+    expectedBuf.length === incomingBuf.length && crypto.timingSafeEqual(expectedBuf, incomingBuf);
   if (!isValid) {
     return res.status(401).json({error: 'Checksum de Wompi inválido'});
   }
@@ -643,14 +700,14 @@ app.post('/api/wompi/webhook', async (req, res) => {
     ) {
       const {data: empRow} = await supabaseAdmin
         .from('empresas')
-        .select('wompi_public_key, activa')
+        .select('id, wompi_public_key, activa, suscripcion_estado, prueba_fin, pagado_hasta, created_at')
         .eq('id', saleRow.empresa_id)
         .maybeSingle();
       const storePubKey = String(empRow?.wompi_public_key || '').trim();
       const envOk = isTestEvent
         ? storePubKey.startsWith('pub_test_')
         : storePubKey.startsWith('pub_prod_');
-      if (empRow && empRow.activa === true && envOk) {
+      if (empRow && isEmpresaSubscriptionActiveRow(empRow) && envOk) {
         await supabaseAdmin
           .from('ventas')
           .update({estado: 'Pagada'})

@@ -1420,6 +1420,407 @@ app.post('/api/ai-ecosystem/cron', async (req: Request, res: Response) => {
   }
 });
 
+function escapeHtmlServer(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+app.post('/api/emails/send', async (req: Request, res: Response) => {
+  const auth = await verifyEcosystemUser(req);
+  if (!auth.ok) {
+    return res.status(auth.status || 401).json({error: auth.error});
+  }
+  if (
+    auth.uid !== 'local-operator' &&
+    !['superadmin', 'admin', 'vendedor'].includes(auth.rol || '')
+  ) {
+    return res.status(403).json({error: 'Rol sin permiso para enviar notificaciones por correo.'});
+  }
+
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkRateLimit(`email:${auth.uid || clientIp}`, 30, 5 * 60 * 1000)) {
+    return res.status(429).json({error: 'Demasiados correos en poco tiempo. Espera unos minutos.'});
+  }
+
+  const body = (req.body || {}) as {
+    to?: unknown;
+    subject?: unknown;
+    textBody?: unknown;
+    tipo?: unknown;
+  };
+  const to = sanitizeText(body.to, 180).toLowerCase();
+  const subject = sanitizeText(body.subject, 160);
+  const rawTextBody =
+    typeof body.textBody === 'string'
+      ? body.textBody.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, 4000)
+      : '';
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !subject || !rawTextBody) {
+    return res.status(400).json({error: 'Destinatario, asunto y contenido de texto requeridos.'});
+  }
+
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  if (!resendKey) {
+    return res.json({
+      ok: true,
+      sent: false,
+      queued: false,
+      mode: 'log_only',
+      message: 'RESEND_API_KEY no configurada; correo registrado solo en bitácora.',
+    });
+  }
+
+  const safeHtml = [
+    `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">`,
+    `<h2 style="margin:0 0 12px;font-size:18px;">${escapeHtmlServer(subject)}</h2>`,
+    `<pre style="white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.55;margin:0;color:#334155;">${escapeHtmlServer(rawTextBody)}</pre>`,
+    `<p style="margin-top:20px;font-size:12px;color:#64748b;">Notificación automática generada por YA&apos;BI Store.</p>`,
+    `</div>`,
+  ].join('');
+
+  try {
+    const resp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: (process.env.EMAIL_FROM || '').trim() || "YA'BI Store <notificaciones@yabistore.co>",
+        to: [to],
+        subject,
+        text: rawTextBody,
+        html: safeHtml,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = (await resp.json().catch(() => ({}))) as {id?: string; message?: string};
+    if (!resp.ok) {
+      return res.status(502).json({
+        sent: false,
+        error: data?.message || 'No se pudo entregar el correo mediante Resend.',
+      });
+    }
+    return res.json({ok: true, sent: true, id: data?.id || null});
+  } catch {
+    return res.status(502).json({sent: false, error: 'Error conectando con el proveedor de correo.'});
+  }
+});
+
+app.post('/api/wompi/signature', async (req: Request, res: Response) => {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkRateLimit(`wompi_sig:${clientIp}`, 30, 5 * 60 * 1000)) {
+    return res.status(429).json({error: 'Demasiadas solicitudes de pago. Intenta en unos minutos.'});
+  }
+  const sbEnv = getSupabaseRestEnv();
+  if (!sbEnv || !sbEnv.serviceKey) {
+    return res.status(503).json({
+      error: 'SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY requeridos para validar pagos Wompi.',
+    });
+  }
+
+  const {reference, amountInCents, currency = 'COP', sandbox = false} = (req.body || {}) as {
+    reference?: unknown;
+    amountInCents?: unknown;
+    currency?: unknown;
+    sandbox?: unknown;
+  };
+  const isSandbox = sandbox === true;
+  if (isSandbox && process.env.WOMPI_ALLOW_SANDBOX !== 'true') {
+    return res.status(403).json({error: 'El modo pruebas de Wompi está deshabilitado en este servidor'});
+  }
+
+  const integritySecret = isSandbox
+    ? (process.env.WOMPI_TEST_INTEGRITY_SECRET || '').trim()
+    : (process.env.WOMPI_INTEGRITY_SECRET || '').trim();
+  if (!integritySecret) {
+    return res.status(503).json({
+      error: isSandbox
+        ? 'WOMPI_TEST_INTEGRITY_SECRET no configurado'
+        : 'WOMPI_INTEGRITY_SECRET no configurado',
+    });
+  }
+
+  if (
+    typeof reference !== 'string' ||
+    !/^[A-Za-z0-9_-]{2,80}$/.test(reference.trim()) ||
+    !Number.isInteger(amountInCents) ||
+    Number(amountInCents) <= 0 ||
+    currency !== 'COP'
+  ) {
+    return res.status(400).json({error: 'Referencia y monto en centavos válidos requeridos'});
+  }
+
+  const cleanRef = reference.trim();
+  const srvHeaders = {
+    apikey: sbEnv.serviceKey,
+    Authorization: `Bearer ${sbEnv.serviceKey}`,
+  };
+  const saleResp = await fetch(
+    `${sbEnv.cleanUrl}/rest/v1/ventas?id=eq.${encodeURIComponent(cleanRef)}&select=id,empresa_id,total,estado&limit=1`,
+    {headers: srvHeaders}
+  );
+  const saleRows = saleResp.ok
+    ? ((await saleResp.json()) as Array<{id?: string; empresa_id?: string; total?: number; estado?: string}>)
+    : [];
+  const saleRow = saleRows[0];
+  if (!saleRow || !saleRow.empresa_id) {
+    return res.status(404).json({error: 'Pedido no encontrado para generar firma'});
+  }
+  if (saleRow.estado !== 'Pendiente') {
+    return res.status(409).json({error: `Este pedido tiene estado "${saleRow.estado}" y no admite pago nuevo`});
+  }
+
+  const empResp = await fetch(
+    `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(saleRow.empresa_id)}&select=id,activa,wompi_public_key,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+    {headers: srvHeaders}
+  );
+  const empRows = empResp.ok ? ((await empResp.json()) as Array<Record<string, unknown>>) : [];
+  const empRow = empRows[0] || null;
+  if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
+    return res.status(403).json({error: 'La tienda no está activa para recibir pagos en línea'});
+  }
+
+  const storePubKey = String(empRow.wompi_public_key || '').trim();
+  if (isSandbox && !storePubKey.startsWith('pub_test_')) {
+    return res.status(403).json({error: 'Esta tienda no tiene habilitada una llave de pruebas Wompi'});
+  }
+  if (!isSandbox && !storePubKey.startsWith('pub_prod_')) {
+    return res.status(400).json({error: 'Esta tienda no tiene configurada una llave Wompi de producción'});
+  }
+
+  const expectedCents = Math.round(Number(saleRow.total) * 100);
+  if (expectedCents <= 0 || expectedCents !== Number(amountInCents)) {
+    return res.status(400).json({error: 'El monto no coincide con el pedido registrado'});
+  }
+
+  const raw = `${cleanRef}${expectedCents}COP${integritySecret}`;
+  const signature = crypto.createHash('sha256').update(raw).digest('hex');
+  return res.json({signature, amountInCents: expectedCents});
+});
+
+app.get('/api/wompi/transactions/:id', async (req: Request, res: Response) => {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkRateLimit(`wompi_tx:${clientIp}`, 30, 5 * 60 * 1000)) {
+    return res.status(429).json({error: 'Demasiadas consultas de transacción. Espera unos minutos.'});
+  }
+  const sbEnv = getSupabaseRestEnv();
+  if (!sbEnv || !sbEnv.serviceKey) {
+    return res.status(503).json({error: 'Supabase no configurado para verificar pagos Wompi'});
+  }
+
+  const txId = String(req.params.id || '').trim();
+  if (!/^[A-Za-z0-9_-]{4,80}$/.test(txId)) {
+    return res.status(400).json({error: 'ID de transacción inválido'});
+  }
+  const useSandbox = req.query.sandbox === '1';
+  if (useSandbox && process.env.WOMPI_ALLOW_SANDBOX !== 'true') {
+    return res.status(403).json({error: 'Verificación de transacciones sandbox deshabilitada'});
+  }
+
+  const baseApi = useSandbox ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1';
+  const privKey = useSandbox
+    ? (process.env.WOMPI_TEST_PRIVATE_KEY || '').trim()
+    : (process.env.WOMPI_PRIVATE_KEY || '').trim();
+  if (!privKey) {
+    return res.status(503).json({
+      error: useSandbox
+        ? 'WOMPI_TEST_PRIVATE_KEY no configurado en el servidor'
+        : 'WOMPI_PRIVATE_KEY no configurado en el servidor',
+    });
+  }
+
+  try {
+    const wompiRes = await fetch(`${baseApi}/transactions/${encodeURIComponent(txId)}`, {
+      headers: {Authorization: `Bearer ${privKey}`},
+      signal: AbortSignal.timeout(10000),
+    });
+    const body = (await wompiRes.json().catch(() => ({}))) as {data?: Record<string, unknown>};
+    const tx = body?.data;
+    if (!wompiRes.ok || !tx) {
+      return res.status(502).json({error: 'No se pudo consultar la transacción en Wompi'});
+    }
+
+    const txEnv = typeof tx.environment === 'string' ? tx.environment.trim().toLowerCase() : '';
+    if (txEnv && ((useSandbox && txEnv !== 'test') || (!useSandbox && txEnv === 'test'))) {
+      return res.status(403).json({error: 'Entorno de transacción Wompi incompatible'});
+    }
+
+    const txRef = typeof tx.reference === 'string' ? tx.reference.trim() : '';
+    const txStatus = typeof tx.status === 'string' ? tx.status : 'PENDING';
+    const txCents = Number(tx.amount_in_cents || 0);
+    const txCurrency = typeof tx.currency === 'string' ? tx.currency.toUpperCase() : 'COP';
+
+    if (txStatus === 'APPROVED' && txCurrency === 'COP' && txRef) {
+      const srvHeaders = {
+        'Content-Type': 'application/json',
+        apikey: sbEnv.serviceKey,
+        Authorization: `Bearer ${sbEnv.serviceKey}`,
+      };
+      const saleResp = await fetch(
+        `${sbEnv.cleanUrl}/rest/v1/ventas?id=eq.${encodeURIComponent(txRef)}&select=id,empresa_id,total,estado&limit=1`,
+        {headers: srvHeaders}
+      );
+      const saleRows = saleResp.ok
+        ? ((await saleResp.json()) as Array<{id?: string; empresa_id?: string; total?: number; estado?: string}>)
+        : [];
+      const saleRow = saleRows[0];
+      if (saleRow && saleRow.empresa_id && saleRow.estado === 'Pendiente' && txCents >= Math.round(Number(saleRow.total) * 100)) {
+        const empResp = await fetch(
+          `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(saleRow.empresa_id)}&select=id,wompi_public_key,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+          {headers: srvHeaders}
+        );
+        const empRows = empResp.ok ? ((await empResp.json()) as Array<Record<string, unknown>>) : [];
+        const empRow = empRows[0] || null;
+        const storePubKey = String(empRow?.wompi_public_key || '').trim();
+        const keyMatchesEnv = useSandbox
+          ? storePubKey.startsWith('pub_test_')
+          : storePubKey.startsWith('pub_prod_');
+        if (!empRow || !isEmpresaSubscriptionActiveRow(empRow) || !keyMatchesEnv) {
+          return res.status(403).json({error: 'La llave Wompi de la tienda no coincide con el entorno de pago'});
+        }
+        await fetch(
+          `${sbEnv.cleanUrl}/rest/v1/ventas?id=eq.${encodeURIComponent(txRef)}&estado=eq.Pendiente`,
+          {
+            method: 'PATCH',
+            headers: {...srvHeaders, Prefer: 'return=minimal'},
+            body: JSON.stringify({estado: 'Pagada'}),
+          }
+        );
+      }
+    }
+
+    return res.json({
+      id: tx.id,
+      status: txStatus,
+      reference: txRef,
+      amountInCents: txCents,
+      paymentMethodType: tx.payment_method_type || null,
+    });
+  } catch (err: unknown) {
+    return res.status(500).json({error: err instanceof Error ? err.message : 'Error consultando Wompi'});
+  }
+});
+
+app.post('/api/wompi/webhook', async (req: Request, res: Response) => {
+  const sbEnv = getSupabaseRestEnv();
+  if (!sbEnv || !sbEnv.serviceKey) {
+    return res.status(503).json({error: 'Supabase no configurado para procesar webhook'});
+  }
+
+  const payload = (req.body || {}) as Record<string, unknown>;
+  const isTestEvent = String(payload?.environment || '').trim().toLowerCase() === 'test';
+  if (isTestEvent && process.env.WOMPI_ALLOW_SANDBOX !== 'true') {
+    return res.status(403).json({error: 'Eventos sandbox de Wompi deshabilitados'});
+  }
+
+  const eventsSecret = isTestEvent
+    ? (process.env.WOMPI_TEST_EVENTS_SECRET || '').trim()
+    : (process.env.WOMPI_EVENTS_SECRET || '').trim();
+  if (!eventsSecret) {
+    return res.status(503).json({error: 'WOMPI_EVENTS_SECRET no configurado'});
+  }
+
+  const sigObj = payload?.signature && typeof payload.signature === 'object' ? (payload.signature as Record<string, unknown>) : {};
+  const properties = sigObj.properties;
+  const timestamp = payload?.timestamp;
+  const incomingChecksum = String(
+    req.headers['x-event-checksum'] || sigObj.checksum || ''
+  )
+    .trim()
+    .toLowerCase();
+
+  if (!Array.isArray(properties) || !timestamp || !/^[a-f0-9]{64}$/.test(incomingChecksum)) {
+    return res.status(400).json({error: 'Firma de evento Wompi inválida'});
+  }
+
+  const dataObj = payload?.data && typeof payload.data === 'object' ? (payload.data as Record<string, unknown>) : {};
+  const propValues = properties
+    .map((propPath) => {
+      const parts = String(propPath).split('.');
+      let cur: unknown = dataObj;
+      for (const p of parts) {
+        if (cur && typeof cur === 'object' && p in (cur as Record<string, unknown>)) {
+          cur = (cur as Record<string, unknown>)[p];
+        } else {
+          cur = '';
+          break;
+        }
+      }
+      return String(cur ?? '');
+    })
+    .join('');
+
+  const expectedHex = crypto
+    .createHash('sha256')
+    .update(`${propValues}${timestamp}${eventsSecret}`)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const incomingBuf = Buffer.from(incomingChecksum, 'hex');
+  if (expectedBuf.length !== incomingBuf.length || !crypto.timingSafeEqual(expectedBuf, incomingBuf)) {
+    return res.status(401).json({error: 'Checksum de Wompi inválido'});
+  }
+
+  const tx = dataObj.transaction && typeof dataObj.transaction === 'object' ? (dataObj.transaction as Record<string, unknown>) : null;
+  const txCurrency = typeof tx?.currency === 'string' ? tx.currency.toUpperCase() : 'COP';
+  if (
+    payload?.event === 'transaction.updated' &&
+    tx &&
+    tx.status === 'APPROVED' &&
+    txCurrency === 'COP' &&
+    typeof tx.reference === 'string'
+  ) {
+    const ref = tx.reference.trim();
+    const srvHeaders = {
+      'Content-Type': 'application/json',
+      apikey: sbEnv.serviceKey,
+      Authorization: `Bearer ${sbEnv.serviceKey}`,
+    };
+    const saleResp = await fetch(
+      `${sbEnv.cleanUrl}/rest/v1/ventas?id=eq.${encodeURIComponent(ref)}&select=id,empresa_id,total,estado&limit=1`,
+      {headers: srvHeaders}
+    );
+    const saleRows = saleResp.ok
+      ? ((await saleResp.json()) as Array<{id?: string; empresa_id?: string; total?: number; estado?: string}>)
+      : [];
+    const saleRow = saleRows[0];
+    if (
+      saleRow &&
+      saleRow.empresa_id &&
+      saleRow.estado === 'Pendiente' &&
+      Number(tx.amount_in_cents || 0) >= Math.round(Number(saleRow.total) * 100)
+    ) {
+      const empResp = await fetch(
+        `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(saleRow.empresa_id)}&select=id,wompi_public_key,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+        {headers: srvHeaders}
+      );
+      const empRows = empResp.ok ? ((await empResp.json()) as Array<Record<string, unknown>>) : [];
+      const empRow = empRows[0] || null;
+      const storePubKey = String(empRow?.wompi_public_key || '').trim();
+      const envOk = isTestEvent
+        ? storePubKey.startsWith('pub_test_')
+        : storePubKey.startsWith('pub_prod_');
+      if (empRow && isEmpresaSubscriptionActiveRow(empRow) && envOk) {
+        await fetch(
+          `${sbEnv.cleanUrl}/rest/v1/ventas?id=eq.${encodeURIComponent(ref)}&estado=eq.Pendiente`,
+          {
+            method: 'PATCH',
+            headers: {...srvHeaders, Prefer: 'return=minimal'},
+            body: JSON.stringify({estado: 'Pagada'}),
+          }
+        );
+      }
+    }
+  }
+
+  return res.json({received: true});
+});
+
 app.get('/.well-known/ard.json', (_req: Request, res: Response, next) => {
   const ardPath = path.resolve(
     __dirname,

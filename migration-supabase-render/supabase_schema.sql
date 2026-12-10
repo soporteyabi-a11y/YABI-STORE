@@ -229,7 +229,11 @@ CREATE TABLE IF NOT EXISTS public.resenas (
 
 -- Índices para consultas rápidas
 CREATE INDEX IF NOT EXISTS idx_productos_empresa_sku ON public.productos (empresa_id, sku);
+CREATE INDEX IF NOT EXISTS idx_productos_empresa_estado ON public.productos (empresa_id, estado);
 CREATE INDEX IF NOT EXISTS idx_ventas_empresa_fecha ON public.ventas (empresa_id, fecha DESC);
+CREATE INDEX IF NOT EXISTS idx_ventas_empresa_estado_fecha ON public.ventas (empresa_id, estado, fecha DESC);
+CREATE INDEX IF NOT EXISTS idx_clientes_empresa_created ON public.clientes (empresa_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_usuarios_empresa ON public.usuarios (empresa_id);
 CREATE INDEX IF NOT EXISTS idx_compras_empresa_fecha ON public.compras (empresa_id, fecha DESC);
 CREATE INDEX IF NOT EXISTS idx_soporte_empresa ON public.soporte (empresa_id);
 CREATE INDEX IF NOT EXISTS idx_resenas_empresa ON public.resenas (empresa_id, estado, fecha DESC);

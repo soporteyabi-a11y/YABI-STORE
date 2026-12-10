@@ -17,6 +17,41 @@ export function isValidWompiPublicKey(raw?: string): boolean {
   return /^pub_(prod|test)_[A-Za-z0-9]{10,80}$/.test(val);
 }
 
+async function fetchWompiEndpoint(pathWithQuery: string, init?: RequestInit): Promise<Response | null> {
+  let localResp: Response | null = null;
+  let shouldFallback = false;
+
+  try {
+    localResp = await fetch(pathWithQuery, init);
+    const ct = localResp.headers.get('content-type') || '';
+    if (
+      !ct.includes('application/json') ||
+      localResp.status === 404 ||
+      localResp.status === 405 ||
+      localResp.status === 502 ||
+      localResp.status === 503
+    ) {
+      shouldFallback = true;
+    }
+  } catch {
+    shouldFallback = true;
+  }
+
+  if (shouldFallback && renderApiUrl) {
+    try {
+      const remoteResp = await fetch(`${renderApiUrl}${pathWithQuery}`, init);
+      const remoteCt = remoteResp.headers.get('content-type') || '';
+      if (remoteCt.includes('application/json')) {
+        return remoteResp;
+      }
+    } catch {
+      // Keep localResp if present
+    }
+  }
+
+  return localResp;
+}
+
 export async function startWompiWebCheckout(params: {
   publicKey: string;
   reference: string;
@@ -34,13 +69,10 @@ export async function startWompiWebCheckout(params: {
   if (!Number.isInteger(amountInCents) || amountInCents <= 0) {
     return {redirected: false, reason: 'Monto inválido para Wompi'};
   }
-  if (!renderApiUrl) {
-    return {redirected: false, reason: 'API backend en Render no configurada para firma Wompi'};
-  }
 
   const isSandbox = cleanPubKey.startsWith('pub_test_');
   try {
-    const resp = await fetch(`${renderApiUrl}/api/wompi/signature`, {
+    const resp = await fetchWompiEndpoint('/api/wompi/signature', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
@@ -50,6 +82,18 @@ export async function startWompiWebCheckout(params: {
         sandbox: isSandbox,
       }),
     });
+    if (!resp) {
+      return {redirected: false, reason: 'No se pudo conectar con el servidor para firmar el pago'};
+    }
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      return {
+        redirected: false,
+        reason: renderApiUrl
+          ? 'El servidor de firma Wompi respondió con formato inválido'
+          : 'Configura VITE_RENDER_API_URL o WOMPI_INTEGRITY_SECRET en el servidor para habilitar pagos Wompi',
+      };
+    }
     if (!resp.ok) {
       let reason = 'No se pudo generar firma de integridad Wompi';
       try {
@@ -110,14 +154,16 @@ export async function checkWompiTransactionStatus(
   paymentMethodType?: string | null;
 } | null> {
   const cleanId = txId.trim();
-  if (!/^[A-Za-z0-9_-]{4,80}$/.test(cleanId) || !renderApiUrl) {
+  if (!/^[A-Za-z0-9_-]{4,80}$/.test(cleanId)) {
     return null;
   }
   try {
-    const resp = await fetch(
-      `${renderApiUrl}/api/wompi/transactions/${encodeURIComponent(cleanId)}${isSandbox ? '?sandbox=1' : ''}`
+    const resp = await fetchWompiEndpoint(
+      `/api/wompi/transactions/${encodeURIComponent(cleanId)}${isSandbox ? '?sandbox=1' : ''}`
     );
-    if (!resp.ok) return null;
+    if (!resp || !resp.ok) return null;
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) return null;
     return (await resp.json()) as {
       id: string;
       status: string;

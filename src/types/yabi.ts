@@ -163,6 +163,8 @@ export interface EmailLog {
   asunto: string;
   tipo: 'Recibo' | 'Alerta' | 'Soporte';
   fecha: string;
+  estado?: 'enviado' | 'bitacora' | 'error';
+  detalle?: string;
 }
 
 export interface CartItem {

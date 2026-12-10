@@ -24,6 +24,7 @@ import type {
   UserProfile,
 } from '../types/yabi';
 import {optimizeImageForUpload} from '../utils/imageOptimizer';
+import {evaluateSubscriptionStatus} from '../utils/subscriptionTrial';
 import {createClient} from '@supabase/supabase-js';
 import {renderApiUrl, supabase, supabaseAnonKey, supabaseUrl} from './supabaseClient';
 import type {LiveSyncCallbacks} from './yabiDb';
@@ -615,8 +616,17 @@ export function subscribeEmpresaRealtimeSupabase(
 ): () => void {
   const sb = getClient();
   let disposed = false;
+  let hydrateTimer: ReturnType<typeof setTimeout> | null = null;
+  let isHydrating = false;
+  let rehydrateQueued = false;
 
   const hydrate = async () => {
+    if (disposed) return;
+    if (isHydrating) {
+      rehydrateQueued = true;
+      return;
+    }
+    isHydrating = true;
     try {
       const corePromise = Promise.all([
         sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
@@ -665,55 +675,77 @@ export function subscribeEmpresaRealtimeSupabase(
       callbacks.onSyncStatus(!anyErr);
     } catch {
       if (!disposed) callbacks.onSyncStatus(false);
+    } finally {
+      isHydrating = false;
+      if (!disposed && rehydrateQueued) {
+        rehydrateQueued = false;
+        scheduleHydrate();
+      }
     }
   };
 
-  hydrate();
+  const scheduleHydrate = () => {
+    if (disposed) return;
+    if (hydrateTimer) clearTimeout(hydrateTimer);
+    hydrateTimer = setTimeout(() => {
+      hydrateTimer = null;
+      void hydrate();
+    }, 250);
+  };
+
+  void hydrate();
+
+  const soporteFilter = isSuperAdmin
+    ? ({event: '*', schema: 'public', table: 'soporte'} as const)
+    : ({event: '*', schema: 'public', table: 'soporte', filter: `empresa_id=eq.${empresaId}`} as const);
+  const usuariosFilter = isSuperAdmin
+    ? ({event: '*', schema: 'public', table: 'usuarios'} as const)
+    : ({event: '*', schema: 'public', table: 'usuarios', filter: `empresa_id=eq.${empresaId}`} as const);
 
   const channel = sb
     .channel(`yabi-realtime-${empresaId}`)
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'empresas', filter: `id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'productos', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'ventas', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'compras', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'clientes', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'proveedores', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'banners', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
     .on(
       'postgres_changes',
       {event: '*', schema: 'public', table: 'resenas', filter: `empresa_id=eq.${empresaId}`},
-      () => hydrate()
+      () => scheduleHydrate()
     )
-    .on('postgres_changes', {event: '*', schema: 'public', table: 'soporte'}, () => hydrate())
-    .on('postgres_changes', {event: '*', schema: 'public', table: 'usuarios'}, () => hydrate())
+    .on('postgres_changes', soporteFilter, () => scheduleHydrate())
+    .on('postgres_changes', usuariosFilter, () => scheduleHydrate())
     .subscribe((status) => {
       if (!disposed && status === 'SUBSCRIBED') {
         callbacks.onSyncStatus(true);
@@ -722,6 +754,10 @@ export function subscribeEmpresaRealtimeSupabase(
 
   return () => {
     disposed = true;
+    if (hydrateTimer) {
+      clearTimeout(hydrateTimer);
+      hydrateTimer = null;
+    }
     sb.removeChannel(channel);
   };
 }
@@ -749,7 +785,7 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   ]);
   if (empRes.error) throw empRes.error;
   const loadedEmpresa = empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null;
-  if (loadedEmpresa && loadedEmpresa.id !== 'EMP001' && loadedEmpresa.activa === false) {
+  if (loadedEmpresa && evaluateSubscriptionStatus(loadedEmpresa).isBlocked) {
     return {
       empresa: loadedEmpresa,
       products: [],

@@ -35,7 +35,6 @@ import type {
   StoreBanner,
   StoreReview,
 } from '../types/yabi';
-import {renderApiUrl} from '../services/supabaseClient';
 import {checkFirstPurchaseCouponCloud} from '../services/yabiDb';
 import {isValidWompiPublicKey, sanitizePaymentUrl, startWompiWebCheckout} from '../services/wompiCheckout';
 import {formatCOP} from '../utils/format';
@@ -237,7 +236,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   }, [navCatOpen]);
 
   const waPhone = empresa.whatsapp || empresa.telefono || '';
-  const hasWompiCheckout = isValidWompiPublicKey(empresa.wompiPublicKey) && Boolean(renderApiUrl);
+  const hasWompiCheckout = isValidWompiPublicKey(empresa.wompiPublicKey);
   const safePayLink = sanitizePaymentUrl(empresa.wompiLink);
   const onlineLinkOption: {value: PaymentMethod; label: string} | null = safePayLink
     ? /bold\.co/i.test(safePayLink)
@@ -809,8 +808,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         (effectivePaymentMethod === 'Wompi' ||
           effectivePaymentMethod === 'PSE' ||
           effectivePaymentMethod === 'Tarjeta') &&
-        isValidWompiPublicKey(empresa.wompiPublicKey) &&
-        renderApiUrl
+        isValidWompiPublicKey(empresa.wompiPublicKey)
       ) {
         onNotify('Redirigiendo al pago seguro en Wompi…', 'info');
         const wompiRes = await startWompiWebCheckout({
