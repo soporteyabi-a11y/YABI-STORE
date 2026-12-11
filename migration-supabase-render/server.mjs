@@ -1023,7 +1023,7 @@ app.post('/api/ai-agent', async (req, res) => {
       response = await callRenderModel('gemini-4-hydrogen', 12000);
     } catch (primaryErr) {
       const primaryMsg = primaryErr instanceof Error ? `${primaryErr.name} ${primaryErr.message}` : '';
-      if (/503|UNAVAILABLE|high demand|overloaded|TimeoutError|AbortError|timed out/i.test(primaryMsg)) {
+      if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|high demand|overloaded|NOT_FOUND|404|TimeoutError|AbortError|timed out/i.test(primaryMsg)) {
         response = await callRenderModel('gemini-3.5-flash-lite');
       } else {
         throw primaryErr;
@@ -1057,10 +1057,14 @@ app.post('/api/ai-agent', async (req, res) => {
       : /503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)
       ? 503
       : 502;
+    console.error('[Render AI Agent]', status, sanitizeAiStr(rawMsg, 260));
+    const isQuotaZero = /limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
     return res.status(status).json({
       error:
         status === 429
-          ? 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
+          ? isQuotaZero
+            ? 'La cuota de tu GEMINI_API_KEY en Google AI Studio está agotada o en 0. Genera una clave nueva o revisa tu proyecto en aistudio.google.com/apikey.'
+            : 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
           : status === 503
           ? 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.'
           : status === 403
@@ -1231,7 +1235,7 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       response = await callEco('gemini-4-hydrogen', 14000);
     } catch (primaryErr) {
       const msg = primaryErr instanceof Error ? `${primaryErr.name} ${primaryErr.message}` : '';
-      if (/503|UNAVAILABLE|high demand|overloaded|TimeoutError|AbortError|timed out/i.test(msg)) {
+      if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|high demand|overloaded|NOT_FOUND|404|TimeoutError|AbortError|timed out/i.test(msg)) {
         response = await callEco('gemini-3.5-flash-lite');
       } else {
         throw primaryErr;
@@ -1337,10 +1341,14 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       : /503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)
       ? 503
       : 502;
+    console.error('[Render AI Ecosystem]', status, sanitizeAiStr(rawMsg, 260));
+    const isQuotaZero = /limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
     return res.status(status).json({
       error:
         status === 429
-          ? 'Límite temporal de consultas alcanzado. Intenta en unos segundos.'
+          ? isQuotaZero
+            ? 'La cuota de tu GEMINI_API_KEY en Google AI Studio está agotada o en 0. Genera una clave nueva o revisa tu proyecto en aistudio.google.com/apikey.'
+            : 'Límite temporal de consultas alcanzado. Intenta en unos segundos.'
           : status === 503
           ? 'El servicio de IA está con alta demanda. Intenta de nuevo en unos segundos.'
           : status === 403
