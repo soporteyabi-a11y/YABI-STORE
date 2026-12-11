@@ -18,28 +18,28 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        value: "YA'BI Store <notificaciones@yabistore.co>"
-      - key: WOMPI_INTEGRITY_SECRET
-        sync: false
-      - key: WOMPI_EVENTS_SECRET
-        sync: false
-      - key: WOMPI_PRIVATE_KEY
-        sync: false
-      - key: WOMPI_ALLOW_SANDBOX
-        value: 'false'
-      - key: WOMPI_TEST_INTEGRITY_SECRET
-        sync: false
-      - key: WOMPI_TEST_EVENTS_SECRET
-        sync: false
-      - key: WOMPI_TEST_PRIVATE_KEY
-        sync: false
       - key: CRON_SECRET
-        sync: false
+        generateValue: true
       - key: ALLOW_LOCAL_OPERATOR
         value: 'false'
+      - key: RESEND_API_KEY
+        value: ''
+      - key: EMAIL_FROM
+        value: "YA'BI Store <notificaciones@yabistore.co>"
+      - key: WOMPI_ALLOW_SANDBOX
+        value: 'false'
+      - key: WOMPI_INTEGRITY_SECRET
+        value: ''
+      - key: WOMPI_EVENTS_SECRET
+        value: ''
+      - key: WOMPI_PRIVATE_KEY
+        value: ''
+      - key: WOMPI_TEST_INTEGRITY_SECRET
+        value: ''
+      - key: WOMPI_TEST_EVENTS_SECRET
+        value: ''
+      - key: WOMPI_TEST_PRIVATE_KEY
+        value: ''
 
   - type: web
     name: yabi-store-web

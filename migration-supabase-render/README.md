@@ -26,23 +26,22 @@ En el panel de Render (`yabi-store-api` -> **Settings**):
 - **Start Command:** `npm start`
 - **Health Check Path:** `/health`
 
-En **Environment -> Environment Variables** agrega:
+En **Environment -> Environment Variables** agrega **solo las obligatorias** (las de Wompi y Resend son **opcionales** y puedes dejarlas sin crear o vacías hasta que las necesites):
 
-| Variable | Para qué fase / módulo | Valor ejemplo |
+### Obligatorias (Base de datos + Seguridad + Agentes IA)
+| Variable | Dónde la consigues | Valor ejemplo |
 |---|---|---|
-| `NODE_VERSION` | Node 22 en Render | `22` |
-| `SUPABASE_URL` | Base de datos y Auth | `https://TU_PROYECTO.supabase.co` |
-| `SUPABASE_SERVICE_ROLE_KEY` | Validación de sesiones, Wompi y Cron | Llave `service_role` de Supabase |
-| `ALLOWED_ORIGIN` | Seguridad CORS (qué webs pueden llamar la API) | `https://yabi-store-web.onrender.com` |
-| `GEMINI_API_KEY` | Asistente tienda + 7 Agentes IA | Tu API Key de Google AI Studio |
-| `WOMPI_INTEGRITY_SECRET` | Firma SHA-256 de pagos Wompi | Secreto de integridad producción |
-| `WOMPI_EVENTS_SECRET` | Verificación de webhook Wompi | Secreto de eventos producción |
-| `WOMPI_PRIVATE_KEY` | Verificación automática al volver del pago | Llave `prv_prod_...` de Wompi |
-| `WOMPI_ALLOW_SANDBOX` | Pruebas Wompi (dejar `false` en producción) | `false` |
-| `RESEND_API_KEY` | Correos reales de recibos y soporte | `re_...` de Resend |
-| `EMAIL_FROM` | Remitente verificado en Resend | `YA'BI Store <notificaciones@tudominio.com>` |
-| `CRON_SECRET` | Protección de tareas automáticas IA | Texto largo aleatorio |
-| `ALLOW_LOCAL_OPERATOR` | Seguridad (siempre `false` en producción) | `false` |
+| `NODE_VERSION` | Fija versión Node 22 en Render | `22` |
+| `SUPABASE_URL` | Supabase -> **Project Settings -> Data API** | `https://TU_PROYECTO.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase -> **Project Settings -> API Keys** (`service_role` / secret) | `eyJ...` o `sb_secret_...` |
+| `ALLOWED_ORIGIN` | La URL exacta de tu frontend web en Render | `https://yabi-store-web.onrender.com` |
+| `GEMINI_API_KEY` | **Google AI Studio (`aistudio.google.com/apikey`)**: cualquier clave activa sirve, o crea una nueva llamada `YABI-Store-Render` para no confundirte | `AIzaSy...` |
+| `CRON_SECRET` | Invéntate una contraseña larga cualquiera (o usa la generada por Render) | texto aleatorio |
+| `ALLOW_LOCAL_OPERATOR` | Seguridad en producción | `false` |
+
+### Opcionales (puedes dejarlas vacías por ahora)
+- **Pagos Wompi:** si aún no usas Wompi, no agregues `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET` ni `WOMPI_PRIVATE_KEY` (y deja vacío el campo de llave Wompi en Configuración). La tienda seguirá cobrando con **Nequi, Bre-B, Transferencia, Pago contra entrega o link externo**.
+- **Correos reales (`RESEND_API_KEY`, `EMAIL_FROM`):** si aún no conectas Resend, déjalas vacías; los envíos se seguirán guardando en la bitácora sin errores.
 
 > Nota sobre `ALLOWED_ORIGIN`: coloca la URL exacta donde se abre la app (sin ruta ni parámetros), por ejemplo `https://yabi-store-web.onrender.com`. Si quieres permitir más de una (por ejemplo dominio propio + Render), sepáralas con coma: `https://yabi-store-web.onrender.com,https://mitienda.com`. Nunca uses la URL de `aistudio.google.com/apps/...`.
 
