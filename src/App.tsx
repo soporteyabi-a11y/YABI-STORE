@@ -106,9 +106,13 @@ import {
   commitSaleCloud,
   createEmployeeCloud,
   deleteBannerCloud,
+  deleteCustomerCloud,
   deleteEmployeeCloud,
   deleteProductCloud,
+  deletePurchaseCloud,
   deleteReviewCloud,
+  deleteSaleCloud,
+  deleteSupplierCloud,
   flushOfflineQueueCloud,
   getOfflineQueueCountAsync,
   hydrateEmpresaFromIndexedDb,
@@ -138,16 +142,17 @@ import {
   type SaleStockDelta,
 } from './services/yabiDb';
 import {
-  DEV_PREVIEW_BANNERS,
-  DEV_PREVIEW_CUSTOMERS,
-  DEV_PREVIEW_EMPRESA,
-  DEV_PREVIEW_PRODUCTS,
-  DEV_PREVIEW_PURCHASES,
-  DEV_PREVIEW_REVIEWS,
-  DEV_PREVIEW_SALES,
-  DEV_PREVIEW_SUPPLIERS,
-  DEV_PREVIEW_TICKETS,
-} from './data/devPreviewSeed';
+  DEMO_EMAIL_IDS,
+  isDemoBanner,
+  isDemoCustomer,
+  isDemoProduct,
+  isDemoPurchase,
+  isDemoReview,
+  isDemoSale,
+  isDemoSupplier,
+  isDemoTicket,
+  stripDemoFromEmpresaConfig,
+} from './data/demoSeed';
 import type {
   AiPendingAction,
   AppTab,
@@ -302,7 +307,9 @@ export default function App() {
     () => urlIntent.empresaParam || localStore.getActiveEmpresaId()
   );
   const [empresa, setEmpresa] = useState<EmpresaConfig>(() =>
-    localStore.getEmpresa(urlIntent.empresaParam || localStore.getActiveEmpresaId())
+    stripDemoFromEmpresaConfig(
+      localStore.getEmpresa(urlIntent.empresaParam || localStore.getActiveEmpresaId())
+    ).empresa
   );
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [unlinkedAccount, setUnlinkedAccount] = useState(false);
@@ -312,33 +319,38 @@ export default function App() {
   );
   const [loading, setLoading] = useState<boolean>(false);
 
-  const [products, setProducts] = useState<Product[]>(() => localStore.getProducts());
+  const [products, setProducts] = useState<Product[]>(() =>
+    localStore.getProducts().filter((p) => !isDemoProduct(p))
+  );
   const [customers, setCustomers] = useState<Customer[]>(() =>
-    !urlIntent.isAdminPanel ? [] : localStore.getCustomers()
+    !urlIntent.isAdminPanel ? [] : localStore.getCustomers().filter((c) => !isDemoCustomer(c))
   );
   const [suppliers, setSuppliers] = useState<Supplier[]>(() =>
-    !urlIntent.isAdminPanel ? [] : localStore.getSuppliers()
+    !urlIntent.isAdminPanel ? [] : localStore.getSuppliers().filter((s) => !isDemoSupplier(s))
   );
   const [purchases, setPurchases] = useState<Purchase[]>(() =>
-    !urlIntent.isAdminPanel ? [] : localStore.getPurchases()
+    !urlIntent.isAdminPanel ? [] : localStore.getPurchases().filter((p) => !isDemoPurchase(p))
   );
-  const [banners, setBanners] = useState<StoreBanner[]>(() => localStore.getBanners());
+  const [banners, setBanners] = useState<StoreBanner[]>(() =>
+    localStore.getBanners().filter((b) => !isDemoBanner(b))
+  );
   const [employees, setEmployees] = useState<UserProfile[]>(() =>
     !urlIntent.isAdminPanel ? [] : localStore.getEmployees()
   );
   const [sales, setSales] = useState<Sale[]>(() =>
-    !urlIntent.isAdminPanel ? [] : localStore.getSales()
+    !urlIntent.isAdminPanel ? [] : localStore.getSales().filter((s) => !isDemoSale(s))
   );
   const [tickets, setTickets] = useState<SupportTicket[]>(() =>
-    !urlIntent.isAdminPanel ? [] : localStore.getTickets()
+    !urlIntent.isAdminPanel ? [] : localStore.getTickets().filter((t) => !isDemoTicket(t))
   );
-  const [reviews, setReviews] = useState<StoreReview[]>(() =>
-    !urlIntent.isAdminPanel
-      ? localStore.getReviews().filter((r) => r.estado === 'Aprobada')
-      : localStore.getReviews()
-  );
+  const [reviews, setReviews] = useState<StoreReview[]>(() => {
+    const clean = localStore.getReviews().filter((r) => !isDemoReview(r));
+    return !urlIntent.isAdminPanel ? clean.filter((r) => r.estado === 'Aprobada') : clean;
+  });
   const [emails, setEmails] = useState<EmailLog[]>(() =>
-    !urlIntent.isAdminPanel ? [] : localStore.getEmails()
+    !urlIntent.isAdminPanel
+      ? []
+      : localStore.getEmails().filter((m) => !DEMO_EMAIL_IDS.includes(m.id))
   );
   const [wishlist, setWishlist] = useState<string[]>(() => localStore.getWishlist());
 
@@ -365,6 +377,7 @@ export default function App() {
   const seenSalesScopeRef = useRef<string | null>(null);
   const seenSaleIdsRef = useRef<Set<string>>(new Set());
   const isFlushingOfflineRef = useRef(false);
+  const autoCloudPurgedRef = useRef<Set<string>>(new Set());
   const salesRef = useRef<Sale[]>(sales);
   const notifMenuRef = useRef<HTMLDivElement>(null);
   const empresaMenuRef = useRef<HTMLDivElement>(null);
@@ -773,49 +786,22 @@ export default function App() {
 
     const hideSensitiveLocalCache = !userProfile && (publicStoreMode || isSupabaseConfigured);
 
-    let seededDevPreview = false;
     try {
-      if (isSupabaseConfigured) {
-        const purgeFlagKey = `yabi_demo_purged_v1_${activeEmpresaId}`;
-        if (!localStorage.getItem(purgeFlagKey)) {
-          localStore.purgeDemoLocalData(activeEmpresaId);
-          localStorage.setItem(purgeFlagKey, '1');
-        }
-      } else if (
-        activeEmpresaId === 'EMP001' &&
-        localStorage.getItem('yabi_dev_wiped_EMP001') !== '1' &&
-        localStore.getProducts('EMP001').length === 0
-      ) {
-        const currentEmp = localStore.getEmpresa('EMP001');
-        const seededEmp: EmpresaConfig = {
-          ...DEV_PREVIEW_EMPRESA,
-          ...currentEmp,
-          ciudad: currentEmp.ciudad || DEV_PREVIEW_EMPRESA.ciudad,
-          direccion: currentEmp.direccion || DEV_PREVIEW_EMPRESA.direccion,
-          telefono: currentEmp.telefono || DEV_PREVIEW_EMPRESA.telefono,
-          whatsapp: currentEmp.whatsapp || DEV_PREVIEW_EMPRESA.whatsapp,
-          shippingConfig: currentEmp.shippingConfig || DEV_PREVIEW_EMPRESA.shippingConfig,
-        };
-        localStore.saveEmpresa(seededEmp);
-        localStore.saveProducts(DEV_PREVIEW_PRODUCTS, 'EMP001');
-        localStore.saveBanners(DEV_PREVIEW_BANNERS, 'EMP001');
-        localStore.saveCustomers(DEV_PREVIEW_CUSTOMERS, 'EMP001');
-        localStore.saveSuppliers(DEV_PREVIEW_SUPPLIERS, 'EMP001');
-        localStore.savePurchases(DEV_PREVIEW_PURCHASES, 'EMP001');
-        localStore.saveSales(DEV_PREVIEW_SALES, 'EMP001');
-        localStore.saveReviews(DEV_PREVIEW_REVIEWS, 'EMP001');
-        localStore.saveTickets(DEV_PREVIEW_TICKETS, 'EMP001');
-        seededDevPreview = true;
+      const purgeFlagKey = `yabi_demo_purged_v3_${activeEmpresaId}`;
+      if (!localStorage.getItem(purgeFlagKey)) {
+        localStore.purgeDemoLocalData(activeEmpresaId);
+        localStorage.setItem(purgeFlagKey, '1');
       }
     } catch {
       // ignore
     }
 
     // Hydrate synchronous fallback first, then upgrade from IndexedDB (supports >5MB catalogs & offline queue)
-    setEmpresa(localStore.getEmpresa(activeEmpresaId));
-    setProducts(localStore.getProducts(activeEmpresaId));
-    setBanners(localStore.getBanners(activeEmpresaId));
-    setWishlist(localStore.getWishlist(activeEmpresaId));
+    const cleanLocal = localStore.purgeDemoLocalData(activeEmpresaId);
+    setEmpresa(cleanLocal.empresa);
+    setProducts(cleanLocal.products);
+    setBanners(cleanLocal.banners);
+    setWishlist(cleanLocal.wishlist);
     if (hideSensitiveLocalCache) {
       setCustomers([]);
       setSuppliers([]);
@@ -823,17 +809,17 @@ export default function App() {
       setEmployees([]);
       setSales([]);
       setTickets([]);
-      setReviews(localStore.getReviews(activeEmpresaId).filter((r) => r.estado === 'Aprobada'));
+      setReviews(cleanLocal.reviews.filter((r) => r.estado === 'Aprobada'));
       setEmails([]);
     } else {
-      setCustomers(localStore.getCustomers(activeEmpresaId));
-      setSuppliers(localStore.getSuppliers(activeEmpresaId));
-      setPurchases(localStore.getPurchases(activeEmpresaId));
-      setEmployees(localStore.getEmployees(activeEmpresaId));
-      setSales(localStore.getSales(activeEmpresaId));
-      setTickets(localStore.getTickets(activeEmpresaId));
-      setReviews(localStore.getReviews(activeEmpresaId));
-      setEmails(localStore.getEmails(activeEmpresaId));
+      setCustomers(cleanLocal.customers);
+      setSuppliers(cleanLocal.suppliers);
+      setPurchases(cleanLocal.purchases);
+      setEmployees(cleanLocal.employees);
+      setSales(cleanLocal.sales);
+      setTickets(cleanLocal.tickets);
+      setReviews(cleanLocal.reviews);
+      setEmails(cleanLocal.emails);
     }
 
     (async () => {
@@ -844,26 +830,29 @@ export default function App() {
       ]);
       if (disposed) return;
       setPendingSyncCount(qCount);
-      if (!seededDevPreview && idbSnap && (!userProfile || !isOnline)) {
-        if (idbSnap.empresa) setEmpresa(idbSnap.empresa);
-        if (idbSnap.products) setProducts(idbSnap.products);
-        if (idbSnap.banners) setBanners(idbSnap.banners);
+      if (idbSnap && (!userProfile || !isOnline)) {
+        if (idbSnap.empresa) setEmpresa(stripDemoFromEmpresaConfig(idbSnap.empresa).empresa);
+        if (idbSnap.products) setProducts(idbSnap.products.filter((p) => !isDemoProduct(p)));
+        if (idbSnap.banners) setBanners(idbSnap.banners.filter((b) => !isDemoBanner(b)));
         if (idbSnap.wishlist) setWishlist(idbSnap.wishlist);
         if (idbSnap.reviews) {
+          const cleanReviews = idbSnap.reviews.filter((r) => !isDemoReview(r));
           setReviews(
             hideSensitiveLocalCache
-              ? idbSnap.reviews.filter((r) => r.estado === 'Aprobada')
-              : idbSnap.reviews
+              ? cleanReviews.filter((r) => r.estado === 'Aprobada')
+              : cleanReviews
           );
         }
         if (!hideSensitiveLocalCache) {
-          if (idbSnap.customers) setCustomers(idbSnap.customers);
-          if (idbSnap.suppliers) setSuppliers(idbSnap.suppliers);
-          if (idbSnap.purchases) setPurchases(idbSnap.purchases);
+          if (idbSnap.customers) setCustomers(idbSnap.customers.filter((c) => !isDemoCustomer(c)));
+          if (idbSnap.suppliers) setSuppliers(idbSnap.suppliers.filter((s) => !isDemoSupplier(s)));
+          if (idbSnap.purchases) setPurchases(idbSnap.purchases.filter((p) => !isDemoPurchase(p)));
           if (idbSnap.employees) setEmployees(idbSnap.employees);
-          if (idbSnap.sales) setSales(idbSnap.sales);
-          if (idbSnap.tickets) setTickets(idbSnap.tickets);
-          if (idbSnap.emails) setEmails(idbSnap.emails);
+          if (idbSnap.sales) setSales(idbSnap.sales.filter((s) => !isDemoSale(s)));
+          if (idbSnap.tickets) setTickets(idbSnap.tickets.filter((t) => !isDemoTicket(t)));
+          if (idbSnap.emails) {
+            setEmails(idbSnap.emails.filter((m) => !DEMO_EMAIL_IDS.includes(m.id)));
+          }
         }
       }
     })();
@@ -877,31 +866,37 @@ export default function App() {
             if (disposed) return;
             if (pub.empresa) {
               setPublicStoreUnavailable(false);
-              setEmpresa(pub.empresa);
-              localStore.saveEmpresa(pub.empresa);
+              const cleanEmp = stripDemoFromEmpresaConfig(pub.empresa).empresa;
+              setEmpresa(cleanEmp);
+              localStore.saveEmpresa(cleanEmp);
               if (pub.hasCloudProducts) {
                 const pendingProds = localStore
                   .getOfflineQueue()
                   .filter(
                     (op): op is Extract<typeof op, {type: 'saveProduct'}> =>
-                      op.type === 'saveProduct' && op.empresaId === activeEmpresaId
+                      op.type === 'saveProduct' &&
+                      op.empresaId === activeEmpresaId &&
+                      !isDemoProduct(op.product)
                   )
                   .map((op) => op.product);
-                const cloudIds = new Set(pub.products.map((p) => p.id));
+                const cloudProds = pub.products.filter((p) => !isDemoProduct(p));
+                const cloudIds = new Set(cloudProds.map((p) => p.id));
                 const mergedProducts = [
                   ...pendingProds.filter((p) => !cloudIds.has(p.id)),
-                  ...pub.products,
+                  ...cloudProds,
                 ];
                 setProducts(mergedProducts);
                 localStore.saveProducts(mergedProducts, activeEmpresaId);
               }
               if (pub.hasCloudBanners) {
-                setBanners(pub.banners);
-                localStore.saveBanners(pub.banners, activeEmpresaId);
+                const cleanBanners = pub.banners.filter((b) => !isDemoBanner(b));
+                setBanners(cleanBanners);
+                localStore.saveBanners(cleanBanners, activeEmpresaId);
               }
               if (pub.hasCloudReviews) {
-                setReviews(pub.reviews);
-                localStore.saveReviews(pub.reviews, activeEmpresaId);
+                const cleanRevs = pub.reviews.filter((r) => !isDemoReview(r));
+                setReviews(cleanRevs);
+                localStore.saveReviews(cleanRevs, activeEmpresaId);
               }
               setDataSource('cloud');
             } else if (activeEmpresaId !== 'EMP001') {
@@ -935,40 +930,76 @@ export default function App() {
     }
 
     const isSuper = userProfile.rol === 'superadmin';
+    const isAdmin = isSuper || userProfile.rol === 'admin';
+    const cloudPurgeKey = `yabi_cloud_demo_purged_v3_${activeEmpresaId}`;
+    if (
+      isAdmin &&
+      !unlinkedAccount &&
+      isOnline &&
+      !autoCloudPurgedRef.current.has(activeEmpresaId) &&
+      localStorage.getItem(cloudPurgeKey) !== '1'
+    ) {
+      autoCloudPurgedRef.current.add(activeEmpresaId);
+      purgeDemoDataCloud(activeEmpresaId)
+        .then((purgedCount) => {
+          if (disposed) return;
+          try {
+            localStorage.setItem(cloudPurgeKey, '1');
+          } catch {
+            // ignore
+          }
+          if (purgedCount > 0) {
+            localStore.purgeDemoLocalData(activeEmpresaId);
+          }
+        })
+        .catch(() => {
+          autoCloudPurgedRef.current.delete(activeEmpresaId);
+        });
+    }
+
     const unsubCloud = subscribeEmpresaRealtime(activeEmpresaId, isSuper, {
       onEmpresa: (e) => {
-        localStore.saveEmpresa(e);
-        setEmpresa(e);
+        const cleanEmp = stripDemoFromEmpresaConfig(e).empresa;
+        localStore.saveEmpresa(cleanEmp);
+        setEmpresa(cleanEmp);
         setEmpresas((prev) =>
-          prev.some((x) => x.id === e.id) ? prev.map((x) => (x.id === e.id ? e : x)) : [...prev, e]
+          prev.some((x) => x.id === cleanEmp.id)
+            ? prev.map((x) => (x.id === cleanEmp.id ? cleanEmp : x))
+            : [...prev, cleanEmp]
         );
       },
       onProducts: (list) => {
-        localStore.saveProducts(list, activeEmpresaId);
-        setProducts(list);
+        const clean = list.filter((p) => !isDemoProduct(p));
+        localStore.saveProducts(clean, activeEmpresaId);
+        setProducts(clean);
       },
       onCustomers: (list) => {
-        localStore.saveCustomers(list, activeEmpresaId);
-        setCustomers(list);
+        const clean = list.filter((c) => !isDemoCustomer(c));
+        localStore.saveCustomers(clean, activeEmpresaId);
+        setCustomers(clean);
       },
       onSuppliers: (list) => {
-        localStore.saveSuppliers(list, activeEmpresaId);
-        setSuppliers(list);
+        const clean = list.filter((s) => !isDemoSupplier(s));
+        localStore.saveSuppliers(clean, activeEmpresaId);
+        setSuppliers(clean);
       },
       onPurchases: (list) => {
-        localStore.savePurchases(list, activeEmpresaId);
-        setPurchases(list);
+        const clean = list.filter((p) => !isDemoPurchase(p));
+        localStore.savePurchases(clean, activeEmpresaId);
+        setPurchases(clean);
       },
       onBanners: (list) => {
-        localStore.saveBanners(list, activeEmpresaId);
-        setBanners(list);
+        const clean = list.filter((b) => !isDemoBanner(b));
+        localStore.saveBanners(clean, activeEmpresaId);
+        setBanners(clean);
       },
       onSales: (list) => {
-        const cloudIds = new Set(list.map((s) => s.id));
+        const cleanCloudSales = list.filter((s) => !isDemoSale(s));
+        const cloudIds = new Set(cleanCloudSales.map((s) => s.id));
         const localPending = localStore
           .getSales(activeEmpresaId)
-          .filter((s) => s.pendingSync && !cloudIds.has(s.id));
-        const merged = localPending.length > 0 ? [...localPending, ...list] : list;
+          .filter((s) => s.pendingSync && !cloudIds.has(s.id) && !isDemoSale(s));
+        const merged = localPending.length > 0 ? [...localPending, ...cleanCloudSales] : cleanCloudSales;
 
         const scopeKey = `${userProfile.uid}:${activeEmpresaId}`;
         if (seenSalesScopeRef.current !== scopeKey) {
@@ -993,12 +1024,14 @@ export default function App() {
         setEmployees(list);
       },
       onTickets: (list) => {
-        localStore.saveTickets(list, activeEmpresaId);
-        setTickets(list);
+        const clean = list.filter((t) => !isDemoTicket(t));
+        localStore.saveTickets(clean, activeEmpresaId);
+        setTickets(clean);
       },
       onReviews: (list) => {
-        localStore.saveReviews(list, activeEmpresaId);
-        setReviews(list);
+        const clean = list.filter((r) => !isDemoReview(r));
+        localStore.saveReviews(clean, activeEmpresaId);
+        setReviews(clean);
       },
       onSyncStatus: (connected) => {
         setDataSource(connected ? 'cloud' : 'local');
@@ -1013,7 +1046,7 @@ export default function App() {
       clearTimeout(safetyTimer);
       unsubCloud();
     };
-  }, [userProfile, activeEmpresaId, isOnline]);
+  }, [userProfile, activeEmpresaId, isOnline, unlinkedAccount]);
 
   // Reintento automático de operaciones y ventas guardadas offline al recuperar conexión y sesión
   useEffect(() => {
@@ -1724,14 +1757,22 @@ export default function App() {
   };
 
   const handleDeleteProduct = async (productId: string) => {
+    const prevSnapshot = products;
     const next = products.filter((p) => p.id !== productId);
     setProducts(next);
     localStore.saveProducts(next, empresa.id);
     if (userProfile) {
-      if (isOnline) {
+      if (isOnline && isSupabaseConfigured) {
         try {
           await deleteProductCloud(empresa.id, productId);
-        } catch {
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+            setProducts(prevSnapshot);
+            localStore.saveProducts(prevSnapshot, empresa.id);
+            notify(msg || 'No tienes permiso para eliminar este producto en Supabase.', 'error');
+            return;
+          }
           const queue = localStore.enqueueOfflineOp({
             id: genId('OP'),
             empresaId: empresa.id,
@@ -2054,6 +2095,158 @@ export default function App() {
     notify(exists ? 'Proveedor actualizado' : 'Proveedor guardado', 'success');
   };
 
+  const handleDeleteCustomer = async (customerId: string) => {
+    const prevSnapshot = customers;
+    const next = customers.filter((c) => c.id !== customerId);
+    setCustomers(next);
+    localStore.saveCustomers(next, empresa.id);
+    if (userProfile) {
+      if (isOnline && isSupabaseConfigured) {
+        try {
+          await deleteCustomerCloud(empresa.id, customerId);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+            setCustomers(prevSnapshot);
+            localStore.saveCustomers(prevSnapshot, empresa.id);
+            notify(msg || 'No tienes permiso para eliminar este cliente en Supabase.', 'error');
+            return;
+          }
+          const queue = localStore.enqueueOfflineOp({
+            id: genId('OP'),
+            empresaId: empresa.id,
+            type: 'deleteCustomer',
+            customerId,
+          });
+          setPendingSyncCount(queue.length);
+        }
+      } else {
+        const queue = localStore.enqueueOfflineOp({
+          id: genId('OP'),
+          empresaId: empresa.id,
+          type: 'deleteCustomer',
+          customerId,
+        });
+        setPendingSyncCount(queue.length);
+      }
+    }
+    notify('Cliente eliminado', 'info');
+  };
+
+  const handleDeleteSupplier = async (supplierId: string) => {
+    const prevSnapshot = suppliers;
+    const next = suppliers.filter((s) => s.id !== supplierId);
+    setSuppliers(next);
+    localStore.saveSuppliers(next, empresa.id);
+    if (userProfile) {
+      if (isOnline && isSupabaseConfigured) {
+        try {
+          await deleteSupplierCloud(empresa.id, supplierId);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+            setSuppliers(prevSnapshot);
+            localStore.saveSuppliers(prevSnapshot, empresa.id);
+            notify(msg || 'No tienes permiso para eliminar este proveedor en Supabase.', 'error');
+            return;
+          }
+          const queue = localStore.enqueueOfflineOp({
+            id: genId('OP'),
+            empresaId: empresa.id,
+            type: 'deleteSupplier',
+            supplierId,
+          });
+          setPendingSyncCount(queue.length);
+        }
+      } else {
+        const queue = localStore.enqueueOfflineOp({
+          id: genId('OP'),
+          empresaId: empresa.id,
+          type: 'deleteSupplier',
+          supplierId,
+        });
+        setPendingSyncCount(queue.length);
+      }
+    }
+    notify('Proveedor eliminado', 'info');
+  };
+
+  const handleDeletePurchase = async (purchaseId: string) => {
+    const prevSnapshot = purchases;
+    const next = purchases.filter((p) => p.id !== purchaseId);
+    setPurchases(next);
+    localStore.savePurchases(next, empresa.id);
+    if (userProfile) {
+      if (isOnline && isSupabaseConfigured) {
+        try {
+          await deletePurchaseCloud(empresa.id, purchaseId);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+            setPurchases(prevSnapshot);
+            localStore.savePurchases(prevSnapshot, empresa.id);
+            notify(msg || 'No tienes permiso para eliminar esta compra en Supabase.', 'error');
+            return;
+          }
+          const queue = localStore.enqueueOfflineOp({
+            id: genId('OP'),
+            empresaId: empresa.id,
+            type: 'deletePurchase',
+            purchaseId,
+          });
+          setPendingSyncCount(queue.length);
+        }
+      } else {
+        const queue = localStore.enqueueOfflineOp({
+          id: genId('OP'),
+          empresaId: empresa.id,
+          type: 'deletePurchase',
+          purchaseId,
+        });
+        setPendingSyncCount(queue.length);
+      }
+    }
+    notify('Orden de compra eliminada', 'info');
+  };
+
+  const handleDeleteSale = async (saleId: string) => {
+    const prevSnapshot = sales;
+    const next = sales.filter((s) => s.id !== saleId);
+    setSales(next);
+    localStore.saveSales(next, empresa.id);
+    if (userProfile) {
+      if (isOnline && isSupabaseConfigured) {
+        try {
+          await deleteSaleCloud(empresa.id, saleId);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+            setSales(prevSnapshot);
+            localStore.saveSales(prevSnapshot, empresa.id);
+            notify(msg || 'No tienes permiso para eliminar esta venta en Supabase.', 'error');
+            return;
+          }
+          const queue = localStore.enqueueOfflineOp({
+            id: genId('OP'),
+            empresaId: empresa.id,
+            type: 'deleteSale',
+            saleId,
+          });
+          setPendingSyncCount(queue.length);
+        }
+      } else {
+        const queue = localStore.enqueueOfflineOp({
+          id: genId('OP'),
+          empresaId: empresa.id,
+          type: 'deleteSale',
+          saleId,
+        });
+        setPendingSyncCount(queue.length);
+      }
+    }
+    notify('Venta eliminada', 'info');
+  };
+
   const handleCreateEmployee = async (payload: {
     nombre: string;
     email: string;
@@ -2187,6 +2380,7 @@ export default function App() {
         await purgeDemoDataCloud(empresa.id);
       }
       const cleaned = localStore.purgeDemoLocalData(empresa.id);
+      setEmpresa(cleaned.empresa);
       setProducts(cleaned.products);
       setBanners(cleaned.banners);
       setCustomers(cleaned.customers);
@@ -2195,9 +2389,16 @@ export default function App() {
       setEmployees(cleaned.employees);
       setSales(cleaned.sales);
       setTickets(cleaned.tickets);
+      setReviews(cleaned.reviews);
       setEmails(cleaned.emails);
       setWishlist(cleaned.wishlist);
-      notify('Datos de demostración eliminados. Tu catálogo quedó limpio.', 'success');
+      try {
+        localStorage.setItem(`yabi_demo_purged_v3_${empresa.id}`, '1');
+        localStorage.setItem(`yabi_cloud_demo_purged_v3_${empresa.id}`, '1');
+      } catch {
+        // ignore
+      }
+      notify('Datos de demostración eliminados. Tu catálogo y reportes quedaron limpios.', 'success');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'No se pudieron limpiar los datos demo';
       notify(msg, 'error');
@@ -2541,14 +2742,22 @@ export default function App() {
   };
 
   const handleDeleteBanner = async (bannerId: string) => {
+    const prevSnapshot = banners;
     const next = banners.filter((b) => b.id !== bannerId);
     setBanners(next);
     localStore.saveBanners(next, empresa.id);
     if (userProfile) {
-      if (isOnline) {
+      if (isOnline && isSupabaseConfigured) {
         try {
           await deleteBannerCloud(empresa.id, bannerId);
-        } catch {
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err || '');
+          if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+            setBanners(prevSnapshot);
+            localStore.saveBanners(prevSnapshot, empresa.id);
+            notify(msg || 'No tienes permiso para eliminar este banner en Supabase.', 'error');
+            return;
+          }
           const queue = localStore.enqueueOfflineOp({
             id: genId('OP'),
             empresaId: empresa.id,
@@ -2707,13 +2916,21 @@ export default function App() {
   };
 
   const handleDeleteReview = async (reviewId: string) => {
+    const prevSnapshot = reviews;
     const next = reviews.filter((r) => r.id !== reviewId);
     setReviews(next);
     localStore.saveReviews(next, empresa.id);
     if (userProfile && isSupabaseConfigured && isOnline) {
       try {
         await deleteReviewCloud(empresa.id, reviewId);
-      } catch {
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err || '');
+        if (/rechaz[óo] eliminar|row-level security|permission|rls|not authorized|401|403|jwt|policy/i.test(msg)) {
+          setReviews(prevSnapshot);
+          localStore.saveReviews(prevSnapshot, empresa.id);
+          notify(msg || 'No tienes permiso para eliminar esta reseña en Supabase.', 'error');
+          return;
+        }
         const queue = localStore.enqueueOfflineOp({
           id: genId('OP'),
           empresaId: empresa.id,
@@ -2837,6 +3054,7 @@ export default function App() {
 
   const isOwnerOperator =
     (!isSupabaseConfigured && !userProfile) || userProfile?.rol === 'superadmin';
+  const isAdminOperator = isOwnerOperator || userProfile?.rol === 'admin';
   const activeSubEval = useMemo(
     () =>
       evaluateSubscriptionStatus(empresa, {
@@ -3682,6 +3900,8 @@ export default function App() {
                   suppliers={suppliers}
                   onSaveCustomer={handleSaveCustomer}
                   onSaveSupplier={handleSaveSupplier}
+                  onDeleteCustomer={isAdminOperator ? handleDeleteCustomer : undefined}
+                  onDeleteSupplier={isAdminOperator ? handleDeleteSupplier : undefined}
                 />
               )}
               {activeTab === 'inventory' && (
@@ -3709,6 +3929,7 @@ export default function App() {
                 <SalesView
                   sales={sales}
                   onUpdateSale={handleUpdateSale}
+                  onDeleteSale={isAdminOperator ? handleDeleteSale : undefined}
                   onInspectSale={(s) => {
                     setReceiptCash(undefined);
                     setReceiptSale(s);
@@ -3722,6 +3943,7 @@ export default function App() {
                   suppliers={suppliers}
                   onCreatePurchase={handleCreatePurchase}
                   onReceivePurchase={handleReceivePurchase}
+                  onDeletePurchase={isAdminOperator ? handleDeletePurchase : undefined}
                 />
               )}
               {activeTab === 'pos' && (

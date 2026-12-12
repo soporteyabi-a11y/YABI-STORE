@@ -19,9 +19,13 @@ import {
   commitSaleSupabase,
   createEmployeeSupabase,
   deleteBannerSupabase,
+  deleteCustomerSupabase,
   deleteEmployeeSupabase,
   deleteProductSupabase,
+  deletePurchaseSupabase,
   deleteReviewSupabase,
+  deleteSaleSupabase,
+  deleteSupplierSupabase,
   loadPublicStorefrontSupabase,
   loadUserContextSupabase,
   purgeDemoRecordsSupabase,
@@ -51,18 +55,19 @@ import {
 } from './supabaseDb';
 export type {ChangeSaleStatusResult, CouponValidationResult, SaleStockDelta};
 import {
-  DEMO_BANNER_IDS,
-  DEMO_BANNER_TITLES,
-  DEMO_CUSTOMER_IDS,
   DEMO_EMAIL_IDS,
   DEMO_EMPLOYEE_IDS,
   DEMO_EMPRESA,
   DEMO_PRODUCT_IDS,
-  DEMO_PRODUCT_NAMES,
-  DEMO_PURCHASE_IDS,
-  DEMO_SALE_IDS,
-  DEMO_SUPPLIER_IDS,
-  DEMO_TICKET_IDS,
+  isDemoBanner,
+  isDemoCustomer,
+  isDemoProduct,
+  isDemoPurchase,
+  isDemoReview,
+  isDemoSale,
+  isDemoSupplier,
+  isDemoTicket,
+  stripDemoFromEmpresaConfig,
 } from '../data/demoSeed';
 
 export const activeBackend = 'supabase' as const;
@@ -285,15 +290,33 @@ export type OfflineQueueItem =
   | {id: string; empresaId: string; type: 'saveProduct'; product: Product}
   | {id: string; empresaId: string; type: 'deleteProduct'; productId: string}
   | {id: string; empresaId: string; type: 'saveCustomer'; customer: Customer}
+  | {id: string; empresaId: string; type: 'deleteCustomer'; customerId: string}
   | {id: string; empresaId: string; type: 'saveSupplier'; supplier: Supplier}
+  | {id: string; empresaId: string; type: 'deleteSupplier'; supplierId: string}
   | {id: string; empresaId: string; type: 'savePurchase'; purchase: Purchase}
+  | {id: string; empresaId: string; type: 'deletePurchase'; purchaseId: string}
   | {id: string; empresaId: string; type: 'receivePurchase'; purchaseId: string; productId: string; newStock: number}
   | {id: string; empresaId: string; type: 'saveBanner'; banner: StoreBanner}
   | {id: string; empresaId: string; type: 'deleteBanner'; bannerId: string}
   | {id: string; empresaId: string; type: 'saveTicket'; ticket: SupportTicket}
   | {id: string; empresaId: string; type: 'saveReview'; review: StoreReview}
   | {id: string; empresaId: string; type: 'deleteReview'; reviewId: string}
+  | {id: string; empresaId: string; type: 'deleteSale'; saleId: string}
   | {id: string; empresaId: string; type: 'saveEmpresa'; empresa: EmpresaConfig};
+
+function isDemoOfflineOp(op: OfflineQueueItem): boolean {
+  if (op.type === 'saveProduct') return isDemoProduct(op.product);
+  if (op.type === 'saveBanner') return isDemoBanner(op.banner);
+  if (op.type === 'saveCustomer') return isDemoCustomer(op.customer);
+  if (op.type === 'saveSupplier') return isDemoSupplier(op.supplier);
+  if (op.type === 'savePurchase') return isDemoPurchase(op.purchase);
+  if (op.type === 'saveSaleCommit' || op.type === 'saveSale' || op.type === 'changeSaleStatus') {
+    return isDemoSale(op.sale);
+  }
+  if (op.type === 'saveTicket') return isDemoTicket(op.ticket);
+  if (op.type === 'saveReview') return isDemoReview(op.review);
+  return false;
+}
 
 export async function initOfflinePersistence(): Promise<void> {
   await idbStore.migrateFromLocalStorage();
@@ -586,26 +609,17 @@ export const localStore = {
   },
   purgeDemoLocalData: (empresaId?: string) => {
     const id = empresaId || localStore.getActiveEmpresaId();
-    const cleanProducts = localStore
-      .getProducts(id)
-      .filter((p) => !DEMO_PRODUCT_IDS.includes(p.id) && !DEMO_PRODUCT_NAMES.includes(p.nombre));
-    const cleanBanners = localStore
-      .getBanners(id)
-      .filter((b) => !DEMO_BANNER_IDS.includes(b.id) && !DEMO_BANNER_TITLES.includes(b.titulo));
-    const cleanCustomers = localStore
-      .getCustomers(id)
-      .filter((c) => !DEMO_CUSTOMER_IDS.includes(c.id));
-    const cleanSuppliers = localStore
-      .getSuppliers(id)
-      .filter((s) => !DEMO_SUPPLIER_IDS.includes(s.id));
-    const cleanPurchases = localStore
-      .getPurchases(id)
-      .filter((p) => !DEMO_PURCHASE_IDS.includes(p.id));
+    const cleanProducts = localStore.getProducts(id).filter((p) => !isDemoProduct(p));
+    const cleanBanners = localStore.getBanners(id).filter((b) => !isDemoBanner(b));
+    const cleanCustomers = localStore.getCustomers(id).filter((c) => !isDemoCustomer(c));
+    const cleanSuppliers = localStore.getSuppliers(id).filter((s) => !isDemoSupplier(s));
+    const cleanPurchases = localStore.getPurchases(id).filter((p) => !isDemoPurchase(p));
     const cleanEmployees = localStore
       .getEmployees(id)
       .filter((e) => !DEMO_EMPLOYEE_IDS.includes(e.uid));
-    const cleanSales = localStore.getSales(id).filter((s) => !DEMO_SALE_IDS.includes(s.id));
-    const cleanTickets = localStore.getTickets(id).filter((t) => !DEMO_TICKET_IDS.includes(t.id));
+    const cleanSales = localStore.getSales(id).filter((s) => !isDemoSale(s));
+    const cleanTickets = localStore.getTickets(id).filter((t) => !isDemoTicket(t));
+    const cleanReviews = localStore.getReviews(id).filter((r) => !isDemoReview(r));
     const cleanEmails = localStore.getEmails(id).filter((m) => !DEMO_EMAIL_IDS.includes(m.id));
     const cleanWishlist = localStore
       .getWishlist(id)
@@ -619,21 +633,31 @@ export const localStore = {
     localStore.saveEmployees(cleanEmployees, id);
     localStore.saveSales(cleanSales, id);
     localStore.saveTickets(cleanTickets, id);
+    localStore.saveReviews(cleanReviews, id);
     localStore.saveEmails(cleanEmails, id);
     localStore.saveWishlist(cleanWishlist, id);
 
+    // Discard any pending offline operations that would re-upload demo records
+    const currentQueue = localStore.getOfflineQueue();
+    const cleanQueue = currentQueue.filter((op) => {
+      if (op.empresaId === id && isDemoOfflineOp(op)) {
+        void idbStore.removeOfflineOp(op.id);
+        return false;
+      }
+      return true;
+    });
+    if (cleanQueue.length !== currentQueue.length) {
+      localStore.saveOfflineQueue(cleanQueue);
+    }
+
     const curEmp = localStore.getEmpresa(id);
-    if (curEmp.nit === '901.482.310-4' || curEmp.direccion === 'Calle 10 # 43A-20') {
-      localStore.saveEmpresa({
-        ...curEmp,
-        nit: curEmp.nit === '901.482.310-4' ? undefined : curEmp.nit,
-        direccion: curEmp.direccion === 'Calle 10 # 43A-20' ? undefined : curEmp.direccion,
-        ciudad: curEmp.ciudad === 'Medellín, Antioquia' ? undefined : curEmp.ciudad,
-        telefono: curEmp.telefono === '+57 300 412 8890' ? undefined : curEmp.telefono,
-      });
+    const {empresa: cleanedEmp, changed} = stripDemoFromEmpresaConfig(curEmp);
+    if (changed) {
+      localStore.saveEmpresa(cleanedEmp);
     }
 
     return {
+      empresa: cleanedEmp,
       products: cleanProducts,
       banners: cleanBanners,
       customers: cleanCustomers,
@@ -642,6 +666,7 @@ export const localStore = {
       employees: cleanEmployees,
       sales: cleanSales,
       tickets: cleanTickets,
+      reviews: cleanReviews,
       emails: cleanEmails,
       wishlist: cleanWishlist,
     };
@@ -694,6 +719,10 @@ export async function flushOfflineQueueCloud(): Promise<FlushOfflineQueueResult>
   const remaining: OfflineQueueItem[] = [];
 
   for (const op of queue) {
+    if (isDemoOfflineOp(op)) {
+      await idbStore.removeOfflineOp(op.id);
+      continue;
+    }
     try {
       if (op.type === 'saveSaleCommit') {
         await commitSaleSupabase(
@@ -706,6 +735,8 @@ export async function flushOfflineQueueCloud(): Promise<FlushOfflineQueueResult>
       } else if (op.type === 'saveSale') {
         await saveSaleSupabase(op.empresaId, {...op.sale, pendingSync: false});
         syncedSaleIds.push(op.sale.id);
+      } else if (op.type === 'deleteSale') {
+        await deleteSaleSupabase(op.empresaId, op.saleId);
       } else if (op.type === 'changeSaleStatus') {
         await changeSaleStatusSupabase(
           op.empresaId,
@@ -722,10 +753,16 @@ export async function flushOfflineQueueCloud(): Promise<FlushOfflineQueueResult>
         await deleteProductSupabase(op.empresaId, op.productId);
       } else if (op.type === 'saveCustomer') {
         await saveCustomerSupabase(op.empresaId, op.customer);
+      } else if (op.type === 'deleteCustomer') {
+        await deleteCustomerSupabase(op.empresaId, op.customerId);
       } else if (op.type === 'saveSupplier') {
         await saveSupplierSupabase(op.empresaId, op.supplier);
+      } else if (op.type === 'deleteSupplier') {
+        await deleteSupplierSupabase(op.empresaId, op.supplierId);
       } else if (op.type === 'savePurchase') {
         await savePurchaseSupabase(op.empresaId, op.purchase);
+      } else if (op.type === 'deletePurchase') {
+        await deletePurchaseSupabase(op.empresaId, op.purchaseId);
       } else if (op.type === 'receivePurchase') {
         await receivePurchaseSupabase(op.empresaId, op.purchaseId, op.productId, op.newStock);
       } else if (op.type === 'saveBanner') {
@@ -844,9 +881,19 @@ export async function deleteProductCloud(empresaId: string, productId: string): 
   return deleteProductSupabase(empresaId, productId);
 }
 
+export async function deleteSaleCloud(empresaId: string, saleId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return deleteSaleSupabase(empresaId, saleId);
+}
+
 export async function saveCustomerCloud(empresaId: string, customer: Customer): Promise<void> {
   assertSupabaseConfigured();
   return saveCustomerSupabase(empresaId, customer);
+}
+
+export async function deleteCustomerCloud(empresaId: string, customerId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return deleteCustomerSupabase(empresaId, customerId);
 }
 
 export async function saveSupplierCloud(empresaId: string, supplier: Supplier): Promise<void> {
@@ -854,9 +901,19 @@ export async function saveSupplierCloud(empresaId: string, supplier: Supplier): 
   return saveSupplierSupabase(empresaId, supplier);
 }
 
+export async function deleteSupplierCloud(empresaId: string, supplierId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return deleteSupplierSupabase(empresaId, supplierId);
+}
+
 export async function savePurchaseCloud(empresaId: string, purchase: Purchase): Promise<void> {
   assertSupabaseConfigured();
   return savePurchaseSupabase(empresaId, purchase);
+}
+
+export async function deletePurchaseCloud(empresaId: string, purchaseId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return deletePurchaseSupabase(empresaId, purchaseId);
 }
 
 export async function receivePurchaseCloud(
@@ -937,7 +994,7 @@ export async function loadPublicStorefrontCloud(empresaId: string) {
   return loadPublicStorefrontSupabase(empresaId);
 }
 
-export async function purgeDemoDataCloud(empresaId: string): Promise<void> {
+export async function purgeDemoDataCloud(empresaId: string): Promise<number> {
   assertSupabaseConfigured();
   return purgeDemoRecordsSupabase(empresaId);
 }

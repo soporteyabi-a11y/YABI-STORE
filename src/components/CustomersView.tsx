@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Edit3, Plus, Search, X} from 'lucide-react';
+import {Edit3, Plus, Search, Trash2, X} from 'lucide-react';
 import type {Customer, Supplier} from '../types/yabi';
 import {formatCOP, genId} from '../utils/format';
 
@@ -9,6 +9,8 @@ interface CustomersViewProps {
   suppliers: Supplier[];
   onSaveCustomer: (customer: Customer) => Promise<void>;
   onSaveSupplier: (supplier: Supplier) => Promise<void>;
+  onDeleteCustomer?: (customerId: string) => Promise<void>;
+  onDeleteSupplier?: (supplierId: string) => Promise<void>;
 }
 
 export const CustomersView: React.FC<CustomersViewProps> = ({
@@ -17,6 +19,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   suppliers,
   onSaveCustomer,
   onSaveSupplier,
+  onDeleteCustomer,
+  onDeleteSupplier,
 }) => {
   const [segment, setSegment] = useState<'customers' | 'suppliers'>(defaultSegment);
 
@@ -28,6 +32,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [cNombre, setCNombre] = useState('');
   const [cEmail, setCEmail] = useState('');
@@ -221,6 +227,43 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
+                    {onDeleteCustomer &&
+                      (confirmDeleteId === `c:${c.id}` ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={deletingId === `c:${c.id}`}
+                            onClick={async () => {
+                              setDeletingId(`c:${c.id}`);
+                              try {
+                                await onDeleteCustomer(c.id);
+                                setConfirmDeleteId(null);
+                              } finally {
+                                setDeletingId(null);
+                              }
+                            }}
+                            className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                          >
+                            {deletingId === `c:${c.id}` ? '…' : 'Borrar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-500"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(`c:${c.id}`)}
+                          aria-label={`Eliminar ${c.nombre}`}
+                          className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:border-rose-500/40"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      ))}
                   </div>
                 </div>
               ))
@@ -264,6 +307,43 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
+                    {onDeleteSupplier &&
+                      (confirmDeleteId === `s:${s.id}` ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={deletingId === `s:${s.id}`}
+                            onClick={async () => {
+                              setDeletingId(`s:${s.id}`);
+                              try {
+                                await onDeleteSupplier(s.id);
+                                setConfirmDeleteId(null);
+                              } finally {
+                                setDeletingId(null);
+                              }
+                            }}
+                            className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                          >
+                            {deletingId === `s:${s.id}` ? '…' : 'Borrar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-500"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(`s:${s.id}`)}
+                          aria-label={`Eliminar ${s.empresa}`}
+                          className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:border-rose-500/40"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      ))}
                   </div>
                 </div>
               ))

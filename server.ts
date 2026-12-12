@@ -434,12 +434,12 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
       ? 503
       : 502;
     console.error('[AI Agent]', status, sanitizeText(rawMsg, 260));
-    const isQuotaZero = /limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
+    const isBillingOrQuota = /402|prepayment|credits are depleted|billing|limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
     return res.status(status).json({
       error:
         status === 429
-          ? isQuotaZero
-            ? 'La cuota de tu GEMINI_API_KEY en Google AI Studio está agotada o en 0. Genera una clave nueva o revisa tu proyecto en aistudio.google.com/apikey.'
+          ? isBillingOrQuota
+            ? 'Los créditos o cuota de tu proyecto en Google AI Studio se agotaron. Recarga saldo en ai.studio/projects o usa otra GEMINI_API_KEY con cuota activa.'
             : 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
           : status === 503
           ? 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.'
@@ -1273,12 +1273,12 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
       ? 503
       : 502;
     console.error('[AI Ecosystem]', status, sanitizeText(rawMsg, 260));
-    const isQuotaZero = /limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
+    const isBillingOrQuota = /402|prepayment|credits are depleted|billing|limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
     return res.status(status).json({
       error:
         status === 429
-          ? isQuotaZero
-            ? 'La cuota de tu GEMINI_API_KEY en Google AI Studio está agotada o en 0. Genera una clave nueva o revisa tu proyecto en aistudio.google.com/apikey.'
+          ? isBillingOrQuota
+            ? 'Los créditos o cuota de tu proyecto en Google AI Studio se agotaron. Recarga saldo en ai.studio/projects o usa otra GEMINI_API_KEY con cuota activa.'
             : 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
           : status === 503
           ? 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.'

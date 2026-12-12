@@ -1323,7 +1323,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           {openSections.limpieza && (
             <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Elimina los productos, banners y pedidos de ejemplo (como gorras, café o morral) tanto de Supabase como de este dispositivo sin borrar los datos de tu empresa ni tu sesión.
+                Elimina cualquier registro de demostración residual (productos, ventas, clientes, proveedores, compras, reseñas, banners o gastos demo) tanto de Supabase como de este dispositivo sin borrar los datos reales de tu empresa ni tu sesión.
               </p>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">

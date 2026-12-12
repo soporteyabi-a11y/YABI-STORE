@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {CheckCircle2, Clock, PackageCheck, Plus, Search, X} from 'lucide-react';
+import {CheckCircle2, Clock, PackageCheck, Plus, Search, Trash2, X} from 'lucide-react';
 import type {Product, Purchase, Supplier} from '../types/yabi';
 import {formatCOP, genId, todayISO} from '../utils/format';
 
@@ -9,6 +9,7 @@ interface PurchasesViewProps {
   suppliers: Supplier[];
   onCreatePurchase: (purchase: Purchase) => Promise<void>;
   onReceivePurchase: (purchase: Purchase) => Promise<void>;
+  onDeletePurchase?: (purchaseId: string) => Promise<void>;
 }
 
 export const PurchasesView: React.FC<PurchasesViewProps> = ({
@@ -17,6 +18,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   suppliers,
   onCreatePurchase,
   onReceivePurchase,
+  onDeletePurchase,
 }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'Pendiente' | 'Recibida'>('all');
@@ -29,6 +31,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const [notas, setNotas] = useState('');
   const [saving, setSaving] = useState(false);
   const [receivingId, setReceivingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const metrics = useMemo(() => {
     const pending = purchases.filter((p) => p.estado === 'Pendiente');
@@ -259,6 +263,44 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
                         {receivingId === c.id ? 'Recibiendo…' : 'Recibir stock'}
                       </button>
                     )}
+
+                    {onDeletePurchase &&
+                      (confirmDeleteId === c.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={deletingId === c.id}
+                            onClick={async () => {
+                              setDeletingId(c.id);
+                              try {
+                                await onDeletePurchase(c.id);
+                                setConfirmDeleteId(null);
+                              } finally {
+                                setDeletingId(null);
+                              }
+                            }}
+                            className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                          >
+                            {deletingId === c.id ? '…' : 'Borrar'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-500"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(c.id)}
+                          aria-label={`Eliminar orden ${c.orden}`}
+                          className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:border-rose-500/40"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      ))}
                   </div>
                 </div>
               );

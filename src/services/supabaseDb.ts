@@ -1,14 +1,14 @@
 import {
-  DEMO_BANNER_IDS,
-  DEMO_BANNER_TITLES,
-  DEMO_CUSTOMER_IDS,
   DEMO_EMPRESA,
-  DEMO_PRODUCT_IDS,
-  DEMO_PRODUCT_NAMES,
-  DEMO_PURCHASE_IDS,
-  DEMO_SALE_IDS,
-  DEMO_SUPPLIER_IDS,
-  DEMO_TICKET_IDS,
+  isDemoBanner,
+  isDemoCustomer,
+  isDemoProduct,
+  isDemoPurchase,
+  isDemoReview,
+  isDemoSale,
+  isDemoSupplier,
+  isDemoTicket,
+  stripDemoFromEmpresaConfig,
 } from '../data/demoSeed';
 import type {
   Customer,
@@ -1178,16 +1178,46 @@ export async function saveReviewSupabase(review: StoreReview): Promise<void> {
   }
 }
 
-export async function deleteReviewSupabase(empresaId: string, reviewId: string): Promise<void> {
+async function deleteByIdVerified(
+  table: string,
+  empresaId: string,
+  recordId: string,
+  ignoreMissingResenas = false
+): Promise<void> {
   const sb = getClient();
-  const {error} = await sb
-    .from('resenas')
+  const {data: deletedRows, error} = await sb
+    .from(table)
     .delete()
-    .eq('id', reviewId)
-    .eq('empresa_id', empresaId);
-  if (error && !isMissingResenasTableError(error)) {
+    .eq('id', recordId)
+    .eq('empresa_id', empresaId)
+    .select('id');
+
+  if (error) {
+    if (ignoreMissingResenas && isMissingResenasTableError(error)) return;
     throw error;
   }
+
+  if (!deletedRows || deletedRows.length === 0) {
+    const {data: stillExists} = await sb
+      .from(table)
+      .select('id')
+      .eq('id', recordId)
+      .eq('empresa_id', empresaId)
+      .maybeSingle();
+    if (stillExists) {
+      throw new Error(
+        `Supabase rechazó eliminar este registro de ${table}. Verifica que tu usuario tenga rol admin/superadmin activo.`
+      );
+    }
+  }
+}
+
+export async function deleteReviewSupabase(empresaId: string, reviewId: string): Promise<void> {
+  await deleteByIdVerified('resenas', empresaId, reviewId, true);
+}
+
+export async function deleteSaleSupabase(empresaId: string, saleId: string): Promise<void> {
+  await deleteByIdVerified('ventas', empresaId, saleId);
 }
 
 export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise<void> {
@@ -1304,13 +1334,7 @@ export async function saveProductSupabase(empresaId: string, product: Product): 
 }
 
 export async function deleteProductSupabase(empresaId: string, productId: string): Promise<void> {
-  const sb = getClient();
-  const {error} = await sb
-    .from('productos')
-    .delete()
-    .eq('id', productId)
-    .eq('empresa_id', empresaId);
-  if (error) throw error;
+  await deleteByIdVerified('productos', empresaId, productId);
 }
 
 export async function saveCustomerSupabase(empresaId: string, customer: Customer): Promise<void> {
@@ -1326,6 +1350,10 @@ export async function saveCustomerSupabase(empresaId: string, customer: Customer
     estado: customer.estado,
   });
   if (error) throw error;
+}
+
+export async function deleteCustomerSupabase(empresaId: string, customerId: string): Promise<void> {
+  await deleteByIdVerified('clientes', empresaId, customerId);
 }
 
 export async function saveSupplierSupabase(empresaId: string, supplier: Supplier): Promise<void> {
@@ -1357,6 +1385,10 @@ export async function saveSupplierSupabase(empresaId: string, supplier: Supplier
   }
 }
 
+export async function deleteSupplierSupabase(empresaId: string, supplierId: string): Promise<void> {
+  await deleteByIdVerified('proveedores', empresaId, supplierId);
+}
+
 export async function savePurchaseSupabase(empresaId: string, purchase: Purchase): Promise<void> {
   const sb = getClient();
   const {error} = await sb.from('compras').upsert({
@@ -1374,6 +1406,10 @@ export async function savePurchaseSupabase(empresaId: string, purchase: Purchase
     notas: purchase.notas || null,
   });
   if (error) throw error;
+}
+
+export async function deletePurchaseSupabase(empresaId: string, purchaseId: string): Promise<void> {
+  await deleteByIdVerified('compras', empresaId, purchaseId);
 }
 
 export async function receivePurchaseSupabase(
@@ -1407,13 +1443,7 @@ export async function saveBannerSupabase(empresaId: string, banner: StoreBanner)
 }
 
 export async function deleteBannerSupabase(empresaId: string, bannerId: string): Promise<void> {
-  const sb = getClient();
-  const {error} = await sb
-    .from('banners')
-    .delete()
-    .eq('id', bannerId)
-    .eq('empresa_id', empresaId);
-  if (error) throw error;
+  await deleteByIdVerified('banners', empresaId, bannerId);
 }
 
 export function warmUpRenderApi(): void {
@@ -1767,19 +1797,107 @@ export async function uploadImageToSupabaseStorage(
   return data.publicUrl;
 }
 
-export async function purgeDemoRecordsSupabase(empresaId: string): Promise<void> {
+export async function purgeDemoRecordsSupabase(empresaId: string): Promise<number> {
   const sb = getClient();
-  await Promise.all([
-    sb.from('productos').delete().eq('empresa_id', empresaId).in('id', DEMO_PRODUCT_IDS),
-    sb.from('productos').delete().eq('empresa_id', empresaId).in('nombre', DEMO_PRODUCT_NAMES),
-    sb.from('banners').delete().eq('empresa_id', empresaId).in('id', DEMO_BANNER_IDS),
-    sb.from('banners').delete().eq('empresa_id', empresaId).in('titulo', DEMO_BANNER_TITLES),
-    sb.from('clientes').delete().eq('empresa_id', empresaId).in('id', DEMO_CUSTOMER_IDS),
-    sb.from('proveedores').delete().eq('empresa_id', empresaId).in('id', DEMO_SUPPLIER_IDS),
-    sb.from('compras').delete().eq('empresa_id', empresaId).in('id', DEMO_PURCHASE_IDS),
-    sb.from('ventas').delete().eq('empresa_id', empresaId).in('id', DEMO_SALE_IDS),
-    sb.from('soporte').delete().eq('empresa_id', empresaId).in('id', DEMO_TICKET_IDS),
+  const [
+    empRes,
+    saleRes,
+    purRes,
+    revRes,
+    tktRes,
+    banRes,
+    prodRes,
+    custRes,
+    supRes,
+  ] = await Promise.all([
+    sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
+    sb.from('ventas').select('id, orden, cliente_id, cliente, producto_id, producto, items').eq('empresa_id', empresaId),
+    sb.from('compras').select('id, orden, proveedor, producto_id, producto').eq('empresa_id', empresaId),
+    sb.from('resenas').select('id, producto_id, producto_nombre, cliente_nombre, comentario').eq('empresa_id', empresaId),
+    sb.from('soporte').select('id, asunto').eq('empresa_id', empresaId),
+    sb.from('banners').select('id, titulo').eq('empresa_id', empresaId),
+    sb.from('productos').select('id, nombre, sku').eq('empresa_id', empresaId),
+    sb.from('clientes').select('id, nombre, email, tel, dir').eq('empresa_id', empresaId),
+    sb.from('proveedores').select('id, empresa, nit').eq('empresa_id', empresaId),
   ]);
+
+  const demoSaleIds = (saleRes.data || [])
+    .map((r) => mapSale(r as Record<string, unknown>))
+    .filter(isDemoSale)
+    .map((s) => s.id);
+  const demoPurchaseIds = (purRes.data || [])
+    .map((r) => mapPurchase(r as Record<string, unknown>))
+    .filter(isDemoPurchase)
+    .map((p) => p.id);
+  const demoReviewIds =
+    revRes.error && isMissingResenasTableError(revRes.error)
+      ? []
+      : (revRes.data || [])
+          .map((r) => mapReview(r as Record<string, unknown>))
+          .filter(isDemoReview)
+          .map((r) => r.id);
+  const demoTicketIds = (tktRes.data || [])
+    .map((r) => mapTicket(r as Record<string, unknown>))
+    .filter(isDemoTicket)
+    .map((t) => t.id);
+  const demoBannerIds = (banRes.data || [])
+    .map((r) => mapBanner(r as Record<string, unknown>))
+    .filter(isDemoBanner)
+    .map((b) => b.id);
+  const demoProductIds = (prodRes.data || [])
+    .map((r) => mapProduct(r as Record<string, unknown>))
+    .filter(isDemoProduct)
+    .map((p) => p.id);
+  const demoCustomerIds = (custRes.data || [])
+    .map((r) => mapCustomer(r as Record<string, unknown>))
+    .filter(isDemoCustomer)
+    .map((c) => c.id);
+  const demoSupplierIds = (supRes.data || [])
+    .map((r) => mapSupplier(r as Record<string, unknown>))
+    .filter(isDemoSupplier)
+    .map((s) => s.id);
+
+  let deletedCount = 0;
+
+  const deleteMatched = async (
+    table: string,
+    ids: string[],
+    ignoreMissingResenas = false
+  ) => {
+    if (ids.length === 0) return;
+    const {data, error} = await sb
+      .from(table)
+      .delete()
+      .eq('empresa_id', empresaId)
+      .in('id', ids)
+      .select('id');
+    if (error) {
+      if (ignoreMissingResenas && isMissingResenasTableError(error)) return;
+      throw error;
+    }
+    deletedCount += (data || []).length;
+  };
+
+  // Delete in dependency-safe order (transactions & feedback before master records)
+  await deleteMatched('ventas', demoSaleIds);
+  await deleteMatched('compras', demoPurchaseIds);
+  await deleteMatched('resenas', demoReviewIds, true);
+  await deleteMatched('soporte', demoTicketIds);
+  await deleteMatched('banners', demoBannerIds);
+  await deleteMatched('productos', demoProductIds);
+  await deleteMatched('clientes', demoCustomerIds);
+  await deleteMatched('proveedores', demoSupplierIds);
+
+  if (empRes.data) {
+    const mappedEmp = mapEmpresa(empRes.data as Record<string, unknown>);
+    const {empresa: cleanedEmp, changed} = stripDemoFromEmpresaConfig(mappedEmp);
+    if (changed) {
+      await saveEmpresaConfigSupabase(cleanedEmp);
+      deletedCount += 1;
+    }
+  }
+
+  return deletedCount;
 }
 
 export async function wipeCompanyOperationsSupabase(empresaId: string): Promise<void> {

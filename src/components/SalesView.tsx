@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {CheckCircle2, PackageCheck, Printer, RotateCcw, Search, Truck, X} from 'lucide-react';
+import {CheckCircle2, PackageCheck, Printer, RotateCcw, Search, Trash2, Truck, X} from 'lucide-react';
 import type {Sale} from '../types/yabi';
 import {formatCOP} from '../utils/format';
 
@@ -9,6 +9,7 @@ interface SalesViewProps {
     sale: Sale,
     options?: {restock?: boolean; motivo?: string}
   ) => Promise<void>;
+  onDeleteSale?: (saleId: string) => Promise<void>;
   onInspectSale: (sale: Sale) => void;
 }
 
@@ -31,6 +32,7 @@ const CANCELACION_REASONS = [
 export const SalesView: React.FC<SalesViewProps> = ({
   sales,
   onUpdateSale,
+  onDeleteSale,
   onInspectSale,
 }) => {
   const [search, setSearch] = useState('');
@@ -47,6 +49,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [returnRestock, setReturnRestock] = useState(true);
   const [savingReturn, setSavingReturn] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const metrics = useMemo(() => {
     const valid = sales.filter(
@@ -407,6 +411,44 @@ export const SalesView: React.FC<SalesViewProps> = ({
                           <Printer className="w-3.5 h-3.5" />
                           Recibo
                         </button>
+                        {onDeleteSale &&
+                          (confirmDeleteId === s.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={deletingId === s.id}
+                                onClick={async () => {
+                                  setDeletingId(s.id);
+                                  try {
+                                    await onDeleteSale(s.id);
+                                    setConfirmDeleteId(null);
+                                  } finally {
+                                    setDeletingId(null);
+                                  }
+                                }}
+                                className="min-h-[36px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                              >
+                                {deletingId === s.id ? '…' : 'Borrar'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="min-h-[36px] px-2 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-500"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(s.id)}
+                              title="Eliminar venta permanentemente"
+                              aria-label={`Eliminar venta ${s.orden}`}
+                              className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 dark:border-[#0D1E35] text-slate-400 hover:text-rose-500 hover:border-rose-500/40 inline-flex items-center justify-center"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          ))}
                       </div>
                     </td>
                   </tr>
