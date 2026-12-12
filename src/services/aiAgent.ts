@@ -94,6 +94,13 @@ export interface AiAgentResponse {
   recommendedProductIds: string[];
   copyDraft: string;
   suggestedFollowUps: string[];
+  usage?: {
+    promptTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+  };
+  logPersisted?: boolean;
 }
 
 async function postAiEndpoint(

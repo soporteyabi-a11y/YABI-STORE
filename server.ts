@@ -222,6 +222,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
   const sbEnv = getSupabaseRestEnv();
   res.json({
     ok: true,
+    service: 'yabi-store-local-api',
     aiConfigured: Boolean(aiClient),
     supabaseConfigured: Boolean(sbEnv && sbEnv.serviceKey),
     wompiConfigured: Boolean(
@@ -234,6 +235,60 @@ app.get('/api/health', (_req: Request, res: Response) => {
     cronConfigured: Boolean((process.env.CRON_SECRET || '').trim()),
   });
 });
+
+function isGeminiNonRetryableBillingOrAuth(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err || '');
+  return /402|prepayment|credits are depleted|billing|limit:\s*0|API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(
+    msg
+  );
+}
+
+function isGeminiRetryableTransient(err: unknown): boolean {
+  if (isGeminiNonRetryableBillingOrAuth(err)) return false;
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err || '');
+  return /429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|high demand|overloaded|NOT_FOUND|404|TimeoutError|AbortError|timed out/i.test(
+    msg
+  );
+}
+
+function mapGeminiHttpError(err: unknown, contextScope: 'agent' | 'ecosystem'): {
+  status: number;
+  error: string;
+} {
+  const rawMsg = err instanceof Error ? err.message : 'Error consultando el servicio de IA';
+  if (/402|prepayment|credits are depleted|billing|limit:\s*0/i.test(rawMsg)) {
+    return {
+      status: 402,
+      error:
+        'Los créditos o cuota de tu proyecto en Google AI Studio se agotaron. Recarga saldo en ai.studio/projects o configura otra clave GEMINI_API_KEY con cuota activa.',
+    };
+  }
+  if (/API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(rawMsg)) {
+    return {
+      status: 403,
+      error: 'La clave GEMINI_API_KEY configurada no tiene permisos o es inválida.',
+    };
+  }
+  if (/RESOURCE_EXHAUSTED|429/i.test(rawMsg)) {
+    return {
+      status: 429,
+      error: 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.',
+    };
+  }
+  if (/503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)) {
+    return {
+      status: 503,
+      error: 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.',
+    };
+  }
+  return {
+    status: 502,
+    error:
+      contextScope === 'ecosystem'
+        ? 'No se pudo completar la operación del Ecosistema IA.'
+        : 'No se pudo obtener respuesta del servicio de IA en este momento.',
+  };
+}
 
 app.post('/api/ai-agent', async (req: Request, res: Response) => {
   try {
@@ -265,18 +320,20 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
       });
     }
 
-    let effectiveAdminEmpresaId = '';
+    let effectiveEmpresaId = sanitizeText(
+      (body.context && typeof body.context === 'object'
+        ? (body.context as StorefrontContextPayload).empresaId
+        : '') || '',
+      32
+    );
+    let authIdentity: VerifiedAuthIdentity | null = null;
     if (mode === 'admin') {
       const authCheck = await verifyEcosystemUser(req);
       if (!authCheck.ok) {
         return res.status(authCheck.status || 401).json({error: authCheck.error});
       }
-      const targetEmpresaId = sanitizeText(
-        (body.context && typeof body.context === 'object'
-          ? (body.context as AdminContextPayload).empresaId
-          : '') || '',
-        32
-      );
+      authIdentity = authCheck;
+      const targetEmpresaId = effectiveEmpresaId;
       if (
         authCheck.uid !== 'local-operator' &&
         authCheck.rol !== 'superadmin' &&
@@ -286,10 +343,17 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
           error: 'No autorizado para consultar el Copiloto Admin de otra empresa.',
         });
       }
-      effectiveAdminEmpresaId =
+      effectiveEmpresaId =
         authCheck.uid !== 'local-operator' && authCheck.rol !== 'superadmin'
           ? authCheck.empresaId || ''
           : targetEmpresaId || authCheck.empresaId || '';
+
+      if (authCheck.uid !== 'local-operator' && authCheck.rol !== 'superadmin' && effectiveEmpresaId) {
+        const subCheck = await checkEmpresaSubscriptionServer(effectiveEmpresaId);
+        if (!subCheck.ok) {
+          return res.status(subCheck.status).json({error: subCheck.error});
+        }
+      }
     }
 
     const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
@@ -313,15 +377,26 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
       if (!hydrated.ok) {
         return res.status(hydrated.status).json({error: hydrated.error});
       }
+      if (hydrated.context.empresaId) {
+        effectiveEmpresaId = hydrated.context.empresaId;
+      }
       const built = buildStorefrontPrompt(hydrated.context);
       systemInstruction = built.systemInstruction;
       validIds = built.validIds;
     } else {
       const adminCtx: AdminContextPayload = {
         ...((body.context || {}) as AdminContextPayload),
-        ...(effectiveAdminEmpresaId ? {empresaId: effectiveAdminEmpresaId} : {}),
+        ...(effectiveEmpresaId ? {empresaId: effectiveEmpresaId} : {}),
       };
       systemInstruction = buildAdminPrompt(adminCtx);
+    }
+
+    const govAgentId: EcosystemAgentId = mode === 'storefront' ? 'vendedor' : 'director';
+    if (effectiveEmpresaId && authIdentity?.uid !== 'local-operator') {
+      const govCheck = await checkAiGovernanceServer(effectiveEmpresaId, govAgentId);
+      if (!govCheck.ok) {
+        return res.status(govCheck.status).json({error: govCheck.error});
+      }
     }
 
     const contents = [
@@ -379,9 +454,8 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
     try {
       response = await generateWithModel('gemini-4-hydrogen', 12000);
     } catch (primaryErr: unknown) {
-      const primaryMsg = primaryErr instanceof Error ? `${primaryErr.name} ${primaryErr.message}` : '';
-      if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|high demand|overloaded|NOT_FOUND|404|TimeoutError|AbortError|timed out/i.test(primaryMsg)) {
-        response = await generateWithModel('gemini-3.5-flash-lite');
+      if (isGeminiRetryableTransient(primaryErr)) {
+        response = await generateWithModel('gemini-3.5-flash-lite', 12000);
       } else {
         throw primaryErr;
       }
@@ -419,35 +493,49 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
           .slice(0, 3)
       : [];
 
+    const usageMeta = response.usageMetadata;
+    const promptTokens = Number(usageMeta?.promptTokenCount || 0);
+    const outputTokens = Number(usageMeta?.candidatesTokenCount || 0);
+    const totalTokens = Number(usageMeta?.totalTokenCount || promptTokens + outputTokens);
+    const estimatedCostUsd = estimateGeminiCostUsd(promptTokens, outputTokens);
+
+    let logPersisted = false;
+    if (effectiveEmpresaId && authIdentity?.uid !== 'local-operator') {
+      logPersisted = await persistAiAgentLogServer({
+        empresaId: effectiveEmpresaId,
+        agentId: govAgentId,
+        permissionLevel: 1,
+        actorUid: authIdentity?.uid || 'storefront_visitor',
+        actorEmail: authIdentity?.email || 'cliente@tienda',
+        actorRole: authIdentity?.rol || 'visitante',
+        action: 'ai_query',
+        summary: `[${mode === 'storefront' ? 'Tienda Web' : 'Copiloto Admin'}] "${message.slice(0, 75)}"`,
+        status: 'ok',
+        promptTokens,
+        outputTokens,
+        totalTokens,
+        estimatedCostUsd,
+      });
+    }
+
     return res.json({
       reply,
       recommendedProductIds,
       copyDraft,
       suggestedFollowUps,
+      usage: {
+        promptTokens,
+        outputTokens,
+        totalTokens,
+        estimatedCostUsd,
+      },
+      logPersisted,
     });
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : 'Error consultando el servicio de IA';
-    const status = /API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(rawMsg)
-      ? 403
-      : /RESOURCE_EXHAUSTED|429/i.test(rawMsg)
-      ? 429
-      : /503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)
-      ? 503
-      : 502;
-    console.error('[AI Agent]', status, sanitizeText(rawMsg, 260));
-    const isBillingOrQuota = /402|prepayment|credits are depleted|billing|limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
-    return res.status(status).json({
-      error:
-        status === 429
-          ? isBillingOrQuota
-            ? 'Los créditos o cuota de tu proyecto en Google AI Studio se agotaron. Recarga saldo en ai.studio/projects o usa otra GEMINI_API_KEY con cuota activa.'
-            : 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
-          : status === 503
-          ? 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.'
-          : status === 403
-          ? 'La clave GEMINI_API_KEY configurada no tiene permisos o es inválida.'
-          : 'No se pudo obtener respuesta del servicio de IA en este momento.',
-    });
+    const mapped = mapGeminiHttpError(err, 'agent');
+    console.error('[AI Agent]', mapped.status, sanitizeText(rawMsg, 260));
+    return res.status(mapped.status).json({error: mapped.error});
   }
 });
 
@@ -608,6 +696,184 @@ function isEmpresaSubscriptionActiveRow(empRow: Record<string, unknown> | null):
   return Number.isFinite(trialBase) ? trialBase > nowMs : false;
 }
 
+async function checkEmpresaSubscriptionServer(
+  empresaId: string
+): Promise<{ok: true} | {ok: false; status: number; error: string}> {
+  const sbEnv = getSupabaseRestEnv();
+  if (!sbEnv || !sbEnv.serviceKey || !empresaId) {
+    return {ok: true};
+  }
+  try {
+    const resp = await fetch(
+      `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
+        empresaId
+      )}&select=id,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+      {
+        headers: {
+          apikey: sbEnv.serviceKey,
+          Authorization: `Bearer ${sbEnv.serviceKey}`,
+        },
+      }
+    );
+    if (!resp.ok) return {ok: true};
+    const rows = (await resp.json()) as Array<Record<string, unknown>>;
+    const row = Array.isArray(rows) ? rows[0] || null : null;
+    if (!row || !isEmpresaSubscriptionActiveRow(row)) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Tu suscripción está pausada o vencida. Activa tu plan para usar esta función.',
+      };
+    }
+    return {ok: true};
+  } catch {
+    return {ok: true};
+  }
+}
+
+async function checkAiGovernanceServer(
+  empresaId: string,
+  agentId: EcosystemAgentId,
+  fallbackPolicy?: {enabled?: unknown; maxPermissionLevel?: unknown}
+): Promise<
+  | {ok: true; policyEnabled: boolean; policyLevel: number; dailyLimit: number}
+  | {ok: false; status: number; error: string}
+> {
+  let policyEnabled = fallbackPolicy?.enabled !== false;
+  let policyLevel = Math.min(3, Math.max(1, Math.round(sanitizeNumber(fallbackPolicy?.maxPermissionLevel || 3))));
+  let dailyLimit = agentId === 'director' ? 200 : 120;
+
+  const sbEnv = getSupabaseRestEnv();
+  if (sbEnv && sbEnv.serviceKey && empresaId) {
+    try {
+      const srvHeaders = {
+        apikey: sbEnv.serviceKey,
+        Authorization: `Bearer ${sbEnv.serviceKey}`,
+      };
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const [polResp, logsResp] = await Promise.all([
+        fetch(
+          `${sbEnv.cleanUrl}/rest/v1/ai_agent_policies?empresa_id=eq.${encodeURIComponent(
+            empresaId
+          )}&agent_id=eq.${encodeURIComponent(
+            agentId
+          )}&select=enabled,max_permission_level,daily_query_limit&limit=1`,
+          {headers: srvHeaders}
+        ),
+        fetch(
+          `${sbEnv.cleanUrl}/rest/v1/ai_agent_logs?empresa_id=eq.${encodeURIComponent(
+            empresaId
+          )}&agent_id=eq.${encodeURIComponent(
+            agentId
+          )}&action=eq.ai_query&created_at=gte.${todayIso}T00:00:00.000Z&select=id&limit=1`,
+          {headers: {...srvHeaders, Prefer: 'count=exact'}}
+        ),
+      ]);
+      if (polResp.ok) {
+        const polRows = (await polResp.json()) as Array<{
+          enabled?: boolean;
+          max_permission_level?: number;
+          daily_query_limit?: number;
+        }>;
+        if (Array.isArray(polRows) && polRows[0]) {
+          if (typeof polRows[0].enabled === 'boolean') policyEnabled = polRows[0].enabled;
+          if (typeof polRows[0].max_permission_level === 'number') {
+            policyLevel = Math.min(3, Math.max(1, Math.round(polRows[0].max_permission_level)));
+          }
+          if (typeof polRows[0].daily_query_limit === 'number' && polRows[0].daily_query_limit > 0) {
+            dailyLimit = polRows[0].daily_query_limit;
+          }
+        }
+      }
+      if (!policyEnabled) {
+        return {
+          ok: false,
+          status: 403,
+          error: `El agente "${agentId}" se encuentra deshabilitado en la configuración de permisos.`,
+        };
+      }
+      if (logsResp.ok) {
+        const contentRange = logsResp.headers.get('content-range') || '';
+        const rangeMatch = contentRange.match(/\/(\d+)$/);
+        const logRows = (await logsResp.json().catch(() => [])) as Array<{id?: string}>;
+        const todayCount = rangeMatch
+          ? Number(rangeMatch[1])
+          : Array.isArray(logRows)
+          ? logRows.length
+          : 0;
+        if (todayCount >= dailyLimit) {
+          return {
+            ok: false,
+            status: 429,
+            error: `Se alcanzó el límite diario (${dailyLimit}) de consultas para este agente.`,
+          };
+        }
+      }
+    } catch {
+      // Fallback gracefully if policy/log tables are pending migration
+    }
+  }
+
+  if (!policyEnabled) {
+    return {
+      ok: false,
+      status: 403,
+      error: `El agente "${agentId}" se encuentra deshabilitado en la configuración de permisos.`,
+    };
+  }
+  return {ok: true, policyEnabled, policyLevel, dailyLimit};
+}
+
+async function persistAiAgentLogServer(params: {
+  empresaId: string;
+  agentId: EcosystemAgentId;
+  permissionLevel: number;
+  actorUid: string;
+  actorEmail: string;
+  actorRole: string;
+  action: string;
+  summary: string;
+  status: string;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+}): Promise<boolean> {
+  const sbEnv = getSupabaseRestEnv();
+  if (!sbEnv || !sbEnv.serviceKey || !params.empresaId) return false;
+  try {
+    const logId = `ailog_srv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const resp = await fetch(`${sbEnv.cleanUrl}/rest/v1/ai_agent_logs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: sbEnv.serviceKey,
+        Authorization: `Bearer ${sbEnv.serviceKey}`,
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        id: logId,
+        empresa_id: params.empresaId,
+        agent_id: params.agentId,
+        permission_level: params.permissionLevel,
+        actor_uid: params.actorUid,
+        actor_email: params.actorEmail,
+        actor_role: params.actorRole,
+        action: params.action,
+        summary: params.summary,
+        status: params.status,
+        prompt_tokens: params.promptTokens,
+        output_tokens: params.outputTokens,
+        total_tokens: params.totalTokens,
+        estimated_cost_usd: params.estimatedCostUsd,
+      }),
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function hydrateStorefrontContextFromSupabase(
   rawCtx: StorefrontContextPayload
 ): Promise<
@@ -615,9 +881,16 @@ async function hydrateStorefrontContextFromSupabase(
   | {ok: false; status: number; error: string}
 > {
   const sbEnv = getSupabaseRestEnv();
-  const targetEmpId = sanitizeText(rawCtx.empresaId || '', 32);
-  if (!sbEnv || !/^[A-Za-z0-9_-]{2,32}$/.test(targetEmpId)) {
+  if (!sbEnv) {
     return {ok: true, context: rawCtx};
+  }
+  const targetEmpId = sanitizeText(rawCtx.empresaId || '', 32);
+  if (!/^[A-Za-z0-9_-]{2,32}$/.test(targetEmpId)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Se requiere un identificador de tienda válido.',
+    };
   }
 
   try {
@@ -629,7 +902,7 @@ async function hydrateStorefrontContextFromSupabase(
       ? fetch(
           `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
             targetEmpId
-          )}&select=id,nombre,ciudad,whatsapp,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+          )}&select=id,nombre,ciudad,whatsapp,nequi_numero,llave_breb,banco_info,pago_contra_entrega,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
           {headers}
         ).then(async (resp) => {
           if (!resp.ok) return {ok: false as const, row: null};
@@ -648,7 +921,7 @@ async function hydrateStorefrontContextFromSupabase(
           const legacyResp = await fetch(
             `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
               targetEmpId
-            )}&select=id,nombre,ciudad,whatsapp,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+            )}&select=id,nombre,ciudad,whatsapp,nequi_numero,llave_breb,banco_info,pago_contra_entrega,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
             {headers}
           );
           if (!legacyResp.ok) return {ok: false as const, row: null};
@@ -667,7 +940,11 @@ async function hydrateStorefrontContextFromSupabase(
     ]);
 
     if (!empResult.ok) {
-      return {ok: true, context: rawCtx};
+      return {
+        ok: false,
+        status: 503,
+        error: 'No se pudo consultar la información de la tienda en este momento.',
+      };
     }
     const empRow = empResult.row;
     if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
@@ -677,95 +954,79 @@ async function hydrateStorefrontContextFromSupabase(
         error: 'Esta tienda se encuentra temporalmente pausada.',
       };
     }
+    if (!prodResp.ok) {
+      return {
+        ok: false,
+        status: 503,
+        error: 'No se pudo consultar el catálogo de productos en este momento.',
+      };
+    }
 
     const shipCfg =
       empRow.shipping_config && typeof empRow.shipping_config === 'object'
         ? (empRow.shipping_config as Record<string, unknown>)
         : {};
-    const prodRows = prodResp.ok
-      ? ((await prodResp.json()) as Array<Record<string, unknown>>)
-      : null;
+    const prodRows = (await prodResp.json()) as Array<Record<string, unknown>>;
 
     return {
       ok: true,
       context: {
-        ...rawCtx,
         empresaId: String(empRow.id || targetEmpId),
-        empresaNombre: String(empRow.nombre || rawCtx.empresaNombre || "YA'BI Store"),
-        ciudad: String(empRow.ciudad || rawCtx.ciudad || ''),
-        whatsapp: String(empRow.whatsapp || rawCtx.whatsapp || ''),
+        empresaNombre: String(empRow.nombre || "YA'BI Store"),
+        ciudad: String(empRow.ciudad || ''),
+        whatsapp: String(empRow.whatsapp || ''),
         pagoContraEntrega:
-          typeof shipCfg.pagoContraEntrega === 'boolean'
+          typeof empRow.pago_contra_entrega === 'boolean'
+            ? empRow.pago_contra_entrega
+            : typeof shipCfg.pagoContraEntrega === 'boolean'
             ? shipCfg.pagoContraEntrega
-            : rawCtx.pagoContraEntrega,
+            : true,
         nequi:
-          typeof shipCfg.nequiNumero === 'string'
+          typeof empRow.nequi_numero === 'string'
+            ? empRow.nequi_numero
+            : typeof shipCfg.nequiNumero === 'string'
             ? shipCfg.nequiNumero
-            : rawCtx.nequi,
+            : '',
         llaveBreB:
-          typeof shipCfg.llaveBreB === 'string'
+          typeof empRow.llave_breb === 'string'
+            ? empRow.llave_breb
+            : typeof shipCfg.llaveBreB === 'string'
             ? shipCfg.llaveBreB
-            : rawCtx.llaveBreB,
+            : '',
         bancoCuenta:
-          typeof shipCfg.bancoInfo === 'string'
+          typeof empRow.banco_info === 'string'
+            ? empRow.banco_info
+            : typeof shipCfg.bancoInfo === 'string'
             ? shipCfg.bancoInfo
-            : rawCtx.bancoCuenta,
-        envioGratisDesde:
-          shipCfg.envioGratisDesde !== undefined
-            ? sanitizeNumber(shipCfg.envioGratisDesde)
-            : rawCtx.envioGratisDesde,
+            : '',
+        envioGratisDesde: sanitizeNumber(shipCfg.envioGratisDesde),
         envioGratisSoloCiudadBase:
           typeof shipCfg.envioGratisSoloCiudadBase === 'boolean'
             ? shipCfg.envioGratisSoloCiudadBase
-            : rawCtx.envioGratisSoloCiudadBase,
+            : true,
         ciudadBase:
           typeof shipCfg.ciudadBase === 'string'
             ? shipCfg.ciudadBase
-            : rawCtx.ciudadBase,
-        domicilioLocal:
-          shipCfg.domicilioLocal !== undefined
-            ? sanitizeNumber(shipCfg.domicilioLocal)
-            : rawCtx.domicilioLocal,
-        tarifaCercana:
-          shipCfg.tarifaCercana !== undefined
-            ? sanitizeNumber(shipCfg.tarifaCercana)
-            : rawCtx.tarifaCercana,
-        tarifaMedia:
-          shipCfg.tarifaMedia !== undefined
-            ? sanitizeNumber(shipCfg.tarifaMedia)
-            : rawCtx.tarifaMedia,
-        tarifaLejana:
-          shipCfg.tarifaLejana !== undefined
-            ? sanitizeNumber(shipCfg.tarifaLejana)
-            : rawCtx.tarifaLejana,
-        tarifaEspecial:
-          shipCfg.tarifaEspecial !== undefined
-            ? sanitizeNumber(shipCfg.tarifaEspecial)
-            : rawCtx.tarifaEspecial,
+            : String(empRow.ciudad || ''),
+        domicilioLocal: sanitizeNumber(shipCfg.domicilioLocal),
+        tarifaCercana: sanitizeNumber(shipCfg.tarifaCercana),
+        tarifaMedia: sanitizeNumber(shipCfg.tarifaMedia),
+        tarifaLejana: sanitizeNumber(shipCfg.tarifaLejana),
+        tarifaEspecial: sanitizeNumber(shipCfg.tarifaEspecial),
         cuponActivo:
-          typeof shipCfg.cuponActivo === 'boolean'
-            ? shipCfg.cuponActivo
-            : rawCtx.cuponActivo,
+          typeof shipCfg.cuponActivo === 'boolean' ? shipCfg.cuponActivo : false,
         cuponCodigo:
-          typeof shipCfg.cuponCodigo === 'string'
-            ? shipCfg.cuponCodigo
-            : rawCtx.cuponCodigo,
-        cuponPorcentaje:
-          shipCfg.cuponPorcentaje !== undefined
-            ? sanitizeNumber(shipCfg.cuponPorcentaje)
-            : rawCtx.cuponPorcentaje,
-        cuponMinimo:
-          shipCfg.cuponMinimo !== undefined
-            ? sanitizeNumber(shipCfg.cuponMinimo)
-            : rawCtx.cuponMinimo,
+          typeof shipCfg.cuponCodigo === 'string' ? shipCfg.cuponCodigo : '',
+        cuponPorcentaje: sanitizeNumber(shipCfg.cuponPorcentaje),
+        cuponMinimo: sanitizeNumber(shipCfg.cuponMinimo),
         cuponSoloPrimeraCompra:
           typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
             ? shipCfg.cuponSoloPrimeraCompra
-            : rawCtx.cuponSoloPrimeraCompra,
+            : true,
         acumularCuponYEnvioGratis:
           typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
             ? shipCfg.acumularCuponYEnvioGratis
-            : rawCtx.acumularCuponYEnvioGratis,
+            : false,
         productos: Array.isArray(prodRows)
           ? prodRows.map((p) => ({
               id: String(p.id || ''),
@@ -775,11 +1036,15 @@ async function hydrateStorefrontContextFromSupabase(
               stock: sanitizeNumber(p.stock),
               desc: typeof p.descripcion === 'string' ? p.descripcion : undefined,
             }))
-          : rawCtx.productos,
+          : [],
       },
     };
   } catch {
-    return {ok: true, context: rawCtx};
+    return {
+      ok: false,
+      status: 503,
+      error: 'Error consultando el catálogo de la tienda en Supabase.',
+    };
   }
 }
 
@@ -1006,79 +1271,29 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
         ? auth.empresaId || ''
         : targetEmpresaId || auth.empresaId || '';
 
+    if (auth.uid !== 'local-operator' && auth.rol !== 'superadmin' && effectiveEmpresaId) {
+      const subCheck = await checkEmpresaSubscriptionServer(effectiveEmpresaId);
+      if (!subCheck.ok) {
+        return res.status(subCheck.status).json({error: subCheck.error});
+      }
+    }
+
     const policy =
       body.policy && typeof body.policy === 'object'
         ? (body.policy as {enabled?: unknown; maxPermissionLevel?: unknown})
         : {};
-    let policyEnabled = policy.enabled !== false;
-    let rawPolicyLevel = Math.round(sanitizeNumber(policy.maxPermissionLevel || 3));
-    let dailyLimit = 250;
-
-    const sbEnv = getSupabaseRestEnv();
-    if (sbEnv && sbEnv.serviceKey && auth.uid !== 'local-operator' && effectiveEmpresaId) {
-      try {
-        const srvHeaders = {
-          apikey: sbEnv.serviceKey,
-          Authorization: `Bearer ${sbEnv.serviceKey}`,
-        };
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const [polResp, logsResp] = await Promise.all([
-          fetch(
-            `${sbEnv.cleanUrl}/rest/v1/ai_agent_policies?empresa_id=eq.${encodeURIComponent(
-              effectiveEmpresaId
-            )}&agent_id=eq.${encodeURIComponent(
-              agentId
-            )}&select=enabled,max_permission_level,daily_query_limit&limit=1`,
-            {headers: srvHeaders}
-          ),
-          fetch(
-            `${sbEnv.cleanUrl}/rest/v1/ai_agent_logs?empresa_id=eq.${encodeURIComponent(
-              effectiveEmpresaId
-            )}&agent_id=eq.${encodeURIComponent(
-              agentId
-            )}&action=eq.ai_query&created_at=gte.${todayIso}T00:00:00.000Z&select=id&limit=300`,
-            {headers: srvHeaders}
-          ),
-        ]);
-        if (polResp.ok) {
-          const polRows = (await polResp.json()) as Array<{
-            enabled?: boolean;
-            max_permission_level?: number;
-            daily_query_limit?: number;
-          }>;
-          if (Array.isArray(polRows) && polRows[0]) {
-            if (typeof polRows[0].enabled === 'boolean') policyEnabled = polRows[0].enabled;
-            if (typeof polRows[0].max_permission_level === 'number') {
-              rawPolicyLevel = polRows[0].max_permission_level;
-            }
-            if (typeof polRows[0].daily_query_limit === 'number' && polRows[0].daily_query_limit > 0) {
-              dailyLimit = polRows[0].daily_query_limit;
-            }
-          }
-        }
-        if (logsResp.ok) {
-          const logRows = (await logsResp.json()) as Array<{id?: string}>;
-          if (Array.isArray(logRows) && logRows.length >= dailyLimit) {
-            return res.status(429).json({
-              error: `Se alcanzó el límite diario (${dailyLimit}) de consultas para este agente.`,
-            });
-          }
-        }
-      } catch {
-        // fallback gracefully if policy/log tables are not yet migrated
-      }
-    }
-
-    if (!policyEnabled) {
-      return res.status(403).json({
-        error: `El agente "${agentId}" se encuentra deshabilitado en la configuración de permisos.`,
-      });
+    const govCheck = await checkAiGovernanceServer(
+      auth.uid !== 'local-operator' ? effectiveEmpresaId : '',
+      agentId,
+      policy
+    );
+    if (!govCheck.ok) {
+      return res.status(govCheck.status).json({error: govCheck.error});
     }
 
     // Nivel máximo efectivo respetando política de empresa y rol del usuario
-    const policyLevel = Math.min(3, Math.max(1, rawPolicyLevel));
     const roleCap = auth.rol === 'superadmin' || auth.rol === 'admin' ? 3 : 2;
-    const effectiveLevel = Math.min(policyLevel, roleCap);
+    const effectiveLevel = Math.min(govCheck.policyLevel, roleCap);
 
     const rawHistory = Array.isArray(body.history) ? body.history.slice(-10) : [];
     const history: HistoryTurn[] = rawHistory
@@ -1161,10 +1376,8 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
     try {
       response = await callEcoModel('gemini-4-hydrogen', 14000);
     } catch (primaryErr: unknown) {
-      const primaryMsg =
-        primaryErr instanceof Error ? `${primaryErr.name} ${primaryErr.message}` : '';
-      if (/429|RESOURCE_EXHAUSTED|503|UNAVAILABLE|high demand|overloaded|NOT_FOUND|404|TimeoutError|AbortError|timed out/i.test(primaryMsg)) {
-        response = await callEcoModel('gemini-3.5-flash-lite');
+      if (isGeminiRetryableTransient(primaryErr)) {
+        response = await callEcoModel('gemini-3.5-flash-lite', 14000);
       } else {
         throw primaryErr;
       }
@@ -1232,41 +1445,25 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
     const estimatedCostUsd = estimateGeminiCostUsd(promptTokens, outputTokens);
 
     let logPersisted = false;
-    if (sbEnv && sbEnv.serviceKey && auth.uid !== 'local-operator' && effectiveEmpresaId) {
-      try {
-        const logId = `ailog_srv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-        const logSummary = `"${message.slice(0, 75)}" → ${
-          delegatedAgents.length > 0 ? `Delegado a: ${delegatedAgents.join(', ')}` : 'Respuesta directa'
-        }${proposedActions.length > 0 ? ` · ${proposedActions.length} propuesta(s) en espera` : ''}`;
-        const logInsertResp = await fetch(`${sbEnv.cleanUrl}/rest/v1/ai_agent_logs`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: sbEnv.serviceKey,
-            Authorization: `Bearer ${sbEnv.serviceKey}`,
-            Prefer: 'return=minimal',
-          },
-          body: JSON.stringify({
-            id: logId,
-            empresa_id: effectiveEmpresaId,
-            agent_id: agentId,
-            permission_level: proposedActions.length > 0 ? 2 : 1,
-            actor_uid: auth.uid || 'local',
-            actor_email: auth.email || 'equipo@yabi',
-            actor_role: auth.rol || 'vendedor',
-            action: 'ai_query',
-            summary: logSummary,
-            status: proposedActions.length > 0 ? 'pending_approval' : 'ok',
-            prompt_tokens: promptTokens,
-            output_tokens: outputTokens,
-            total_tokens: totalTokens,
-            estimated_cost_usd: estimatedCostUsd,
-          }),
-        });
-        if (logInsertResp.ok) logPersisted = true;
-      } catch {
-        logPersisted = false;
-      }
+    if (auth.uid !== 'local-operator' && effectiveEmpresaId) {
+      const logSummary = `"${message.slice(0, 75)}" → ${
+        delegatedAgents.length > 0 ? `Delegado a: ${delegatedAgents.join(', ')}` : 'Respuesta directa'
+      }${proposedActions.length > 0 ? ` · ${proposedActions.length} propuesta(s) en espera` : ''}`;
+      logPersisted = await persistAiAgentLogServer({
+        empresaId: effectiveEmpresaId,
+        agentId,
+        permissionLevel: proposedActions.length > 0 ? 2 : 1,
+        actorUid: auth.uid || 'local',
+        actorEmail: auth.email || 'equipo@yabi',
+        actorRole: auth.rol || 'vendedor',
+        action: 'ai_query',
+        summary: logSummary,
+        status: proposedActions.length > 0 ? 'pending_approval' : 'ok',
+        promptTokens,
+        outputTokens,
+        totalTokens,
+        estimatedCostUsd,
+      });
     }
 
     return res.json({
@@ -1291,27 +1488,9 @@ app.post('/api/ai-ecosystem', async (req: Request, res: Response) => {
     });
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : 'Error en Ecosistema IA';
-    const status = /API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(rawMsg)
-      ? 403
-      : /RESOURCE_EXHAUSTED|429/i.test(rawMsg)
-      ? 429
-      : /503|UNAVAILABLE|high demand|overloaded/i.test(rawMsg)
-      ? 503
-      : 502;
-    console.error('[AI Ecosystem]', status, sanitizeText(rawMsg, 260));
-    const isBillingOrQuota = /402|prepayment|credits are depleted|billing|limit:\s*0|exceeded your current quota|quota/i.test(rawMsg);
-    return res.status(status).json({
-      error:
-        status === 429
-          ? isBillingOrQuota
-            ? 'Los créditos o cuota de tu proyecto en Google AI Studio se agotaron. Recarga saldo en ai.studio/projects o usa otra GEMINI_API_KEY con cuota activa.'
-            : 'Límite temporal de consultas alcanzado. Espera unos segundos e intenta nuevamente.'
-          : status === 503
-          ? 'El servicio de IA está con alta demanda en este momento. Intenta de nuevo en unos segundos.'
-          : status === 403
-          ? 'La clave GEMINI_API_KEY configurada no tiene permisos o es inválida.'
-          : 'No se pudo completar la operación del Ecosistema IA.',
-    });
+    const mapped = mapGeminiHttpError(err, 'ecosystem');
+    console.error('[AI Ecosystem]', mapped.status, sanitizeText(rawMsg, 260));
+    return res.status(mapped.status).json({error: mapped.error});
   }
 });
 
@@ -1483,6 +1662,12 @@ app.post('/api/emails/send', async (req: Request, res: Response) => {
     !['superadmin', 'admin', 'vendedor'].includes(auth.rol || '')
   ) {
     return res.status(403).json({error: 'Rol sin permiso para enviar notificaciones por correo.'});
+  }
+  if (auth.uid !== 'local-operator' && auth.rol !== 'superadmin' && auth.empresaId) {
+    const subCheck = await checkEmpresaSubscriptionServer(auth.empresaId);
+    if (!subCheck.ok) {
+      return res.status(subCheck.status).json({error: subCheck.error});
+    }
   }
 
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
