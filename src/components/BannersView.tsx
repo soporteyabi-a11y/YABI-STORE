@@ -8,6 +8,7 @@ import {
   formatBytesShort,
   optimizeImageForUpload,
 } from '../utils/imageOptimizer';
+import {sanitizeImageSrc} from './ProductImage';
 
 interface BannersViewProps {
   empresaId: string;
@@ -73,8 +74,11 @@ export const BannersView: React.FC<BannersViewProps> = ({
         setImg(dataUrl);
         onNotify(`Banner optimizado en modo local${savingsNote}`, 'info');
       }
-    } catch {
-      onNotify('Error al subir imagen a Storage', 'error');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Error al subir imagen a Storage',
+        'error'
+      );
     } finally {
       setUploading(false);
       e.target.value = '';
@@ -187,7 +191,12 @@ export const BannersView: React.FC<BannersViewProps> = ({
             <label className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
               <Upload className="w-4 h-4 text-[#00C8FF]" />
               <span>{uploading ? 'Optimizando…' : 'Subir foto'}</span>
-              <input type="file" accept="image/*" onChange={handleUploadFile} className="hidden" />
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                onChange={handleUploadFile}
+                className="hidden"
+              />
             </label>
             <button
               type="submit"
@@ -200,10 +209,10 @@ export const BannersView: React.FC<BannersViewProps> = ({
           </div>
         </div>
 
-        {img && (
+        {sanitizeImageSrc(img) && (
           <div className="flex items-center gap-3 pt-1">
             <img
-              src={img}
+              src={sanitizeImageSrc(img) || ''}
               alt="Vista previa de banner"
               referrerPolicy="no-referrer"
               className="w-28 aspect-video rounded-lg object-contain bg-slate-100 dark:bg-[#070E1A] border border-slate-200 dark:border-[#0D1E35]"
@@ -234,13 +243,17 @@ export const BannersView: React.FC<BannersViewProps> = ({
                   : 'border-slate-200/80 dark:border-[#0D1E35]'
               }`}
             >
-              <div className="relative aspect-video bg-slate-100 dark:bg-[#070E1A] overflow-hidden">
-                <img
-                  src={b.img}
-                  alt={b.titulo}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
-                />
+              <div className="relative aspect-video bg-slate-100 dark:bg-[#070E1A] overflow-hidden flex items-center justify-center">
+                {sanitizeImageSrc(b.img) ? (
+                  <img
+                    src={sanitizeImageSrc(b.img) || ''}
+                    alt={b.titulo}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <ImageIcon className="w-8 h-8 text-slate-400" />
+                )}
               </div>
               <div className="px-4 pt-3 pb-1">
                 <p className="text-sm font-bold text-slate-900 dark:text-white truncate">{b.titulo}</p>

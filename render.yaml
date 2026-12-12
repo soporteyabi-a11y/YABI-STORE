@@ -46,6 +46,10 @@ services:
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: dist
+    headers:
+      - path: /manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json; charset=utf-8
     routes:
       - type: rewrite
         source: /*

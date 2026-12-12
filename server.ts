@@ -196,6 +196,7 @@ function buildAdminPrompt(ctx: AdminContextPayload): string {
 }
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(express.json({limit: '512kb'}));
 
@@ -624,13 +625,39 @@ async function hydrateStorefrontContextFromSupabase(
       apikey: sbEnv.readKey,
       Authorization: `Bearer ${sbEnv.readKey}`,
     };
-    const [empResp, prodResp] = await Promise.all([
-      fetch(
-        `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
-          targetEmpId
-        )}&select=id,nombre,ciudad,whatsapp,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
-        {headers}
-      ),
+    const empPromise = sbEnv.serviceKey
+      ? fetch(
+          `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
+            targetEmpId
+          )}&select=id,nombre,ciudad,whatsapp,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+          {headers}
+        ).then(async (resp) => {
+          if (!resp.ok) return {ok: false as const, row: null};
+          const rows = (await resp.json()) as Array<Record<string, unknown>>;
+          return {ok: true as const, row: Array.isArray(rows) ? rows[0] || null : null};
+        })
+      : fetch(`${sbEnv.cleanUrl}/rest/v1/rpc/get_public_storefront_empresa`, {
+          method: 'POST',
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: JSON.stringify({p_empresa_id: targetEmpId}),
+        }).then(async (resp) => {
+          if (resp.ok) {
+            const rpcRow = (await resp.json()) as Record<string, unknown> | null;
+            return {ok: true as const, row: rpcRow && typeof rpcRow === 'object' ? rpcRow : null};
+          }
+          const legacyResp = await fetch(
+            `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
+              targetEmpId
+            )}&select=id,nombre,ciudad,whatsapp,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
+            {headers}
+          );
+          if (!legacyResp.ok) return {ok: false as const, row: null};
+          const rows = (await legacyResp.json()) as Array<Record<string, unknown>>;
+          return {ok: true as const, row: Array.isArray(rows) ? rows[0] || null : null};
+        });
+
+    const [empResult, prodResp] = await Promise.all([
+      empPromise,
       fetch(
         `${sbEnv.cleanUrl}/rest/v1/productos?empresa_id=eq.${encodeURIComponent(
           targetEmpId
@@ -639,11 +666,10 @@ async function hydrateStorefrontContextFromSupabase(
       ),
     ]);
 
-    if (!empResp.ok) {
+    if (!empResult.ok) {
       return {ok: true, context: rawCtx};
     }
-    const empRows = (await empResp.json()) as Array<Record<string, unknown>>;
-    const empRow = Array.isArray(empRows) ? empRows[0] || null : null;
+    const empRow = empResult.row;
     if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
       return {
         ok: false,

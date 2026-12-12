@@ -6,6 +6,7 @@ import {GoogleGenAI, Type} from '@google/genai';
 import 'dotenv/config';
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const port = Number(process.env.PORT) || 4000;
 

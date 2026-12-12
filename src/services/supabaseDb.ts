@@ -772,8 +772,8 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   hasCloudReviews: boolean;
 }> {
   const sb = getClient();
-  const [empRes, prodRes, banRes, revRes] = await Promise.all([
-    sb.from('empresas').select('*').eq('id', empresaId).maybeSingle(),
+  const [rpcEmpRes, prodRes, banRes, revRes] = await Promise.all([
+    sb.rpc('get_public_storefront_empresa', {p_empresa_id: empresaId}),
     sb.from('productos').select('*').eq('empresa_id', empresaId).neq('estado', 'Inactivo'),
     sb.from('banners').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
     sb
@@ -783,8 +783,40 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
       .eq('estado', 'Aprobada')
       .order('fecha', {ascending: false}),
   ]);
-  if (empRes.error) throw empRes.error;
-  const loadedEmpresa = empRes.data ? mapEmpresa(empRes.data as Record<string, unknown>) : null;
+
+  let rawEmpRow: Record<string, unknown> | null = null;
+  if (!rpcEmpRes.error) {
+    rawEmpRow =
+      rpcEmpRes.data && typeof rpcEmpRes.data === 'object'
+        ? (rpcEmpRes.data as Record<string, unknown>)
+        : null;
+  } else {
+    const missingRpc = /get_public_storefront_empresa|could not find the function|schema cache/i.test(
+      rpcEmpRes.error.message || ''
+    );
+    if (!missingRpc) throw rpcEmpRes.error;
+    const legacyEmpRes = await sb
+      .from('empresas')
+      .select(
+        'id,nombre,nit,direccion,ciudad,telefono,whatsapp,instagram,facebook,wompi_public_key,wompi_link,nequi_numero,llave_breb,banco_info,pago_contra_entrega,shipping_config,iva,color,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at'
+      )
+      .eq('id', empresaId)
+      .maybeSingle();
+    if (legacyEmpRes.error) throw legacyEmpRes.error;
+    rawEmpRow = legacyEmpRes.data as Record<string, unknown> | null;
+  }
+
+  let loadedEmpresa = rawEmpRow ? mapEmpresa(rawEmpRow) : null;
+  if (loadedEmpresa?.shippingConfig?.gastosOperativos) {
+    loadedEmpresa = {
+      ...loadedEmpresa,
+      shippingConfig: {
+        ...loadedEmpresa.shippingConfig,
+        gastosOperativos: undefined,
+      },
+    };
+  }
+
   if (loadedEmpresa && evaluateSubscriptionStatus(loadedEmpresa).isBlocked) {
     return {
       empresa: loadedEmpresa,
@@ -1780,6 +1812,10 @@ export async function uploadImageToSupabaseStorage(
   onProgress?: (pct: number) => void
 ): Promise<string> {
   const sb = getClient();
+  const lowerType = (file.type || '').toLowerCase();
+  if (lowerType === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
+    throw new Error('Los archivos SVG no están permitidos por seguridad. Usa PNG, JPG, WebP o AVIF.');
+  }
   if (onProgress) onProgress(15);
   const preparedFile =
     file.size > 320 * 1024 ? (await optimizeImageForUpload(file, folder)).file : file;

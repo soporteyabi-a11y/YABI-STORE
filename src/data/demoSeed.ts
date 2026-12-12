@@ -143,10 +143,7 @@ const norm = (val?: string | null) => String(val || '').trim().toLowerCase();
 function matchesDemoProductName(name?: string | null): boolean {
   const clean = norm(name);
   if (!clean) return false;
-  return DEMO_PRODUCT_NAMES.some((demoName) => {
-    const d = norm(demoName);
-    return clean === d || clean.startsWith(d.slice(0, 18));
-  });
+  return DEMO_PRODUCT_NAMES.some((demoName) => clean === norm(demoName));
 }
 
 export function isDemoProduct(p: Pick<Product, 'id' | 'nombre' | 'sku'>): boolean {

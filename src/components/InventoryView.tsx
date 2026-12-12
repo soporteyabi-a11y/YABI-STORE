@@ -117,8 +117,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         handleImageSlotChange(slotIdx, dataUrl);
         onNotify(`Imagen cargada en modo local${savingsNote}`, 'info');
       }
-    } catch {
-      onNotify('Error al subir imagen a Supabase Storage', 'error');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Error al subir imagen a Supabase Storage',
+        'error'
+      );
     } finally {
       setUploadingSlot(null);
       e.target.value = '';
@@ -711,7 +714,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           )}
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
                             capture="environment"
                             onChange={(e) => handleImageUploadToSlot(idx, e)}
                             className="hidden"

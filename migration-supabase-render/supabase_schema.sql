@@ -314,6 +314,383 @@ AS $$
 $$;
 
 -- ============================================================================
+-- Cálculo autoritativo de envíos Colombia (espejo server-side de shippingColombia)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.calcular_envio_colombia_yabi(
+  p_shipping_cfg JSONB,
+  p_subtotal NUMERIC,
+  p_descuento NUMERIC,
+  p_transportadora TEXT,
+  p_ciudad_destino TEXT,
+  p_cliente_ciudad TEXT,
+  p_empresa_ciudad TEXT
+)
+RETURNS TABLE (
+  costo_envio NUMERIC,
+  distancia_km INTEGER,
+  es_ciudad_base BOOLEAN
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_cfg JSONB := COALESCE(p_shipping_cfg, '{}'::jsonb);
+  v_activo BOOLEAN := COALESCE((v_cfg->>'activo')::boolean, true);
+  v_modo TEXT := lower(COALESCE(NULLIF(trim(v_cfg->>'modo'), ''), 'hibrido'));
+  v_dom_local NUMERIC := GREATEST(0, COALESCE((v_cfg->>'domicilioLocal')::numeric, 12000));
+  v_tar_cercana NUMERIC := GREATEST(0, COALESCE((v_cfg->>'tarifaCercana')::numeric, 15000));
+  v_tar_media NUMERIC := GREATEST(0, COALESCE((v_cfg->>'tarifaMedia')::numeric, 19000));
+  v_tar_lejana NUMERIC := GREATEST(0, COALESCE((v_cfg->>'tarifaLejana')::numeric, 25000));
+  v_tar_especial NUMERIC := GREATEST(0, COALESCE((v_cfg->>'tarifaEspecial')::numeric, 35000));
+  v_especial_cobro BOOLEAN := COALESCE((v_cfg->>'especialAlCobro')::boolean, false);
+  v_envio_gratis_desde NUMERIC := GREATEST(0, COALESCE((v_cfg->>'envioGratisDesde')::numeric, 0));
+  v_solo_base BOOLEAN := COALESCE((v_cfg->>'envioGratisSoloCiudadBase')::boolean, true);
+  v_acumular BOOLEAN := COALESCE((v_cfg->>'acumularCuponYEnvioGratis')::boolean, false);
+  v_ciudad_base_raw TEXT := COALESCE(NULLIF(trim(v_cfg->>'ciudadBase'), ''), NULLIF(trim(p_empresa_ciudad), ''), 'Cali');
+  v_dest_raw TEXT := COALESCE(NULLIF(trim(p_ciudad_destino), ''), NULLIF(trim(split_part(COALESCE(p_cliente_ciudad, ''), ',', 1)), ''), '');
+  v_dept_raw TEXT := CASE
+    WHEN position(',' IN COALESCE(p_cliente_ciudad, '')) > 0
+      THEN trim(regexp_replace(p_cliente_ciudad, '^.*,', ''))
+    ELSE ''
+  END;
+  v_norm_base TEXT;
+  v_norm_dest TEXT;
+  v_norm_dept TEXT;
+  v_orig_ciudad TEXT := 'Cali';
+  v_orig_lat DOUBLE PRECISION := 3.4516;
+  v_orig_lng DOUBLE PRECISION := -76.532;
+  v_dest_ciudad TEXT;
+  v_dest_dept TEXT;
+  v_dest_lat DOUBLE PRECISION;
+  v_dest_lng DOUBLE PRECISION;
+  v_dest_esp BOOLEAN := false;
+  v_found_dest BOOLEAN := false;
+  v_is_local BOOLEAN := false;
+  v_dist INTEGER := 350;
+  v_dlat DOUBLE PRECISION;
+  v_dlng DOUBLE PRECISION;
+  v_a DOUBLE PRECISION;
+  v_dept_override NUMERIC := NULL;
+  v_dept_rec RECORD;
+  v_cities JSONB := '[
+    {"c":"Cali","d":"Valle del Cauca","la":3.4516,"ln":-76.532,"e":false},
+    {"c":"Palmira","d":"Valle del Cauca","la":3.5394,"ln":-76.3036,"e":false},
+    {"c":"Jamundí","d":"Valle del Cauca","la":3.2607,"ln":-76.5347,"e":false},
+    {"c":"Yumbo","d":"Valle del Cauca","la":3.5823,"ln":-76.4915,"e":false},
+    {"c":"Candelaria","d":"Valle del Cauca","la":3.4067,"ln":-76.3481,"e":false},
+    {"c":"Buga","d":"Valle del Cauca","la":3.9009,"ln":-76.2978,"e":false},
+    {"c":"Tuluá","d":"Valle del Cauca","la":4.0847,"ln":-76.1954,"e":false},
+    {"c":"Cartago","d":"Valle del Cauca","la":4.7464,"ln":-75.9117,"e":false},
+    {"c":"Buenaventura","d":"Valle del Cauca","la":3.8801,"ln":-77.0312,"e":false},
+    {"c":"Zarzal","d":"Valle del Cauca","la":4.3947,"ln":-76.0706,"e":false},
+    {"c":"Sevilla","d":"Valle del Cauca","la":4.2647,"ln":-75.9369,"e":false},
+    {"c":"Caicedonia","d":"Valle del Cauca","la":4.3324,"ln":-75.8266,"e":false},
+    {"c":"Roldanillo","d":"Valle del Cauca","la":4.4125,"ln":-76.1544,"e":false},
+    {"c":"Dagua","d":"Valle del Cauca","la":3.657,"ln":-76.6889,"e":false},
+    {"c":"Pradera","d":"Valle del Cauca","la":3.4212,"ln":-76.2442,"e":false},
+    {"c":"Florida","d":"Valle del Cauca","la":3.3275,"ln":-76.2348,"e":false},
+    {"c":"Popayán","d":"Cauca","la":2.4448,"ln":-76.6147,"e":false},
+    {"c":"Santander de Quilichao","d":"Cauca","la":3.0095,"ln":-76.4849,"e":false},
+    {"c":"Puerto Tejada","d":"Cauca","la":3.2356,"ln":-76.4167,"e":false},
+    {"c":"Miranda","d":"Cauca","la":3.2494,"ln":-76.2281,"e":false},
+    {"c":"Patía (El Bordo)","d":"Cauca","la":2.1114,"ln":-76.9858,"e":false},
+    {"c":"Pasto","d":"Nariño","la":1.2136,"ln":-77.2811,"e":false},
+    {"c":"Ipiales","d":"Nariño","la":0.8247,"ln":-77.6419,"e":false},
+    {"c":"Tumaco","d":"Nariño","la":1.7986,"ln":-78.8156,"e":false},
+    {"c":"Armenia","d":"Quindío","la":4.5339,"ln":-75.6811,"e":false},
+    {"c":"Calarcá","d":"Quindío","la":4.5293,"ln":-75.6408,"e":false},
+    {"c":"Montenegro","d":"Quindío","la":4.5664,"ln":-75.7511,"e":false},
+    {"c":"Pereira","d":"Risaralda","la":4.8133,"ln":-75.6961,"e":false},
+    {"c":"Dosquebradas","d":"Risaralda","la":4.8364,"ln":-75.6722,"e":false},
+    {"c":"Santa Rosa de Cabal","d":"Risaralda","la":4.8686,"ln":-75.6214,"e":false},
+    {"c":"Manizales","d":"Caldas","la":5.0703,"ln":-75.5138,"e":false},
+    {"c":"Chinchiná","d":"Caldas","la":4.9831,"ln":-75.6036,"e":false},
+    {"c":"La Dorada","d":"Caldas","la":5.4519,"ln":-74.6644,"e":false},
+    {"c":"Bogotá D.C.","d":"Bogotá D.C.","la":4.711,"ln":-74.0721,"e":false},
+    {"c":"Soacha","d":"Cundinamarca","la":4.5794,"ln":-74.2168,"e":false},
+    {"c":"Chía","d":"Cundinamarca","la":4.8588,"ln":-74.0587,"e":false},
+    {"c":"Zipaquirá","d":"Cundinamarca","la":5.0221,"ln":-74.0048,"e":false},
+    {"c":"Facatativá","d":"Cundinamarca","la":4.8137,"ln":-74.3545,"e":false},
+    {"c":"Fusagasugá","d":"Cundinamarca","la":4.3365,"ln":-74.3638,"e":false},
+    {"c":"Girardot","d":"Cundinamarca","la":4.3008,"ln":-74.8075,"e":false},
+    {"c":"Mosquera","d":"Cundinamarca","la":4.7059,"ln":-74.2302,"e":false},
+    {"c":"Madrid","d":"Cundinamarca","la":4.7325,"ln":-74.2642,"e":false},
+    {"c":"Funza","d":"Cundinamarca","la":4.7164,"ln":-74.212,"e":false},
+    {"c":"Medellín","d":"Antioquia","la":6.2442,"ln":-75.5812,"e":false},
+    {"c":"Envigado","d":"Antioquia","la":6.1719,"ln":-75.5866,"e":false},
+    {"c":"Itagüí","d":"Antioquia","la":6.1846,"ln":-75.5991,"e":false},
+    {"c":"Bello","d":"Antioquia","la":6.3373,"ln":-75.5579,"e":false},
+    {"c":"Sabaneta","d":"Antioquia","la":6.1515,"ln":-75.6166,"e":false},
+    {"c":"Rionegro","d":"Antioquia","la":6.1552,"ln":-75.3737,"e":false},
+    {"c":"Apartadó","d":"Antioquia","la":7.883,"ln":-76.6259,"e":false},
+    {"c":"Turbo","d":"Antioquia","la":8.0926,"ln":-76.7282,"e":false},
+    {"c":"Ibagué","d":"Tolima","la":4.4389,"ln":-75.2322,"e":false},
+    {"c":"Espinal","d":"Tolima","la":4.1492,"ln":-74.8843,"e":false},
+    {"c":"Melgar","d":"Tolima","la":4.2048,"ln":-74.6408,"e":false},
+    {"c":"Neiva","d":"Huila","la":2.9273,"ln":-75.2819,"e":false},
+    {"c":"Pitalito","d":"Huila","la":1.8537,"ln":-76.0507,"e":false},
+    {"c":"Garzón","d":"Huila","la":2.1959,"ln":-75.6278,"e":false},
+    {"c":"Bucaramanga","d":"Santander","la":7.1193,"ln":-73.1227,"e":false},
+    {"c":"Floridablanca","d":"Santander","la":7.0622,"ln":-73.0864,"e":false},
+    {"c":"Girón","d":"Santander","la":7.0683,"ln":-73.1698,"e":false},
+    {"c":"Piedecuesta","d":"Santander","la":6.9879,"ln":-73.05,"e":false},
+    {"c":"Barrancabermeja","d":"Santander","la":7.0653,"ln":-73.8547,"e":false},
+    {"c":"San Gil","d":"Santander","la":6.5547,"ln":-73.1336,"e":false},
+    {"c":"Cúcuta","d":"Norte de Santander","la":7.8939,"ln":-72.5078,"e":false},
+    {"c":"Ocaña","d":"Norte de Santander","la":8.2377,"ln":-73.356,"e":false},
+    {"c":"Pamplona","d":"Norte de Santander","la":7.3756,"ln":-72.6479,"e":false},
+    {"c":"Tunja","d":"Boyacá","la":5.5353,"ln":-73.3678,"e":false},
+    {"c":"Duitama","d":"Boyacá","la":5.8245,"ln":-73.0341,"e":false},
+    {"c":"Sogamoso","d":"Boyacá","la":5.7143,"ln":-72.9339,"e":false},
+    {"c":"Barranquilla","d":"Atlántico","la":10.9685,"ln":-74.7813,"e":false},
+    {"c":"Soledad","d":"Atlántico","la":10.9184,"ln":-74.7646,"e":false},
+    {"c":"Cartagena","d":"Bolívar","la":10.391,"ln":-75.4794,"e":false},
+    {"c":"Magangué","d":"Bolívar","la":9.242,"ln":-74.7547,"e":false},
+    {"c":"Santa Marta","d":"Magdalena","la":11.2408,"ln":-74.199,"e":false},
+    {"c":"Ciénaga","d":"Magdalena","la":11.007,"ln":-74.2477,"e":false},
+    {"c":"Montería","d":"Córdoba","la":8.748,"ln":-75.8814,"e":false},
+    {"c":"Lorica","d":"Córdoba","la":9.2365,"ln":-75.8135,"e":false},
+    {"c":"Sincelejo","d":"Sucre","la":9.3047,"ln":-75.3978,"e":false},
+    {"c":"Valledupar","d":"Cesar","la":10.4631,"ln":-73.2532,"e":false},
+    {"c":"Aguachica","d":"Cesar","la":8.3084,"ln":-73.6117,"e":false},
+    {"c":"Riohacha","d":"La Guajira","la":11.5444,"ln":-72.9072,"e":false},
+    {"c":"Maicao","d":"La Guajira","la":11.3774,"ln":-72.2389,"e":false},
+    {"c":"Villavicencio","d":"Meta","la":4.142,"ln":-73.6266,"e":false},
+    {"c":"Acacías","d":"Meta","la":3.987,"ln":-73.7579,"e":false},
+    {"c":"Yopal","d":"Casanare","la":5.3378,"ln":-72.3959,"e":false},
+    {"c":"Arauca","d":"Arauca","la":7.0847,"ln":-70.7591,"e":false},
+    {"c":"Florencia","d":"Caquetá","la":1.6144,"ln":-75.6062,"e":false},
+    {"c":"Mocoa","d":"Putumayo","la":1.1528,"ln":-76.6475,"e":false},
+    {"c":"Quibdó","d":"Chocó","la":5.6947,"ln":-76.6611,"e":false},
+    {"c":"San Andrés","d":"San Andrés y Providencia","la":12.5847,"ln":-81.7006,"e":true},
+    {"c":"Providencia","d":"San Andrés y Providencia","la":13.3494,"ln":-81.3747,"e":true},
+    {"c":"Leticia","d":"Amazonas","la":-4.2153,"ln":-69.9406,"e":true},
+    {"c":"San José del Guaviare","d":"Guaviare","la":2.5729,"ln":-72.6459,"e":true},
+    {"c":"Inírida","d":"Guainía","la":3.8653,"ln":-67.9239,"e":true},
+    {"c":"Mitú","d":"Vaupés","la":1.2578,"ln":-70.2347,"e":true},
+    {"c":"Puerto Carreño","d":"Vichada","la":6.189,"ln":-67.4859,"e":true}
+  ]'::jsonb;
+  v_row JSONB;
+  v_rc TEXT;
+  v_rd TEXT;
+BEGIN
+  IF COALESCE(p_transportadora, '') = 'Recoger en tienda' THEN
+    RETURN QUERY SELECT 0::numeric, 0::integer, false;
+    RETURN;
+  END IF;
+
+  IF NOT v_activo THEN
+    RETURN QUERY SELECT 0::numeric, 0::integer, false;
+    RETURN;
+  END IF;
+
+  v_norm_base := lower(translate(trim(v_ciudad_base_raw), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+  v_norm_dest := lower(translate(trim(v_dest_raw), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+  v_norm_dept := lower(translate(trim(v_dept_raw), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+
+  FOR v_row IN SELECT * FROM jsonb_array_elements(v_cities)
+  LOOP
+    v_rc := lower(translate(v_row->>'c', 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+    IF v_rc = v_norm_base OR (v_norm_base <> '' AND (v_rc LIKE '%' || v_norm_base || '%' OR v_norm_base LIKE '%' || v_rc || '%')) THEN
+      v_orig_ciudad := v_row->>'c';
+      v_orig_lat := (v_row->>'la')::double precision;
+      v_orig_lng := (v_row->>'ln')::double precision;
+      EXIT WHEN v_rc = v_norm_base;
+    END IF;
+  END LOOP;
+
+  IF v_norm_dest <> '' THEN
+    FOR v_row IN SELECT * FROM jsonb_array_elements(v_cities)
+    LOOP
+      v_rc := lower(translate(v_row->>'c', 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+      v_rd := lower(translate(v_row->>'d', 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+      IF v_rc = v_norm_dest AND (v_norm_dept = '' OR v_rd = v_norm_dept) THEN
+        v_dest_ciudad := v_row->>'c';
+        v_dest_dept := v_row->>'d';
+        v_dest_lat := (v_row->>'la')::double precision;
+        v_dest_lng := (v_row->>'ln')::double precision;
+        v_dest_esp := COALESCE((v_row->>'e')::boolean, false);
+        v_found_dest := true;
+        EXIT;
+      END IF;
+    END LOOP;
+
+    IF NOT v_found_dest THEN
+      FOR v_row IN SELECT * FROM jsonb_array_elements(v_cities)
+      LOOP
+        v_rc := lower(translate(v_row->>'c', 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+        IF v_rc = v_norm_dest OR v_rc LIKE '%' || v_norm_dest || '%' OR v_norm_dest LIKE '%' || v_rc || '%' THEN
+          v_dest_ciudad := v_row->>'c';
+          v_dest_dept := v_row->>'d';
+          v_dest_lat := (v_row->>'la')::double precision;
+          v_dest_lng := (v_row->>'ln')::double precision;
+          v_dest_esp := COALESCE((v_row->>'e')::boolean, false);
+          v_found_dest := true;
+          EXIT WHEN v_rc = v_norm_dest;
+        END IF;
+      END LOOP;
+    END IF;
+  END IF;
+
+  IF NOT v_found_dest AND v_norm_dept <> '' THEN
+    FOR v_row IN SELECT * FROM jsonb_array_elements(v_cities)
+    LOOP
+      v_rd := lower(translate(v_row->>'d', 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN'));
+      IF v_rd = v_norm_dept THEN
+        v_dest_ciudad := v_row->>'c';
+        v_dest_dept := v_row->>'d';
+        v_dest_lat := (v_row->>'la')::double precision;
+        v_dest_lng := (v_row->>'ln')::double precision;
+        v_dest_esp := COALESCE((v_row->>'e')::boolean, false);
+        v_found_dest := true;
+        EXIT;
+      END IF;
+    END LOOP;
+  END IF;
+
+  v_is_local := (
+    (v_norm_dest <> '' AND v_norm_dest = lower(translate(v_orig_ciudad, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN')))
+    OR (v_found_dest AND lower(translate(v_dest_ciudad, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN')) = lower(translate(v_orig_ciudad, 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN')))
+  );
+
+  IF v_is_local THEN
+    v_dist := 0;
+  ELSIF v_found_dest THEN
+    v_dlat := radians(v_dest_lat - v_orig_lat);
+    v_dlng := radians(v_dest_lng - v_orig_lng);
+    v_a := power(sin(v_dlat / 2.0), 2)
+      + cos(radians(v_orig_lat)) * cos(radians(v_dest_lat)) * power(sin(v_dlng / 2.0), 2);
+    v_dist := ROUND(6371.0 * 2.0 * atan2(sqrt(v_a), sqrt(GREATEST(0.0, 1.0 - v_a))))::integer;
+  ELSE
+    v_dist := 350;
+  END IF;
+
+  IF v_envio_gratis_desde > 0
+    AND p_subtotal >= v_envio_gratis_desde
+    AND (NOT v_solo_base OR v_is_local)
+    AND (COALESCE(p_descuento, 0) = 0 OR v_acumular) THEN
+    RETURN QUERY SELECT 0::numeric, v_dist, v_is_local;
+    RETURN;
+  END IF;
+
+  IF v_is_local THEN
+    RETURN QUERY SELECT v_dom_local, 0::integer, true;
+    RETURN;
+  END IF;
+
+  IF v_modo IN ('hibrido', 'zonas') THEN
+    v_norm_dept := COALESCE(NULLIF(v_norm_dept, ''), lower(translate(COALESCE(v_dest_dept, ''), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN')));
+    IF v_norm_dept <> '' THEN
+      FOR v_dept_rec IN
+        SELECT key, value FROM jsonb_each_text(COALESCE(v_cfg->'departamentoTarifas', '{}'::jsonb))
+      LOOP
+        IF lower(translate(trim(v_dept_rec.key), 'áéíóúüñÁÉÍÓÚÜÑ', 'aeiouunAEIOUUN')) = v_norm_dept
+          AND v_dept_rec.value ~ '^\d+(\.\d+)?$'
+          AND v_dept_rec.value::numeric >= 0 THEN
+          v_dept_override := v_dept_rec.value::numeric;
+          EXIT;
+        END IF;
+      END LOOP;
+      IF v_dept_override IS NOT NULL THEN
+        RETURN QUERY SELECT v_dept_override, v_dist, false;
+        RETURN;
+      END IF;
+    END IF;
+  END IF;
+
+  IF v_dest_esp THEN
+    RETURN QUERY SELECT (CASE WHEN v_especial_cobro THEN 0 ELSE v_tar_especial END)::numeric, v_dist, false;
+    RETURN;
+  END IF;
+
+  IF v_dist <= 120 THEN
+    RETURN QUERY SELECT v_tar_cercana, v_dist, false;
+  ELSIF v_dist <= 420 THEN
+    RETURN QUERY SELECT v_tar_media, v_dist, false;
+  ELSE
+    RETURN QUERY SELECT v_tar_lejana, v_dist, false;
+  END IF;
+END;
+$$;
+
+-- ============================================================================
+-- Lectura pública segura para Tienda Online (oculta gastosOperativos y facturación)
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.get_public_storefront_empresa(p_empresa_id TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_emp RECORD;
+  v_sub_ok BOOLEAN;
+  v_safe_shipping JSONB;
+BEGIN
+  IF NULLIF(trim(COALESCE(p_empresa_id, '')), '') IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT *
+  INTO v_emp
+  FROM public.empresas
+  WHERE id = trim(p_empresa_id)
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  v_sub_ok := public.is_company_subscription_active(v_emp.id);
+  IF v_emp.activa IS NOT TRUE OR NOT v_sub_ok THEN
+    RETURN jsonb_build_object(
+      'id', v_emp.id,
+      'nombre', v_emp.nombre,
+      'color', COALESCE(v_emp.color, '#00C8FF'),
+      'activa', false,
+      'suscripcion_estado', 'pausada'
+    );
+  END IF;
+
+  v_safe_shipping := CASE
+    WHEN v_emp.shipping_config IS NOT NULL
+      THEN v_emp.shipping_config - 'gastosOperativos'
+    ELSE NULL
+  END;
+
+  RETURN jsonb_build_object(
+    'id', v_emp.id,
+    'nombre', v_emp.nombre,
+    'nit', v_emp.nit,
+    'direccion', v_emp.direccion,
+    'ciudad', v_emp.ciudad,
+    'telefono', v_emp.telefono,
+    'whatsapp', v_emp.whatsapp,
+    'instagram', v_emp.instagram,
+    'facebook', v_emp.facebook,
+    'wompi_public_key', v_emp.wompi_public_key,
+    'wompi_link', v_emp.wompi_link,
+    'nequi_numero', v_emp.nequi_numero,
+    'llave_breb', v_emp.llave_breb,
+    'banco_info', v_emp.banco_info,
+    'pago_contra_entrega', COALESCE(v_emp.pago_contra_entrega, true),
+    'shipping_config', v_safe_shipping,
+    'iva', COALESCE(v_emp.iva, 0),
+    'color', COALESCE(v_emp.color, '#00C8FF'),
+    'activa', true,
+    'suscripcion_estado', 'activa'
+  );
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_public_storefront_empresa(TEXT) TO anon, authenticated;
+
+-- ============================================================================
 -- Funciones Atómicas (equivalentes a Firestore writeBatch)
 -- ============================================================================
 
@@ -342,7 +719,9 @@ DECLARE
   v_existing_cliente_id TEXT;
   v_existing_sale_emp TEXT;
   v_empresa_activa BOOLEAN;
+  v_empresa_ciudad TEXT;
   v_shipping_cfg JSONB;
+  v_ship_calc RECORD;
   v_items JSONB := COALESCE(p_venta->'items', '[]'::jsonb);
   v_clean_items JSONB := '[]'::jsonb;
   v_calc_subtotal NUMERIC := 0;
@@ -382,7 +761,10 @@ BEGIN
     RAISE EXCEPTION 'empresa_id e id de venta requeridos';
   END IF;
 
-  SELECT activa, shipping_config INTO v_empresa_activa, v_shipping_cfg FROM public.empresas WHERE id = v_empresa_id;
+  SELECT activa, ciudad, shipping_config
+  INTO v_empresa_activa, v_empresa_ciudad, v_shipping_cfg
+  FROM public.empresas
+  WHERE id = v_empresa_id;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Empresa no encontrada';
   END IF;
@@ -553,11 +935,6 @@ BEGIN
       v_first_prod_nombre := v_first_prod_nombre || ' (+' || (jsonb_array_length(v_clean_items) - 1)::text || ')';
     END IF;
 
-    v_ciudad_base_norm := lower(translate(trim(COALESCE(v_shipping_cfg->>'ciudadBase', 'Cali')), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuAEIOUU'));
-    v_ciudad_dest_norm := lower(translate(trim(COALESCE(v_ciudad_destino, v_cliente_ciudad, '')), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuAEIOUU'));
-    v_is_ciudad_base := (COALESCE(v_distancia_km, -1) = 0)
-      OR (v_ciudad_dest_norm <> '' AND (v_ciudad_dest_norm = v_ciudad_base_norm OR v_ciudad_dest_norm LIKE v_ciudad_base_norm || '%'));
-
     v_cupon_activo := COALESCE((v_shipping_cfg->>'cuponActivo')::boolean, false);
     v_cupon_codigo_cfg := upper(COALESCE(NULLIF(trim(v_shipping_cfg->>'cuponCodigo'), ''), 'BIENVENIDO10'));
     v_cupon_pct := LEAST(50, GREATEST(0, COALESCE((v_shipping_cfg->>'cuponPorcentaje')::numeric, 10)));
@@ -596,38 +973,21 @@ BEGIN
       v_descuento := ROUND(v_calc_total * (v_cupon_pct / 100.0));
     END IF;
 
-    IF COALESCE(p_venta->>'transportadora', '') = 'Recoger en tienda' THEN
-      v_envio := 0;
-    ELSIF v_shipping_cfg IS NOT NULL THEN
-      IF COALESCE((v_shipping_cfg->>'activo')::boolean, true) IS FALSE THEN
-        v_envio := 0;
-      ELSIF v_envio_gratis_desde > 0
-        AND v_calc_total >= v_envio_gratis_desde
-        AND (NOT v_solo_ciudad_base OR v_is_ciudad_base)
-        AND (v_descuento = 0 OR v_acumular_promo) THEN
-        v_envio := 0;
-      ELSIF v_envio_req IN (
-        COALESCE((v_shipping_cfg->>'domicilioLocal')::numeric, 12000),
-        COALESCE((v_shipping_cfg->>'tarifaCercana')::numeric, 15000),
-        COALESCE((v_shipping_cfg->>'tarifaMedia')::numeric, 19000),
-        COALESCE((v_shipping_cfg->>'tarifaLejana')::numeric, 25000),
-        COALESCE((v_shipping_cfg->>'tarifaEspecial')::numeric, 35000)
-      ) OR (COALESCE((v_shipping_cfg->>'especialAlCobro')::boolean, false) AND v_envio_req = 0)
-        OR EXISTS (
-          SELECT 1 FROM jsonb_each_text(COALESCE(v_shipping_cfg->'departamentoTarifas', '{}'::jsonb)) jt
-          WHERE jt.value ~ '^\d+(\.\d+)?$' AND jt.value::numeric = v_envio_req
-        ) THEN
-        v_envio := v_envio_req;
-      ELSE
-        v_envio := GREATEST(0, COALESCE((v_shipping_cfg->>'domicilioLocal')::numeric, 12000));
-      END IF;
-    ELSE
-      IF v_envio_req IN (0, 12000, 15000, 19000, 25000, 35000) THEN
-        v_envio := v_envio_req;
-      ELSE
-        v_envio := 12000;
-      END IF;
-    END IF;
+    -- Cálculo autoritativo de envío en servidor (no confía en envío/distancia enviados por cliente anónimo)
+    SELECT *
+    INTO v_ship_calc
+    FROM public.calcular_envio_colombia_yabi(
+      v_shipping_cfg,
+      v_calc_total,
+      v_descuento,
+      p_venta->>'transportadora',
+      v_ciudad_destino,
+      v_cliente_ciudad,
+      v_empresa_ciudad
+    );
+    v_envio := GREATEST(0, COALESCE(v_ship_calc.costo_envio, 0));
+    v_distancia_km := v_ship_calc.distancia_km;
+    v_is_ciudad_base := COALESCE(v_ship_calc.es_ciudad_base, false);
 
     v_calc_total := GREATEST(0, v_calc_total - v_descuento) + v_envio;
   END IF;
@@ -1640,10 +2000,15 @@ CREATE TRIGGER trg_protect_empresa_subscription
   FOR EACH ROW
   EXECUTE FUNCTION public.protect_empresa_subscription_fields();
 
--- Catálogo público en Tienda Online (lectura anónima de empresas, productos y banners activos)
+-- Lectura directa de empresas restringida a usuarios autenticados de su empresa o superadmin
+-- (El Storefront público consume public.get_public_storefront_empresa(p_empresa_id))
 DROP POLICY IF EXISTS "Lectura publica empresa storefront" ON public.empresas;
-CREATE POLICY "Lectura publica empresa storefront" ON public.empresas
-  FOR SELECT USING (activa = true OR id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Acceso empresa autenticada" ON public.empresas;
+CREATE POLICY "Acceso empresa autenticada" ON public.empresas
+  FOR SELECT USING (
+    public.is_superadmin()
+    OR (auth.uid() IS NOT NULL AND id = public.current_user_empresa_id())
+  );
 
 DROP POLICY IF EXISTS "Catalogo publico productos" ON public.productos;
 CREATE POLICY "Catalogo publico productos" ON public.productos
@@ -2070,6 +2435,7 @@ BEGIN
     FOR INSERT WITH CHECK (
       bucket_id = 'yabi-media'
       AND auth.uid() IS NOT NULL
+      AND lower(name) !~ '\.(svg|html?|xhtml|js|mjs)$'
       AND (
         public.is_superadmin()
         OR (storage.foldername(name))[1] = 'empresas' AND (storage.foldername(name))[2] = public.current_user_empresa_id()

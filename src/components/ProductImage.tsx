@@ -21,9 +21,10 @@ function getCategoryIcon(category: string) {
   return Package;
 }
 
-function sanitizeImageSrc(raw?: string): string | null {
+export function sanitizeImageSrc(raw?: string): string | null {
   const val = (raw || '').trim();
   if (!val) return null;
+  if (/\.svg(?:$|[?#])/i.test(val)) return null;
   if (val.startsWith('/') && !val.startsWith('//')) return val;
   if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(val)) {
     return val;
@@ -31,6 +32,7 @@ function sanitizeImageSrc(raw?: string): string | null {
   if (val.startsWith('blob:')) return val;
   try {
     const parsed = new URL(val);
+    if (/\.svg$/i.test(parsed.pathname)) return null;
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.toString();
     }

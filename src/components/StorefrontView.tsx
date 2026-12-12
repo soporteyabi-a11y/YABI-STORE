@@ -48,7 +48,7 @@ import {
 import {AiAgentWidget} from './AiAgentWidget';
 import type {StorefrontAiContext} from '../services/aiAgent';
 import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
-import {ProductImage} from './ProductImage';
+import {ProductImage, sanitizeImageSrc} from './ProductImage';
 
 interface StorefrontViewProps {
   empresa: EmpresaConfig;
@@ -1099,18 +1099,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
 
           <div className="lg:col-span-6 relative flex flex-col justify-center bg-slate-100/80 dark:bg-[#070E1A]/90 border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
-            {activeBanner?.img ? (
+            {activeBanner && sanitizeImageSrc(activeBanner.img) ? (
               <div className="flex flex-col w-full h-full justify-between">
                 <div className="relative w-full aspect-video bg-slate-950/5 dark:bg-[#050A14] overflow-hidden">
                   <img
-                    src={activeBanner.img}
+                    src={sanitizeImageSrc(activeBanner.img) || ''}
                     alt=""
                     aria-hidden="true"
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-35 dark:opacity-30 pointer-events-none select-none"
                   />
                   <img
-                    src={activeBanner.img}
+                    src={sanitizeImageSrc(activeBanner.img) || ''}
                     alt={activeBanner.titulo || empresa.nombre}
                     referrerPolicy="no-referrer"
                     className="relative z-10 w-full h-full object-contain object-center"

@@ -104,12 +104,15 @@ export async function optimizeImageForUpload(
   const originalBytes = file.size;
   const lowerType = (file.type || '').toLowerCase();
 
-  // Preserve animated GIFs, vector SVGs, or non-browser environments untouched
+  if (lowerType === 'image/svg+xml' || /\.svg$/i.test(file.name || '')) {
+    throw new Error('Formato SVG no permitido por seguridad. Usa PNG, JPG o WebP.');
+  }
+
+  // Preserve animated GIFs or non-browser environments untouched
   if (
     typeof document === 'undefined' ||
     !lowerType.startsWith('image/') ||
-    lowerType === 'image/gif' ||
-    lowerType === 'image/svg+xml'
+    lowerType === 'image/gif'
   ) {
     return {
       file,
