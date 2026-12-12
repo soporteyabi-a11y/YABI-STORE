@@ -136,6 +136,11 @@ export async function startWompiWebCheckout(params: {
       );
     }
 
+    try {
+      sessionStorage.setItem('yabi_wompi_env', isSandbox ? 'sandbox' : 'production');
+    } catch {
+      // ignore storage restrictions
+    }
     window.location.assign(checkoutUrl.toString());
     return {redirected: true};
   } catch {

@@ -639,9 +639,21 @@ export default function App() {
       const wompiTxId = queryParams.get('id')?.trim();
       if (wompiTxId && /^[A-Za-z0-9_-]{4,80}$/.test(wompiTxId)) {
         const envParam = (queryParams.get('env') || '').trim().toLowerCase();
-        const isSandbox =
-          envParam === 'test' || Boolean(empresa.wompiPublicKey?.trim().startsWith('pub_test_'));
-        checkWompiTransactionStatus(wompiTxId, isSandbox).then((tx) => {
+        let savedEnv: string | null = null;
+        try {
+          savedEnv = sessionStorage.getItem('yabi_wompi_env');
+        } catch {
+          // ignore
+        }
+        const inferredSandbox =
+          envParam === 'test' ||
+          savedEnv === 'sandbox' ||
+          Boolean(empresa.wompiPublicKey?.trim().startsWith('pub_test_'));
+        (async () => {
+          let tx = await checkWompiTransactionStatus(wompiTxId, inferredSandbox);
+          if (!tx && !envParam) {
+            tx = await checkWompiTransactionStatus(wompiTxId, !inferredSandbox);
+          }
           if (!tx) return;
           if (tx.status === 'APPROVED') {
             notify('¡Pago aprobado en Wompi! Tu pedido quedó confirmado.', 'success');
@@ -655,6 +667,11 @@ export default function App() {
           } else if (tx.status === 'PENDING') {
             notify('Pago en verificación en Wompi. Te confirmaremos en unos instantes.', 'info');
           }
+          try {
+            sessionStorage.removeItem('yabi_wompi_env');
+          } catch {
+            // ignore
+          }
           const nextSearch = new URLSearchParams(window.location.search);
           nextSearch.delete('id');
           nextSearch.delete('env');
@@ -664,7 +681,7 @@ export default function App() {
             document.title,
             `${window.location.pathname}${cleanQs ? `?${cleanQs}` : ''}`
           );
-        });
+        })();
       }
     }
 
@@ -785,16 +802,6 @@ export default function App() {
     setPublicStoreUnavailable(false);
 
     const hideSensitiveLocalCache = !userProfile && (publicStoreMode || isSupabaseConfigured);
-
-    try {
-      const purgeFlagKey = `yabi_demo_purged_v3_${activeEmpresaId}`;
-      if (!localStorage.getItem(purgeFlagKey)) {
-        localStore.purgeDemoLocalData(activeEmpresaId);
-        localStorage.setItem(purgeFlagKey, '1');
-      }
-    } catch {
-      // ignore
-    }
 
     // Hydrate synchronous fallback first, then upgrade from IndexedDB (supports >5MB catalogs & offline queue)
     const cleanLocal = localStore.purgeDemoLocalData(activeEmpresaId);
@@ -931,7 +938,7 @@ export default function App() {
 
     const isSuper = userProfile.rol === 'superadmin';
     const isAdmin = isSuper || userProfile.rol === 'admin';
-    const cloudPurgeKey = `yabi_cloud_demo_purged_v3_${activeEmpresaId}`;
+    const cloudPurgeKey = `yabi_cloud_demo_purged_v4_${activeEmpresaId}`;
     if (
       isAdmin &&
       !unlinkedAccount &&
@@ -1224,7 +1231,7 @@ export default function App() {
     const orderNum = nextSequentialCode(
       '#',
       sales.map((s) => s.orden),
-      1004
+      1000
     );
     const isOnlineOrder = payload.origen === 'Tienda Online';
 
@@ -1342,6 +1349,13 @@ export default function App() {
 
     const prevProductsSnapshot = products;
     const prevSalesSnapshot = sales;
+    if (isOnlineOrder && !userProfile && isSupabaseConfigured && !isOnline) {
+      const msg =
+        'Necesitas conexión a internet para confirmar tu pedido en la tienda. También puedes enviarlo por WhatsApp.';
+      notify(msg, 'error');
+      throw new Error(msg);
+    }
+
     if ((userProfile || isOnlineOrder) && isOnline && isSupabaseConfigured) {
       if (userProfile && dataSource !== 'cloud') {
         const nextSales = [sale, ...sales];
@@ -1356,12 +1370,15 @@ export default function App() {
       try {
         await commitSaleCloud(empresa.id, sale, updatedStocks, cloudCustomerInfo);
       } catch (err: unknown) {
-        if (isCloudBusinessRejection(err)) {
+        if ((!userProfile && isOnlineOrder) || isCloudBusinessRejection(err)) {
           setProducts(prevProductsSnapshot);
           setSales(prevSalesSnapshot);
           localStore.saveProducts(prevProductsSnapshot, empresa.id);
           localStore.saveSales(prevSalesSnapshot, empresa.id);
-          const errMsg = err instanceof Error ? err.message : 'No se pudo completar la orden.';
+          const errMsg =
+            err instanceof Error && isCloudBusinessRejection(err)
+              ? err.message
+              : 'No pudimos registrar tu pedido en el servidor en este momento. Intenta de nuevo o envíanos tu pedido por WhatsApp.';
           notify(errMsg, 'error');
           throw err instanceof Error ? err : new Error(errMsg);
         }
@@ -1652,7 +1669,21 @@ export default function App() {
     }
 
     if (prevSale?.estado === 'Pendiente' && nextSale.estado === 'Pagada') {
-      const matchedCustomer = customers.find((c) => c.id === nextSale.clienteId);
+      const phoneMatch = /Cel:\s*([+\d\s()-]{7,20})/i.exec(nextSale.notas || '');
+      const salePhoneDigits = phoneMatch ? phoneMatch[1].replace(/\D/g, '') : '';
+      const saleNameNorm = (nextSale.cliente || '').trim().toLowerCase();
+      const isGenericName =
+        !saleNameNorm ||
+        saleNameNorm === 'mostrador / cliente general' ||
+        saleNameNorm === 'comprador tienda online';
+      const matchedCustomer =
+        customers.find((c) => c.id === nextSale.clienteId) ||
+        (salePhoneDigits.length >= 7
+          ? customers.find((c) => (c.tel || '').replace(/\D/g, '') === salePhoneDigits)
+          : undefined) ||
+        (!isGenericName
+          ? customers.find((c) => (c.nombre || '').trim().toLowerCase() === saleNameNorm)
+          : undefined);
       const customerEmail = matchedCustomer?.email?.trim();
       if (customerEmail && customerEmail.includes('@')) {
         appendEmailLog(
@@ -2393,8 +2424,7 @@ export default function App() {
       setEmails(cleaned.emails);
       setWishlist(cleaned.wishlist);
       try {
-        localStorage.setItem(`yabi_demo_purged_v3_${empresa.id}`, '1');
-        localStorage.setItem(`yabi_cloud_demo_purged_v3_${empresa.id}`, '1');
+        localStorage.setItem(`yabi_cloud_demo_purged_v4_${empresa.id}`, '1');
       } catch {
         // ignore
       }
@@ -2535,6 +2565,12 @@ export default function App() {
       return;
     }
     localStore.saveActiveEmpresaId(targetId);
+    setOrderNotifications([]);
+    setNotifMenuOpen(false);
+    setReceiptSale(null);
+    setPublicStoreUnavailable(false);
+    seenSalesScopeRef.current = null;
+    seenSaleIdsRef.current.clear();
     setActiveEmpresaId(targetId);
     if (target) setEmpresa(target);
     setEmpresaMenuOpen(false);

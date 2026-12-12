@@ -26,6 +26,7 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
 
   const [selectedProductId, setSelectedProductId] = useState(products[0]?.id || '');
   const [selectedSupplier, setSelectedSupplier] = useState(suppliers[0]?.empresa || '');
+  const [customSupplierMode, setCustomSupplierMode] = useState(false);
   const [qty, setQty] = useState(10);
   const [costoUnit, setCostoUnit] = useState(products[0]?.costo || 0);
   const [notas, setNotas] = useState('');
@@ -33,6 +34,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const [receivingId, setReceivingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const supplierOptions = useMemo(() => {
+    const names = suppliers.map((s) => s.empresa.trim()).filter(Boolean);
+    return Array.from(new Set(names));
+  }, [suppliers]);
 
   const metrics = useMemo(() => {
     const pending = purchases.filter((p) => p.estado === 'Pendiente');
@@ -61,9 +67,14 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
 
   const openModal = () => {
     const firstProd = products[0];
+    const defaultSupplier = firstProd?.proveedor?.trim() || supplierOptions[0] || '';
     setSelectedProductId(firstProd?.id || '');
     setCostoUnit(firstProd?.costo || 0);
-    setSelectedSupplier(firstProd?.proveedor || suppliers[0]?.empresa || '');
+    setSelectedSupplier(defaultSupplier);
+    setCustomSupplierMode(
+      supplierOptions.length === 0 ||
+        (Boolean(defaultSupplier) && !supplierOptions.includes(defaultSupplier))
+    );
     setQty(10);
     setNotas('');
     setModalOpen(true);
@@ -74,7 +85,11 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
     const prod = products.find((p) => p.id === pid);
     if (prod) {
       setCostoUnit(prod.costo);
-      if (prod.proveedor) setSelectedSupplier(prod.proveedor);
+      const prov = (prod.proveedor || '').trim();
+      if (prov) {
+        setSelectedSupplier(prov);
+        setCustomSupplierMode(supplierOptions.length === 0 || !supplierOptions.includes(prov));
+      }
     }
   };
 
@@ -87,12 +102,12 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
       const maxSeq = purchases.reduce((max, p) => {
         const m = /^OC-(\d+)$/i.exec((p.orden || '').trim());
         return m ? Math.max(max, Number(m[1])) : max;
-      }, 201);
-      const ordenNum = `OC-${maxSeq + 1}`;
+      }, 0);
+      const ordenNum = `OC-${String(maxSeq + 1).padStart(3, '0')}`;
       const purchase: Purchase = {
         id: genId('OC'),
         orden: ordenNum,
-        proveedor: selectedSupplier || 'Proveedor General',
+        proveedor: selectedSupplier.trim() || 'Proveedor General',
         productoId: prod.id,
         producto: prod.nombre,
         qty: Math.max(1, Number(qty)),
@@ -331,34 +346,68 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Producto a reponer
                 </label>
-                <select
-                  value={selectedProductId}
-                  onChange={(e) => handleProductChange(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
-                >
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nombre} (Stock: {p.stock})
-                    </option>
-                  ))}
-                </select>
+                {products.length === 0 ? (
+                  <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+                    Primero registra al menos un producto en Inventario para crear órdenes de compra.
+                  </p>
+                ) : (
+                  <select
+                    value={selectedProductId}
+                    onChange={(e) => handleProductChange(e.target.value)}
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  >
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nombre} (Stock: {p.stock})
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Proveedor
-                </label>
-                <select
-                  value={selectedSupplier}
-                  onChange={(e) => setSelectedSupplier(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
-                >
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.empresa}>
-                      {s.empresa}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Proveedor
+                  </label>
+                  {supplierOptions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (customSupplierMode) {
+                          setCustomSupplierMode(false);
+                          setSelectedSupplier(supplierOptions[0] || '');
+                        } else {
+                          setCustomSupplierMode(true);
+                        }
+                      }}
+                      className="text-[11px] font-medium text-sky-600 dark:text-[#00C8FF] hover:underline"
+                    >
+                      {customSupplierMode ? 'Elegir de lista' : 'Escribir otro'}
+                    </button>
+                  )}
+                </div>
+                {customSupplierMode || supplierOptions.length === 0 ? (
+                  <input
+                    type="text"
+                    value={selectedSupplier}
+                    onChange={(e) => setSelectedSupplier(e.target.value)}
+                    placeholder="Nombre del proveedor (o Proveedor General)"
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  />
+                ) : (
+                  <select
+                    value={supplierOptions.includes(selectedSupplier) ? selectedSupplier : supplierOptions[0]}
+                    onChange={(e) => setSelectedSupplier(e.target.value)}
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  >
+                    {supplierOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -412,8 +461,8 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
 
               <button
                 type="submit"
-                disabled={saving}
-                className="w-full min-h-[46px] rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold"
+                disabled={saving || products.length === 0 || !selectedProductId}
+                className="w-full min-h-[46px] rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold"
               >
                 {saving ? 'Creando orden…' : 'Guardar orden de compra'}
               </button>

@@ -835,6 +835,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           'info'
         );
       }
+    } catch (err: unknown) {
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudo confirmar tu pedido. Intenta de nuevo o envíalo por WhatsApp.';
+      if (!/No se pudo completar|Sin conexión|stock|cupón/i.test(errMsg)) {
+        onNotify(errMsg, 'error');
+      }
     } finally {
       setSubmitting(false);
     }

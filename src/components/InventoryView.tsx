@@ -168,7 +168,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   const openCreate = () => {
     setEditing(null);
-    setForm({...EMPTY_FORM, sku: `SKU-${String(products.length + 1).padStart(3, '0')}`});
+    const maxSkuNum = products.reduce((max, p) => {
+      const m = /^SKU-(\d+)$/i.exec((p.sku || '').trim());
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    setForm({
+      ...EMPTY_FORM,
+      sku: `SKU-${String(maxSkuNum + 1).padStart(3, '0')}`,
+    });
     setImageLinks(['', '', '']);
     setIsModalOpen(true);
   };
@@ -438,7 +445,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             >
               <div className="flex items-start gap-3">
                 <ProductImage
-                  src={p.img}
+                  src={p.imgs?.[0] || p.img}
                   alt={p.nombre}
                   category={p.cat}
                   className="w-14 h-14 rounded-xl shrink-0"
@@ -628,7 +635,19 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-mono text-sm text-slate-900 dark:text-white"
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Proveedor
+                  </label>
+                  <input
+                    type="text"
+                    value={form.proveedor || ''}
+                    onChange={(e) => setForm({...form, proveedor: e.target.value})}
+                    placeholder="Nombre del proveedor (opcional)"
+                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Visibilidad en Tienda Online
                   </label>
@@ -642,6 +661,31 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <option value="Activo">Activo (visible en Tienda Online y POS)</option>
                     <option value="Inactivo">Inactivo (oculto en la tienda)</option>
                   </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Descripción del producto
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={form.desc || ''}
+                    onChange={(e) => setForm({...form, desc: e.target.value})}
+                    placeholder="Materiales, tallas, especificaciones o detalles para la tienda online…"
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white resize-none"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.destacado)}
+                      onChange={(e) => setForm({...form, destacado: e.target.checked})}
+                      className="w-4 h-4 rounded accent-sky-600"
+                    />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                      Marcar como producto destacado en la Tienda Online
+                    </span>
+                  </label>
                 </div>
                 <div className="sm:col-span-2 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

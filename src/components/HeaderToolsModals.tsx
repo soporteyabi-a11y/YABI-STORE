@@ -89,7 +89,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                 <div key={p.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <ProductImage
-                      src={p.img}
+                      src={p.imgs?.[0] || p.img}
                       alt={p.nombre}
                       category={p.cat}
                       className="w-10 h-10 rounded-lg shrink-0"

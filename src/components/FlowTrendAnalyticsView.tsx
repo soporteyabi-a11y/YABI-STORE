@@ -249,14 +249,27 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
       totalOutflows > 0 ? revenue / totalOutflows : revenue > 0 ? revenue / 1000 : 0;
 
     const productCostTotal = periodSales.reduce((sum, s) => {
-      if (typeof s.costoTotal === 'number') return sum + s.costoTotal;
-      const prod = products.find((p) => p.id === s.productoId);
+      if (typeof s.costoTotal === 'number' && s.costoTotal > 0) return sum + s.costoTotal;
       const netSale = Math.max(0, Number(s.total || 0) - Number(s.envio || 0));
-      return sum + (prod ? prod.costo * s.qty : Math.round(netSale * 0.55));
+      if (Array.isArray(s.items) && s.items.length > 0) {
+        const itemsCost = s.items.reduce((acc, it) => {
+          const itemCosto = Number(it.costo || 0);
+          if (itemCosto > 0) return acc + itemCosto * Number(it.qty || 0);
+          const matchedProd = products.find((p) => p.id === it.productoId);
+          if (matchedProd && matchedProd.costo > 0) {
+            return acc + matchedProd.costo * Number(it.qty || 0);
+          }
+          const lineNet = Number(it.precio || 0) * Number(it.qty || 0);
+          return acc + Math.round(lineNet * 0.55);
+        }, 0);
+        if (itemsCost > 0) return sum + itemsCost;
+      }
+      const prod = products.find((p) => p.id === s.productoId);
+      return sum + (prod && prod.costo > 0 ? prod.costo * s.qty : Math.round(netSale * 0.55));
     }, 0);
     const shippingTotal = periodSales.reduce((sum, s) => sum + Number(s.envio || 0), 0);
     const productRevenue = Math.max(0, revenue - shippingTotal);
-    const grossProfit = Math.max(0, productRevenue - productCostTotal);
+    const grossProfit = productRevenue - productCostTotal;
     const grossMarginPct = productRevenue > 0 ? (grossProfit / productRevenue) * 100 : 0;
 
     const revChangePct =
@@ -985,15 +998,24 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
           <div className="rounded-xl border border-slate-200/80 dark:border-[#11243E] bg-slate-900 text-white p-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-slate-300">
               <span className="font-semibold">Cobertura y Margen</span>
-              <span className="font-mono tabular-nums text-[11px] text-emerald-400">
+              <span
+                className={`font-mono tabular-nums text-[11px] ${
+                  summary.grossMarginPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                }`}
+              >
                 Margen {summary.grossMarginPct.toFixed(1)}%
               </span>
             </div>
             <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-sky-400">
               {summary.coverageRatio.toFixed(1)}x
             </p>
-            <p className="text-[11px] text-slate-300 font-mono tabular-nums truncate">
-              Utilidad prod. {formatCOP(summary.grossProfit)}
+            <p
+              className={`text-[11px] font-mono tabular-nums truncate ${
+                summary.grossProfit >= 0 ? 'text-slate-300' : 'text-rose-300'
+              }`}
+            >
+              Utilidad prod. {summary.grossProfit < 0 ? '-' : ''}
+              {formatCOP(Math.abs(summary.grossProfit))}
             </p>
           </div>
         </div>
