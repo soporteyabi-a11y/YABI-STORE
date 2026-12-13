@@ -40,6 +40,7 @@ import {AiAgentWidget} from './components/AiAgentWidget';
 import {StorefrontView} from './components/StorefrontView';
 import {useOnlineStatus, usePWAInstall} from './hooks/usePWAInstall';
 import type {AdminAiContext} from './services/aiAgent';
+import {invalidateAiEcosystemCache} from './services/aiEcosystem';
 
 const AiControlCenterView = lazy(() =>
   import('./components/AiControlCenterView').then((m) => ({
@@ -1463,6 +1464,7 @@ export default function App() {
       seenSaleIdsRef.current.add(sale.id);
       pushOnlineOrderNotification(sale);
     }
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
     notify(
       isOnlineOrder
         ? `Pedido ${orderNum} reservado como Pendiente`
@@ -1599,6 +1601,7 @@ export default function App() {
     const next = sales.map((s) => (s.id === nextSale.id ? nextSale : s));
     setSales(next);
     localStore.saveSales(next, empresa.id);
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
 
     let cloudError = false;
     let downgradedToCancel = false;
@@ -1740,6 +1743,7 @@ export default function App() {
       : [product, ...products];
     setProducts(next);
     localStore.saveProducts(next, empresa.id);
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
     if (userProfile && isSupabaseConfigured) {
       if (isOnline) {
         try {
@@ -1792,6 +1796,7 @@ export default function App() {
     const next = products.filter((p) => p.id !== productId);
     setProducts(next);
     localStore.saveProducts(next, empresa.id);
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
     if (userProfile) {
       if (isOnline && isSupabaseConfigured) {
         try {
@@ -1832,6 +1837,7 @@ export default function App() {
     const next = products.map((p) => (p.id === productId ? updated : p));
     setProducts(next);
     localStore.saveProducts(next, empresa.id);
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
     if (userProfile) {
       if (isOnline) {
         try {
@@ -1861,6 +1867,7 @@ export default function App() {
     const next = [purchase, ...purchases];
     setPurchases(next);
     localStore.savePurchases(next, empresa.id);
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
     if (userProfile) {
       if (isOnline) {
         try {
@@ -2052,6 +2059,7 @@ export default function App() {
         setPendingSyncCount(queue.length);
       }
     }
+    void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
     notify(`${purchase.orden} recibida · Stock actualizado (+${purchase.qty})`, 'success');
   };
 
@@ -2672,6 +2680,7 @@ export default function App() {
     if (safeUpdated.id === empresa.id) {
       setEmpresa(safeUpdated);
     }
+    void invalidateAiEcosystemCache(safeUpdated.id, {syncServer: Boolean(userProfile)});
     if (userProfile) {
       if (isOnline) {
         try {

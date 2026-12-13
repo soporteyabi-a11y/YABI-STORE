@@ -12,6 +12,7 @@ import type {
 } from '../types/yabi';
 import type {EcosystemBusinessSnapshot} from '../utils/analyticsEngine';
 import {genId, todayISO} from '../utils/format';
+import {hashAiPayload, invalidateClientAiAgentCache} from './aiAgent';
 import {isSupabaseConfigured, renderApiUrl, supabase} from './supabaseClient';
 
 export interface AgentDescriptor {
@@ -237,6 +238,7 @@ export async function saveAiPolicy(policy: AiAgentPolicy): Promise<AiAgentPolicy
       // Table optional until SQL migration is applied; local cache stays consistent
     }
   }
+  void invalidateAiEcosystemCache(policy.empresaId);
   return next;
 }
 
@@ -650,6 +652,61 @@ export async function runIdempotentAutomation(params: {
   return {run, runs: nextRuns, skipped: false};
 }
 
+export interface EcosystemTelemetrySnapshot {
+  empresaId: string;
+  requestsTotal: number;
+  cacheHits: number;
+  coalescedHits: number;
+  fallbackCount: number;
+  errorCount: number;
+  promptTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  estimatedSavedTokens: number;
+  totalLatencyMs: number;
+  byAgent: Record<
+    string,
+    {
+      requests: number;
+      cacheHits: number;
+      promptTokens: number;
+      outputTokens: number;
+      thinkingTokens: number;
+      totalTokens: number;
+      estimatedCostUsd: number;
+    }
+  >;
+  byModel: Record<
+    string,
+    {
+      requests: number;
+      promptTokens: number;
+      outputTokens: number;
+      thinkingTokens: number;
+      totalTokens: number;
+      estimatedCostUsd: number;
+    }
+  >;
+}
+
+export interface EcosystemServerMetrics {
+  ok: boolean;
+  empresaId: string;
+  telemetry: EcosystemTelemetrySnapshot;
+  verifiedModelsCount: number;
+  activeModels: {
+    simple: string;
+    operational: string;
+    complex: string;
+  };
+  pricingPer1MTokensUsd: Record<
+    string,
+    {inputPer1M: number; outputPer1M: number; cachedPer1M: number}
+  >;
+}
+
 export interface AskEcosystemResponse {
   agentId: AiAgentId;
   reply: string;
@@ -672,97 +729,119 @@ export interface AskEcosystemResponse {
     totalTokens: number;
     estimatedCostUsd: number;
   };
+  model?: string;
+  cached?: boolean;
+  coalesced?: boolean;
+  fallbackUsed?: boolean;
+  latencyMs?: number;
+  thinkingTokens?: number;
+  savedTokensEstimate?: number;
+  orchestration?: {
+    mode: 'direct' | 'routed' | 'multi_agent';
+    specialistsInvoked: AiAgentId[];
+    contradictionsDetected: string[];
+    subCallsCount: number;
+  };
 }
 
-export async function askEcosystemAgent(params: {
-  agentId: AiAgentId;
-  message: string;
-  history: Array<{role: 'user' | 'model'; text: string}>;
-  snapshot: EcosystemBusinessSnapshot;
-  policy: AiAgentPolicy;
-  actor: UserProfile | null;
-}): Promise<AskEcosystemResponse> {
-  const {agentId, message, history, snapshot, policy, actor} = params;
+interface EcoClientCacheEntry {
+  expiresAt: number;
+  response: AskEcosystemResponse;
+  tokensSavedEstimate: number;
+}
 
-  if (!policy.enabled) {
-    await appendAiAuditLog({
-      id: genId('ailog'),
-      empresaId: snapshot.empresaId,
-      agentId,
-      permissionLevel: 1,
-      actorUid: actor?.uid || 'local',
-      actorEmail: actor?.email || 'operador',
-      actorRole: actor?.rol || 'superadmin',
-      action: 'query_blocked_disabled',
-      summary: `Consulta bloqueada: el agente "${agentId}" está desactivado.`,
-      status: 'blocked',
-      promptTokens: 0,
-      outputTokens: 0,
-      totalTokens: 0,
-      estimatedCostUsd: 0,
-      createdAt: new Date().toISOString(),
-    });
-    throw new Error(`El agente "${agentId}" está deshabilitado en Configuración de Permisos.`);
+const CLIENT_ECOSYSTEM_CACHE = new Map<string, EcoClientCacheEntry>();
+const SERVER_KNOWN_ECOSYSTEM_HASHES = new Set<string>();
+const MAX_ECO_CLIENT_CACHE = 60;
+
+function normalizeEcoQueryKey(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+async function getOptionalAuthToken(): Promise<string | undefined> {
+  if (!supabase) return undefined;
+  try {
+    const {data} = await supabase.auth.getSession();
+    return data.session?.access_token;
+  } catch {
+    return undefined;
   }
+}
 
-  // Verificar límite diario por agente/empresa (local + nube cuando está conectada)
-  const todayPrefix = todayISO();
-  const existingLogs = readLocalJson<AiAuditLog[]>(
-    storageKey('logs', snapshot.empresaId),
-    []
-  );
-  let todayQueries = existingLogs.filter(
-    (l) =>
-      l.agentId === agentId &&
-      l.createdAt.startsWith(todayPrefix) &&
-      l.action === 'ai_query'
-  ).length;
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const {count} = await supabase
-        .from('ai_agent_logs')
-        .select('id', {count: 'exact', head: true})
-        .eq('empresa_id', snapshot.empresaId)
-        .eq('agent_id', agentId)
-        .eq('action', 'ai_query')
-        .gte('created_at', `${todayPrefix}T00:00:00.000Z`);
-      if (typeof count === 'number') {
-        todayQueries = Math.max(todayQueries, count);
-      }
-    } catch {
-      // ignore if cloud logs table is not yet created
+export async function invalidateAiEcosystemCache(
+  empresaId: string,
+  options?: {syncServer?: boolean}
+): Promise<void> {
+  const cleanEmp = (empresaId || '').trim();
+  if (!cleanEmp) return;
+
+  const prefix = `${cleanEmp}:`;
+  for (const key of CLIENT_ECOSYSTEM_CACHE.keys()) {
+    if (key.startsWith(prefix)) CLIENT_ECOSYSTEM_CACHE.delete(key);
+  }
+  for (const hKey of SERVER_KNOWN_ECOSYSTEM_HASHES.keys()) {
+    if (hKey.startsWith(prefix)) SERVER_KNOWN_ECOSYSTEM_HASHES.delete(hKey);
+  }
+  invalidateClientAiAgentCache(cleanEmp);
+
+  if (options?.syncServer === false) return;
+
+  try {
+    const bearerToken = await getOptionalAuthToken();
+    const headers: Record<string, string> = {'Content-Type': 'application/json'};
+    if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+    const body = JSON.stringify({empresaId: cleanEmp});
+
+    const localResp = await fetch('/api/ai-ecosystem/invalidate', {
+      method: 'POST',
+      headers,
+      body,
+    }).catch(() => null);
+
+    const localCt = localResp?.headers.get('content-type') || '';
+    if ((!localResp || !localCt.includes('application/json') || localResp.status === 404) && renderApiUrl) {
+      await fetch(`${renderApiUrl}/api/ai-ecosystem/invalidate`, {
+        method: 'POST',
+        headers,
+        body,
+      }).catch(() => {});
     }
+  } catch {
+    // Non-blocking invalidation: ignore offline or anonymous visitor errors
   }
-  if (todayQueries >= policy.dailyQueryLimit) {
-    throw new Error(
-      `Se alcanzó el límite diario (${policy.dailyQueryLimit}) de consultas para este agente.`
-    );
-  }
+}
 
-  let bearerToken: string | undefined;
-  if (supabase) {
-    try {
-      const {data} = await supabase.auth.getSession();
-      bearerToken = data.session?.access_token;
-    } catch {
-      bearerToken = undefined;
+export async function fetchAiEcosystemMetrics(
+  empresaId: string
+): Promise<EcosystemServerMetrics | null> {
+  try {
+    const bearerToken = await getOptionalAuthToken();
+    const headers: Record<string, string> = {};
+    if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+    const qs = `?empresaId=${encodeURIComponent(empresaId)}`;
+
+    let resp = await fetch(`/api/ai-ecosystem/metrics${qs}`, {headers}).catch(() => null);
+    const localCt = resp?.headers.get('content-type') || '';
+    if ((!resp || !localCt.includes('application/json') || resp.status === 404) && renderApiUrl) {
+      resp = await fetch(`${renderApiUrl}/api/ai-ecosystem/metrics${qs}`, {headers}).catch(
+        () => null
+      );
     }
+    if (!resp || !resp.ok) return null;
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) return null;
+    const parsed = (await resp.json()) as EcosystemServerMetrics;
+    return parsed?.ok ? parsed : null;
+  } catch {
+    return null;
   }
+}
 
-  const headers: Record<string, string> = {'Content-Type': 'application/json'};
-  if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
-
-  const body = JSON.stringify({
-    agentId,
-    message,
-    history,
-    policy: {
-      enabled: policy.enabled,
-      maxPermissionLevel: policy.maxPermissionLevel,
-    },
-    snapshot,
-  });
-
+async function dispatchEcosystemRequest(
+  bodyObj: Record<string, unknown>,
+  headers: Record<string, string>
+): Promise<{resp: Response; localIsJson: boolean}> {
+  const body = JSON.stringify(bodyObj);
   let localResp: Response | null = null;
   let localIsJson = false;
   let shouldFallback = false;
@@ -822,6 +901,168 @@ export async function askEcosystemAgent(params: {
   if (!resp) {
     throw new Error('No se pudo establecer conexión con el servidor IA.');
   }
+  return {resp, localIsJson};
+}
+
+export async function askEcosystemAgent(params: {
+  agentId: AiAgentId;
+  message: string;
+  history: Array<{role: 'user' | 'model'; text: string}>;
+  snapshot: EcosystemBusinessSnapshot;
+  policy: AiAgentPolicy;
+  actor: UserProfile | null;
+  forceRefresh?: boolean;
+}): Promise<AskEcosystemResponse> {
+  const {agentId, message, history, snapshot, policy, actor, forceRefresh} = params;
+
+  if (!policy.enabled) {
+    await appendAiAuditLog({
+      id: genId('ailog'),
+      empresaId: snapshot.empresaId,
+      agentId,
+      permissionLevel: 1,
+      actorUid: actor?.uid || 'local',
+      actorEmail: actor?.email || 'operador',
+      actorRole: actor?.rol || 'superadmin',
+      action: 'query_blocked_disabled',
+      summary: `Consulta bloqueada: el agente "${agentId}" está desactivado.`,
+      status: 'blocked',
+      promptTokens: 0,
+      outputTokens: 0,
+      totalTokens: 0,
+      estimatedCostUsd: 0,
+      createdAt: new Date().toISOString(),
+    });
+    throw new Error(`El agente "${agentId}" está deshabilitado en Configuración de Permisos.`);
+  }
+
+  // Verificar límite diario por agente/empresa (local + nube cuando está conectada)
+  const todayPrefix = todayISO();
+  const existingLogs = readLocalJson<AiAuditLog[]>(
+    storageKey('logs', snapshot.empresaId),
+    []
+  );
+  let todayQueries = existingLogs.filter(
+    (l) =>
+      l.agentId === agentId &&
+      l.createdAt.startsWith(todayPrefix) &&
+      l.action === 'ai_query'
+  ).length;
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const {count} = await supabase
+        .from('ai_agent_logs')
+        .select('id', {count: 'exact', head: true})
+        .eq('empresa_id', snapshot.empresaId)
+        .eq('agent_id', agentId)
+        .eq('action', 'ai_query')
+        .gte('created_at', `${todayPrefix}T00:00:00.000Z`);
+      if (typeof count === 'number') {
+        todayQueries = Math.max(todayQueries, count);
+      }
+    } catch {
+      // ignore if cloud logs table is not yet created
+    }
+  }
+  if (todayQueries >= policy.dailyQueryLimit) {
+    throw new Error(
+      `Se alcanzó el límite diario (${policy.dailyQueryLimit}) de consultas para este agente.`
+    );
+  }
+
+  const recentHistory = Array.isArray(history) ? history.slice(-8) : [];
+  const snapshotHash = hashAiPayload(snapshot);
+  const normQuery = normalizeEcoQueryKey(message);
+  const canUseCache =
+    Boolean(snapshot.empresaId) &&
+    recentHistory.length <= 2 &&
+    forceRefresh !== true;
+  const cacheKey = `${snapshot.empresaId}:${agentId}:N${policy.maxPermissionLevel}:${snapshotHash}:${normQuery}:${hashAiPayload(recentHistory)}`;
+
+  if (canUseCache) {
+    const hit = CLIENT_ECOSYSTEM_CACHE.get(cacheKey);
+    if (hit && hit.expiresAt > Date.now()) {
+      const cachedResp: AskEcosystemResponse = {
+        ...hit.response,
+        cached: true,
+        model: 'cache',
+        latencyMs: 1,
+        savedTokensEstimate: hit.tokensSavedEstimate,
+        usage: {promptTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCostUsd: 0},
+      };
+      await appendAiAuditLog(
+        {
+          id: genId('ailog'),
+          empresaId: snapshot.empresaId,
+          agentId,
+          permissionLevel: 1,
+          actorUid: cachedResp.actor.uid,
+          actorEmail: cachedResp.actor.email,
+          actorRole: cachedResp.actor.rol,
+          action: 'ai_query',
+          summary: `[cache · 0 tokens] "${message.slice(0, 75)}" → Respuesta reutilizada (${hit.tokensSavedEstimate} tokens ahorrados)`,
+          status: 'ok',
+          promptTokens: 0,
+          outputTokens: 0,
+          totalTokens: 0,
+          estimatedCostUsd: 0,
+          createdAt: new Date().toISOString(),
+        },
+        {skipCloudInsert: true}
+      );
+      return cachedResp;
+    }
+    if (hit) CLIENT_ECOSYSTEM_CACHE.delete(cacheKey);
+  }
+
+  const bearerToken = await getOptionalAuthToken();
+  const knownSnapKey = `${snapshot.empresaId}:${snapshotHash}`;
+  const canOmitSnapshot = SERVER_KNOWN_ECOSYSTEM_HASHES.has(knownSnapKey);
+  const idempotencyKey = hashAiPayload({
+    empresaId: snapshot.empresaId,
+    agentId,
+    level: policy.maxPermissionLevel,
+    normQuery,
+    snapshotHash,
+    historyLen: recentHistory.length,
+    slot: Math.floor(Date.now() / 4000),
+  });
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Idempotency-Key': idempotencyKey,
+  };
+  if (bearerToken) headers.Authorization = `Bearer ${bearerToken}`;
+
+  const baseBody: Record<string, unknown> = {
+    agentId,
+    empresaId: snapshot.empresaId,
+    message,
+    history: recentHistory,
+    policy: {
+      enabled: policy.enabled,
+      maxPermissionLevel: policy.maxPermissionLevel,
+    },
+    snapshotHash,
+    idempotencyKey,
+    ...(forceRefresh ? {forceRefresh: true} : {}),
+    ...(canOmitSnapshot ? {snapshotOmitted: true} : {snapshot}),
+  };
+
+  let {resp} = await dispatchEcosystemRequest(baseBody, headers);
+
+  if (resp.status === 409 && canOmitSnapshot) {
+    SERVER_KNOWN_ECOSYSTEM_HASHES.delete(knownSnapKey);
+    const retryResult = await dispatchEcosystemRequest(
+      {
+        ...baseBody,
+        snapshotOmitted: false,
+        snapshot,
+      },
+      headers
+    );
+    resp = retryResult.resp;
+  }
 
   const contentType = resp.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
@@ -857,6 +1098,12 @@ export async function askEcosystemAgent(params: {
     throw new Error(data.error || `Error consultando Ecosistema IA (${resp.status}).`);
   }
 
+  if (SERVER_KNOWN_ECOSYSTEM_HASHES.size >= 30) {
+    const firstHash = SERVER_KNOWN_ECOSYSTEM_HASHES.values().next().value;
+    if (firstHash) SERVER_KNOWN_ECOSYSTEM_HASHES.delete(firstHash);
+  }
+  SERVER_KNOWN_ECOSYSTEM_HASHES.add(knownSnapKey);
+
   const normalized: AskEcosystemResponse = {
     agentId: (data.agentId || agentId) as AiAgentId,
     reply: String(data.reply || ''),
@@ -877,7 +1124,29 @@ export async function askEcosystemAgent(params: {
       totalTokens: 0,
       estimatedCostUsd: 0,
     },
+    model: data.model,
+    cached: Boolean(data.cached),
+    coalesced: Boolean(data.coalesced),
+    fallbackUsed: Boolean(data.fallbackUsed),
+    latencyMs: typeof data.latencyMs === 'number' ? data.latencyMs : undefined,
+    thinkingTokens: typeof data.thinkingTokens === 'number' ? data.thinkingTokens : undefined,
+    savedTokensEstimate:
+      typeof data.savedTokensEstimate === 'number' ? data.savedTokensEstimate : undefined,
+    orchestration: data.orchestration,
   };
+
+  if (canUseCache && normalized.proposedActions.length === 0 && normalized.reply) {
+    if (CLIENT_ECOSYSTEM_CACHE.size >= MAX_ECO_CLIENT_CACHE) {
+      const oldest = CLIENT_ECOSYSTEM_CACHE.keys().next().value;
+      if (oldest) CLIENT_ECOSYSTEM_CACHE.delete(oldest);
+    }
+    CLIENT_ECOSYSTEM_CACHE.set(cacheKey, {
+      expiresAt: Date.now() + 90_000,
+      response: normalized,
+      tokensSavedEstimate:
+        normalized.savedTokensEstimate || normalized.usage.totalTokens || 0,
+    });
+  }
 
   await appendAiAuditLog(
     {
@@ -889,7 +1158,9 @@ export async function askEcosystemAgent(params: {
       actorEmail: normalized.actor.email,
       actorRole: normalized.actor.rol,
       action: 'ai_query',
-      summary: `"${message.slice(0, 75)}" → ${
+      summary: `${
+        normalized.model ? `[${normalized.model}] ` : ''
+      }"${message.slice(0, 75)}" → ${
         normalized.delegatedAgents.length > 0
           ? `Delegado a: ${normalized.delegatedAgents.join(', ')}`
           : 'Respuesta directa'
@@ -905,7 +1176,7 @@ export async function askEcosystemAgent(params: {
       estimatedCostUsd: normalized.usage.estimatedCostUsd,
       createdAt: new Date().toISOString(),
     },
-    {skipCloudInsert: Boolean(data.logPersisted)}
+    {skipCloudInsert: Boolean(data.logPersisted || normalized.cached)}
   );
 
   return normalized;

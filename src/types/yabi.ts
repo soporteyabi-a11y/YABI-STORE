@@ -341,6 +341,10 @@ export interface AiConversationMessage {
   copyDraft?: string;
   suggestedFollowUps?: string[];
   proposedActionIds?: string[];
+  modelUsed?: string;
+  cachedResponse?: boolean;
+  orchestrationMode?: 'direct' | 'routed' | 'multi_agent';
+  contradictionsDetected?: string[];
   createdAt: string;
 }
 

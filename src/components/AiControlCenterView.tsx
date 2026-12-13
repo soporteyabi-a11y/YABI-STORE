@@ -54,6 +54,7 @@ import {
   appendAiAuditLog,
   askEcosystemAgent,
   buildDefaultPolicies,
+  fetchAiEcosystemMetrics,
   loadAiAuditLogs,
   loadAiConversations,
   loadAiPendingActions,
@@ -63,6 +64,7 @@ import {
   saveAiConversation,
   saveAiPendingAction,
   saveAiPolicy,
+  type EcosystemServerMetrics,
 } from '../services/aiEcosystem';
 
 type CenterSubTab =
@@ -157,6 +159,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
   const [runningTaskKey, setRunningTaskKey] = useState<string | null>(null);
   const [logAgentFilter, setLogAgentFilter] = useState<'all' | AiAgentId>('all');
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [serverMetrics, setServerMetrics] = useState<EcosystemServerMetrics | null>(null);
 
   const isAuthorizedAdmin =
     (!isSupabaseConfigured && !userProfile) ||
@@ -194,6 +197,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
       setAuditLogs(logs);
       setAutomationRuns(runs);
       setActiveConvId(convs[0]?.id || null);
+      const metrics = await fetchAiEcosystemMetrics(empresa.id);
+      if (!cancelled) setServerMetrics(metrics);
     };
     loadAll();
     return () => {
@@ -315,6 +320,10 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
         copyDraft: resp.copyDraft,
         suggestedFollowUps: resp.suggestedFollowUps,
         proposedActionIds: createdActionIds,
+        modelUsed: resp.model,
+        cachedResponse: resp.cached,
+        orchestrationMode: resp.orchestration?.mode,
+        contradictionsDetected: resp.orchestration?.contradictionsDetected,
         createdAt: new Date().toISOString(),
       };
 
@@ -334,8 +343,12 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
         ...prev.filter((c) => c.id !== nextRecord.id),
       ]);
       setActiveConvId(nextRecord.id);
-      const refreshedLogs = await loadAiAuditLogs(empresa.id);
+      const [refreshedLogs, refreshedMetrics] = await Promise.all([
+        loadAiAuditLogs(empresa.id),
+        fetchAiEcosystemMetrics(empresa.id),
+      ]);
       setAuditLogs(refreshedLogs);
+      if (refreshedMetrics) setServerMetrics(refreshedMetrics);
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : 'Error consultando el ecosistema de IA';
@@ -804,19 +817,60 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                     </div>
 
                     {msg.role === 'model' &&
-                      msg.delegatedAgents &&
-                      msg.delegatedAgents.length > 0 && (
+                      (msg.modelUsed ||
+                        msg.orchestrationMode ||
+                        (msg.delegatedAgents && msg.delegatedAgents.length > 0)) && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-semibold uppercase text-slate-400">
-                            Agentes consultados:
-                          </span>
-                          {msg.delegatedAgents.map((da) => (
+                          {msg.modelUsed && (
                             <span
-                              key={da}
-                              className="px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-[10px] font-semibold text-sky-700 dark:text-[#00C8FF]"
+                              className={`px-2 py-0.5 rounded border text-[10px] font-mono font-semibold ${
+                                msg.cachedResponse || msg.modelUsed === 'cache'
+                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-[#00E87C]'
+                                  : 'bg-slate-200/70 dark:bg-slate-800 border-slate-300/60 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                              }`}
                             >
-                              {da}
+                              {msg.cachedResponse || msg.modelUsed === 'cache'
+                                ? 'Caché · 0 tokens'
+                                : msg.modelUsed}
                             </span>
+                          )}
+                          {msg.orchestrationMode && (
+                            <span className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/25 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                              Orquestación: {msg.orchestrationMode}
+                            </span>
+                          )}
+                          {msg.delegatedAgents && msg.delegatedAgents.length > 0 && (
+                            <>
+                              <span className="text-[10px] font-semibold uppercase text-slate-400">
+                                Especialistas:
+                              </span>
+                              {msg.delegatedAgents.map((da) => (
+                                <span
+                                  key={da}
+                                  className="px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-[10px] font-semibold text-sky-700 dark:text-[#00C8FF]"
+                                >
+                                  {da}
+                                </span>
+                              ))}
+                            </>
+                          )}
+                        </div>
+                      )}
+
+                    {msg.role === 'model' &&
+                      msg.contradictionsDetected &&
+                      msg.contradictionsDetected.length > 0 && (
+                        <div className="w-full max-w-xl rounded-xl border border-amber-500/35 bg-amber-500/5 px-3 py-2 space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                            Contradicciones / Riesgos Cruzados Detectados
+                          </p>
+                          {msg.contradictionsDetected.map((c, idx) => (
+                            <p
+                              key={`${msg.id}_ctr_${idx}`}
+                              className="text-[11px] text-slate-700 dark:text-slate-200"
+                            >
+                              • {c}
+                            </p>
                           ))}
                         </div>
                       )}
@@ -1458,6 +1512,74 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
               </div>
             </div>
           </div>
+
+          {serverMetrics && (
+            <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Telemetría en Tiempo Real, Caché y Enrutamiento de Modelos ({empresa.id})
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Simple: <span className="font-mono">{serverMetrics.activeModels.simple}</span> ·
+                    Operativo/Complejo:{' '}
+                    <span className="font-mono">{serverMetrics.activeModels.complex}</span> · Catálogo
+                    verificado: {serverMetrics.verifiedModelsCount} modelos
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const fresh = await fetchAiEcosystemMetrics(empresa.id);
+                    if (fresh) setServerMetrics(fresh);
+                  }}
+                  className="min-h-[32px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 hover:border-[#00C8FF]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Actualizar
+                </button>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
+                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                    Aciertos de Caché
+                  </p>
+                  <p className="font-mono text-base font-bold text-emerald-600 dark:text-[#00E87C]">
+                    {serverMetrics.telemetry.cacheHits} / {serverMetrics.telemetry.requestsTotal}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
+                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                    Tokens Ahorrados (Caché)
+                  </p>
+                  <p className="font-mono text-base font-bold text-sky-600 dark:text-[#00C8FF]">
+                    {serverMetrics.telemetry.estimatedSavedTokens.toLocaleString('es-CO')}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
+                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                    Thinking Tokens
+                  </p>
+                  <p className="font-mono text-base font-bold text-slate-900 dark:text-white">
+                    {serverMetrics.telemetry.thinkingTokens.toLocaleString('es-CO')}
+                  </p>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
+                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                    Latencia Promedio
+                  </p>
+                  <p className="font-mono text-base font-bold text-slate-900 dark:text-white">
+                    {serverMetrics.telemetry.requestsTotal > 0
+                      ? `${Math.round(
+                          serverMetrics.telemetry.totalLatencyMs /
+                            serverMetrics.telemetry.requestsTotal
+                        )} ms`
+                      : '0 ms'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-3">
             <div>
