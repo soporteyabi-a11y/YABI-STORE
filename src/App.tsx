@@ -521,8 +521,8 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    const isStoreView = activeTab === 'storefront';
-    if (isStoreView) {
+    const isDualThemeView = activeTab === 'storefront' || activeTab === 'pos';
+    if (isDualThemeView) {
       root.classList.remove('dark');
       root.setAttribute('data-store-theme', storeTheme);
       if (themeMeta) {
@@ -3272,18 +3272,20 @@ export default function App() {
   }, [isPublicCustomerView, empresa, sales, purchases, products, customers, pendingOnlineOrders.length]);
 
   const isStorefrontActive = activeTab === 'storefront';
+  const isPosActive = activeTab === 'pos';
+  const isYabiDualThemeActive = isStorefrontActive || isPosActive;
 
   return (
     <div
-      data-store-theme={isStorefrontActive ? storeTheme : undefined}
+      data-store-theme={isYabiDualThemeActive ? storeTheme : undefined}
       className={`min-h-screen flex relative overflow-x-clip ${
-        isStorefrontActive
+        isYabiDualThemeActive
           ? 'yabi-store-canvas'
           : 'yabi-grid-bg text-slate-900 dark:text-slate-100'
       }`}
     >
       {/* Subtle decorative concentric orbital rings matching YA'BI Store Admin canvas */}
-      {!isStorefrontActive && (
+      {!isYabiDualThemeActive && (
         <svg
           aria-hidden="true"
           className="pointer-events-none fixed top-0 right-0 w-[440px] h-[440px] text-sky-500/10 dark:text-[#00C8FF]/15 z-0"
@@ -3298,12 +3300,18 @@ export default function App() {
       )}
       {/* Desktop Left Sidebar (240px) */}
       {!isPublicCustomerView && (
-      <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60">
+      <aside
+        className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r ${
+          isPosActive
+            ? 'border-[#DCE5F0] bg-white/90 backdrop-blur-md'
+            : 'border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60'
+        }`}
+      >
         {/* Brand Header & Multi-Empresa Switcher */}
         <div ref={empresaMenuRef} className="px-4 py-4 border-b border-slate-200 dark:border-[#0D1E35] relative">
           <div className="px-1 font-display text-xl font-extrabold tracking-tight whitespace-nowrap">
-            <span className="text-slate-900 dark:text-white">YA&apos;BI </span>
-            <span className="text-sky-600 dark:text-[#00C8FF]">STORE</span>
+            <span className={isPosActive ? 'text-[#073568]' : 'text-slate-900 dark:text-white'}>YA&apos;BI </span>
+            <span className={isPosActive ? 'text-[#1266C5]' : 'text-sky-600 dark:text-[#00C8FF]'}>STORE</span>
           </div>
 
           <button
@@ -3533,24 +3541,32 @@ export default function App() {
       <div className={`flex-1 ${isPublicCustomerView ? '' : 'lg:ml-60'} flex flex-col min-w-0 relative z-10`}>
         {/* Admin / Authenticated Top Bar (Storefront uses its own unified commercial header when in public view) */}
         {!isPublicCustomerView && (
-        <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65 flex items-center justify-between gap-3">
+        <header
+          className={`sticky top-0 z-30 h-14 px-4 sm:px-6 border-b flex items-center justify-between gap-3 ${
+            isPosActive
+              ? storeTheme === 'azul'
+                ? 'border-b-2 border-[#1266C5] bg-white/92 backdrop-blur-md text-[#073568] shadow-[0_6px_18px_-12px_rgba(7,53,104,0.28)]'
+                : 'border-[#DCE5F0] bg-white/95 backdrop-blur-md text-[#073568]'
+              : 'border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65'
+          }`}
+        >
           <div className="flex items-center gap-2.5 min-w-0">
             {!isPublicCustomerView && (
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Abrir menú de módulos"
-                className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-700 dark:text-slate-200"
               >
                 <Menu className="w-4 h-4" />
               </button>
             )}
             <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0`}>
-              <span className="text-slate-900 dark:text-white">YA&apos;BI </span>
-              <span className="text-sky-600 dark:text-[#00C8FF]">STORE</span>
+              <span className={isPosActive ? 'text-[#073568]' : 'text-slate-900 dark:text-white'}>YA&apos;BI </span>
+              <span className={isPosActive ? 'text-[#1266C5]' : 'text-sky-600 dark:text-[#00C8FF]'}>STORE</span>
             </span>
             <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} text-slate-300 dark:text-slate-700`}>/</span>
-            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+            <h1 className={`text-sm sm:text-base font-bold truncate ${isPosActive ? 'text-[#073568]' : 'text-slate-900 dark:text-white'}`}>
               {isPublicCustomerView ? empresa.nombre : activeTitle}
             </h1>
             {!isPublicCustomerView && (
@@ -3797,10 +3813,10 @@ export default function App() {
             <button
               type="button"
               onClick={() =>
-                isStorefrontActive ? handleToggleStoreTheme() : setDarkMode((d) => !d)
+                isYabiDualThemeActive ? handleToggleStoreTheme() : setDarkMode((d) => !d)
               }
               aria-label={
-                isStorefrontActive
+                isYabiDualThemeActive
                   ? storeTheme === 'azul'
                     ? 'Cambiar a tema Gris Claro'
                     : 'Cambiar a tema Azul Moderno'
@@ -3808,9 +3824,16 @@ export default function App() {
                   ? 'Cambiar a modo claro'
                   : 'Cambiar a modo oscuro'
               }
-              className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#00C8FF]"
+              title={
+                isYabiDualThemeActive
+                  ? storeTheme === 'azul'
+                    ? 'Tema activo: Azul Moderno · Cambiar a Gris Claro'
+                    : 'Tema activo: Gris Claro · Cambiar a Azul Moderno'
+                  : undefined
+              }
+              className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#1266C5] transition-colors"
             >
-              {(isStorefrontActive ? storeTheme === 'azul' : darkMode) ? (
+              {(isYabiDualThemeActive ? storeTheme === 'azul' : darkMode) ? (
                 <Sun className="w-4 h-4" />
               ) : (
                 <Moon className="w-4 h-4" />
@@ -4048,6 +4071,8 @@ export default function App() {
                   products={products}
                   customers={customers}
                   ivaRate={empresa.iva}
+                  storeTheme={storeTheme}
+                  onToggleStoreTheme={handleToggleStoreTheme}
                   onCompleteSale={async (p) => {
                     await handleCompleteSale({...p, origen: 'POS'});
                   }}
@@ -4241,7 +4266,11 @@ export default function App() {
       {/* Mobile Fixed Bottom Tab Bar (5 tabs, <= 64px) */}
       {!isPublicCustomerView && (
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/80 dark:bg-[#070E1A]/75 border-t border-slate-200/80 dark:border-[#0D1E35] pb-safe"
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t pb-safe ${
+          isPosActive
+            ? 'bg-white/95 backdrop-blur-md border-[#DCE5F0]'
+            : 'bg-white/80 dark:bg-[#070E1A]/75 border-slate-200/80 dark:border-[#0D1E35]'
+        }`}
         aria-label="Navegación móvil"
       >
         <div className="grid grid-cols-5 h-16">
@@ -4259,7 +4288,11 @@ export default function App() {
                 }}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
                   active
-                    ? 'text-sky-600 dark:text-[#00C8FF]'
+                    ? isPosActive
+                      ? 'text-[#1266C5]'
+                      : 'text-sky-600 dark:text-[#00C8FF]'
+                    : isPosActive
+                    ? 'text-[#556E8A]'
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >

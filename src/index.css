@@ -137,12 +137,18 @@
 
 [data-store-theme='azul'].yabi-store-canvas {
   background-image:
+    linear-gradient(to right, rgba(18, 102, 197, 0.068) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(18, 102, 197, 0.068) 1px, transparent 1px),
     radial-gradient(ellipse 80% 38% at 50% 0%, rgba(22, 132, 232, 0.09), transparent 72%);
+  background-size: 48px 48px, 48px 48px, 100% 100%;
 }
 
 [data-store-theme='gris'].yabi-store-canvas {
   background-image:
+    linear-gradient(to right, rgba(7, 53, 104, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(7, 53, 104, 0.055) 1px, transparent 1px),
     radial-gradient(ellipse 80% 35% at 50% 0%, rgba(18, 102, 197, 0.04), transparent 72%);
+  background-size: 48px 48px, 48px 48px, 100% 100%;
 }
 
 .yabi-store-card {
