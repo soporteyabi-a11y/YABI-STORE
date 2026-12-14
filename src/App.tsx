@@ -535,7 +535,7 @@ export default function App() {
         if (themeMeta) themeMeta.setAttribute('content', '#050a14');
       } else {
         root.classList.remove('dark');
-        if (themeMeta) themeMeta.setAttribute('content', '#f8fafc');
+        if (themeMeta) themeMeta.setAttribute('content', '#E5F5FF');
       }
     }
     try {
@@ -3301,10 +3301,12 @@ export default function App() {
       {/* Desktop Left Sidebar (240px) */}
       {!isPublicCustomerView && (
       <aside
-        className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r ${
+        className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r backdrop-blur-md ${
           isPosActive
-            ? 'border-[#DCE5F0] bg-white/90 backdrop-blur-md'
-            : 'border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60'
+            ? storeTheme === 'azul'
+              ? 'border-[#BCE3FA] bg-white/75'
+              : 'border-[#DCE5F0] bg-white/90'
+            : 'border-[#BCE3FA]/80 dark:border-[#0D1E35] bg-white/72 dark:bg-[#070E1A]/60'
         }`}
       >
         {/* Brand Header & Multi-Empresa Switcher */}
@@ -3542,12 +3544,12 @@ export default function App() {
         {/* Admin / Authenticated Top Bar (Storefront uses its own unified commercial header when in public view) */}
         {!isPublicCustomerView && (
         <header
-          className={`sticky top-0 z-30 h-14 px-4 sm:px-6 border-b flex items-center justify-between gap-3 ${
+          className={`sticky top-0 z-30 h-14 px-4 sm:px-6 border-b backdrop-blur-md flex items-center justify-between gap-3 ${
             isPosActive
               ? storeTheme === 'azul'
-                ? 'border-b-2 border-[#1266C5] bg-white/92 backdrop-blur-md text-[#073568] shadow-[0_6px_18px_-12px_rgba(7,53,104,0.28)]'
-                : 'border-[#DCE5F0] bg-white/95 backdrop-blur-md text-[#073568]'
-              : 'border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65'
+                ? 'border-b-2 border-[#1266C5] bg-white/88 text-[#073568] shadow-[0_6px_18px_-12px_rgba(7,53,104,0.28)]'
+                : 'border-[#DCE5F0] bg-white/95 text-[#073568]'
+              : 'border-[#BCE3FA]/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">

@@ -1405,7 +1405,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           aria-label="Menú principal de la tienda"
           className={
             isAzul
-              ? 'bg-gradient-to-r from-[#D8F1FF]/95 via-[#EAF7FF]/95 to-[#D8F1FF]/95 backdrop-blur-md border-b border-[#8DD8FF]'
+              ? 'bg-gradient-to-r from-[#EFF9FF]/92 via-white/95 to-[#EFF9FF]/92 backdrop-blur-md border-b border-[#BCE3FA]'
               : 'bg-white border-b border-[#DCE5F0]'
           }
         >
