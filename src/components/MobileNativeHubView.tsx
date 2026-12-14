@@ -1595,10 +1595,10 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-4 flex flex-col justify-between gap-3">
               <div className="space-y-1">
                 <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Tema de interfaz (PC y Móvil)
+                  Tema del Panel Administrativo (PC y Móvil)
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Cambia entre modo claro para exteriores y modo oscuro para caja nocturna.
+                  Cambia entre modo claro para exteriores y modo oscuro para caja nocturna. La tienda online cuenta con su propio selector Azul Moderno / Gris Claro.
                 </p>
               </div>
               <button

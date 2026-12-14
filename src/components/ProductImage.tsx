@@ -9,6 +9,7 @@ interface ProductImageProps {
   imgClassName?: string;
   fit?: 'cover' | 'contain';
   flush?: boolean;
+  tone?: 'auto' | 'studio';
 }
 
 function getCategoryIcon(category: string) {
@@ -50,6 +51,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   imgClassName = '',
   fit = 'cover',
   flush = false,
+  tone = 'auto',
 }) => {
   const [failed, setFailed] = useState(false);
   const Icon = getCategoryIcon(category);
@@ -62,7 +64,11 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   if (!safeSrc || failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 text-slate-400 dark:text-slate-500 ${className}`}
+        className={`flex flex-col items-center justify-center ${
+          tone === 'studio'
+            ? 'bg-gradient-to-br from-[#F3F7FC] to-[#E6EFFA] text-[#556E8A]'
+            : 'bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 text-slate-400 dark:text-slate-500'
+        } ${className}`}
         aria-label={alt}
       >
         <Icon className="w-7 h-7 stroke-[1.5]" />
@@ -71,6 +77,24 @@ export const ProductImage: React.FC<ProductImageProps> = ({
   }
 
   if (fit === 'contain') {
+    if (tone === 'studio') {
+      return (
+        <div
+          className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-[#F9FBFE] to-[#EEF4FC] ${className}`}
+        >
+          <img
+            src={safeSrc}
+            alt={alt}
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className={`relative z-10 w-full h-full object-contain ${flush ? 'p-2' : 'p-3 sm:p-3.5'} transition-transform duration-200 ease-out ${imgClassName}`}
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
+      );
+    }
+
     return (
       <div
         className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200/80 dark:from-[#0B172A] dark:to-[#070E1A] ${className}`}

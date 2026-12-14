@@ -302,6 +302,19 @@ export default function App() {
       return false;
     }
   });
+  const [storeTheme, setStoreTheme] = useState<'azul' | 'gris'>(() => {
+    try {
+      const saved = localStorage.getItem('yabi_store_theme');
+      if (saved === 'gris' || saved === 'azul') return saved;
+      const legacy = localStorage.getItem('yabi_theme');
+      return legacy === 'light' ? 'gris' : 'azul';
+    } catch {
+      return 'azul';
+    }
+  });
+  const handleToggleStoreTheme = useCallback(() => {
+    setStoreTheme((prev) => (prev === 'azul' ? 'gris' : 'azul'));
+  }, []);
 
   const [empresas, setEmpresas] = useState<EmpresaConfig[]>(() => localStore.getEmpresas());
   const [activeEmpresaId, setActiveEmpresaId] = useState<string>(
@@ -508,24 +521,30 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (darkMode) {
-      root.classList.add('dark');
-      if (themeMeta) themeMeta.setAttribute('content', '#050a14');
-      try {
-        localStorage.setItem('yabi_theme', 'dark');
-      } catch {
-        // ignore
+    const isStoreView = activeTab === 'storefront';
+    if (isStoreView) {
+      root.classList.remove('dark');
+      root.setAttribute('data-store-theme', storeTheme);
+      if (themeMeta) {
+        themeMeta.setAttribute('content', storeTheme === 'azul' ? '#073568' : '#F3F7FC');
       }
     } else {
-      root.classList.remove('dark');
-      if (themeMeta) themeMeta.setAttribute('content', '#f8fafc');
-      try {
-        localStorage.setItem('yabi_theme', 'light');
-      } catch {
-        // ignore
+      root.removeAttribute('data-store-theme');
+      if (darkMode) {
+        root.classList.add('dark');
+        if (themeMeta) themeMeta.setAttribute('content', '#050a14');
+      } else {
+        root.classList.remove('dark');
+        if (themeMeta) themeMeta.setAttribute('content', '#f8fafc');
       }
     }
-  }, [darkMode]);
+    try {
+      localStorage.setItem('yabi_theme', darkMode ? 'dark' : 'light');
+      localStorage.setItem('yabi_store_theme', storeTheme);
+    } catch {
+      // ignore
+    }
+  }, [darkMode, storeTheme, activeTab]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -3252,20 +3271,31 @@ export default function App() {
     };
   }, [isPublicCustomerView, empresa, sales, purchases, products, customers, pendingOnlineOrders.length]);
 
+  const isStorefrontActive = activeTab === 'storefront';
+
   return (
-    <div className="min-h-screen flex yabi-grid-bg text-slate-900 dark:text-slate-100 relative overflow-x-clip">
-      {/* Subtle decorative concentric orbital rings matching YA'BI Store canvas */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none fixed top-0 right-0 w-[440px] h-[440px] text-sky-500/10 dark:text-[#00C8FF]/15 z-0"
-        viewBox="0 0 400 400"
-        fill="none"
-      >
-        <circle cx="380" cy="40" r="110" stroke="currentColor" strokeWidth="1" />
-        <circle cx="380" cy="40" r="175" stroke="currentColor" strokeWidth="1" strokeOpacity="0.7" />
-        <circle cx="380" cy="40" r="245" stroke="currentColor" strokeWidth="1" strokeOpacity="0.45" />
-        <circle cx="206" cy="214" r="3" fill="currentColor" fillOpacity="0.8" />
-      </svg>
+    <div
+      data-store-theme={isStorefrontActive ? storeTheme : undefined}
+      className={`min-h-screen flex relative overflow-x-clip ${
+        isStorefrontActive
+          ? 'yabi-store-canvas'
+          : 'yabi-grid-bg text-slate-900 dark:text-slate-100'
+      }`}
+    >
+      {/* Subtle decorative concentric orbital rings matching YA'BI Store Admin canvas */}
+      {!isStorefrontActive && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none fixed top-0 right-0 w-[440px] h-[440px] text-sky-500/10 dark:text-[#00C8FF]/15 z-0"
+          viewBox="0 0 400 400"
+          fill="none"
+        >
+          <circle cx="380" cy="40" r="110" stroke="currentColor" strokeWidth="1" />
+          <circle cx="380" cy="40" r="175" stroke="currentColor" strokeWidth="1" strokeOpacity="0.7" />
+          <circle cx="380" cy="40" r="245" stroke="currentColor" strokeWidth="1" strokeOpacity="0.45" />
+          <circle cx="206" cy="214" r="3" fill="currentColor" fillOpacity="0.8" />
+        </svg>
+      )}
       {/* Desktop Left Sidebar (240px) */}
       {!isPublicCustomerView && (
       <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#070E1A]/60">
@@ -3501,7 +3531,8 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className={`flex-1 ${isPublicCustomerView ? '' : 'lg:ml-60'} flex flex-col min-w-0 relative z-10`}>
-        {/* Top Bar */}
+        {/* Admin / Authenticated Top Bar (Storefront uses its own unified commercial header when in public view) */}
+        {!isPublicCustomerView && (
         <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-slate-200/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {!isPublicCustomerView && (
@@ -3765,11 +3796,25 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              aria-label={darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+              onClick={() =>
+                isStorefrontActive ? handleToggleStoreTheme() : setDarkMode((d) => !d)
+              }
+              aria-label={
+                isStorefrontActive
+                  ? storeTheme === 'azul'
+                    ? 'Cambiar a tema Gris Claro'
+                    : 'Cambiar a tema Azul Moderno'
+                  : darkMode
+                  ? 'Cambiar a modo claro'
+                  : 'Cambiar a modo oscuro'
+              }
               className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#00C8FF]"
             >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {(isStorefrontActive ? storeTheme === 'azul' : darkMode) ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
             </button>
 
             {!isPublicCustomerView && activeTab === 'storefront' && (
@@ -3810,9 +3855,16 @@ export default function App() {
             )}
           </div>
         </header>
+        )}
 
         {/* Active Viewport */}
-        <main className="flex-1 px-4 sm:px-6 py-5 max-w-[1440px] w-full mx-auto">
+        <main
+          className={
+            isStorefrontActive
+              ? 'flex-1 w-full'
+              : 'flex-1 px-4 sm:px-6 py-5 max-w-[1440px] w-full mx-auto'
+          }
+        >
           {userProfile &&
             userProfile.rol !== 'superadmin' &&
             empresa.id !== 'EMP001' &&
@@ -4145,6 +4197,18 @@ export default function App() {
                     reviews={reviews}
                     initialProductKey={urlIntent.productParam}
                     initialCategory={urlIntent.categoryParam}
+                    storeTheme={storeTheme}
+                    onToggleStoreTheme={handleToggleStoreTheme}
+                    userProfile={userProfile}
+                    onOpenAuth={() => {
+                      setAuthModalMode('login');
+                      setAuthModalOpen(true);
+                    }}
+                    isOnline={isOnline}
+                    isInstallable={isInstallable}
+                    isInstalled={isInstalled}
+                    onInstallPWA={install}
+                    hasAdminBottomBar={!isPublicCustomerView}
                     onToggleWishlist={handleToggleWishlist}
                     onSubmitReview={handleSubmitPublicReview}
                     onPlaceOnlineOrder={(p) =>
@@ -4432,7 +4496,11 @@ export default function App() {
                 t.tone === 'error'
                   ? 'bg-rose-600 border-rose-500 text-white'
                   : t.tone === 'success'
-                  ? 'bg-slate-900 dark:bg-[#00C8FF] border-slate-800 dark:border-[#00C8FF] text-white dark:text-[#050A14] font-semibold'
+                  ? isStorefrontActive
+                    ? 'bg-[#073568] border-[#1266C5] text-white font-semibold'
+                    : 'bg-slate-900 dark:bg-[#00C8FF] border-slate-800 dark:border-[#00C8FF] text-white dark:text-[#050A14] font-semibold'
+                  : isStorefrontActive
+                  ? 'bg-white border-[#DCE5F0] text-[#073568]'
                   : 'bg-white dark:bg-[#0B1525] border-slate-200 dark:border-[#0D1E35] text-slate-900 dark:text-white'
               }`}
             >

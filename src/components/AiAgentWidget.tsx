@@ -42,6 +42,7 @@ interface AiAgentWidgetProps {
   onNotify?: (msg: string, tone?: 'success' | 'info' | 'error') => void;
   hasFloatingWhatsapp?: boolean;
   hidden?: boolean;
+  storeTheme?: 'azul' | 'gris';
 }
 
 const STOREFRONT_QUICK_PROMPTS = [
@@ -69,6 +70,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
   onNotify,
   hasFloatingWhatsapp = false,
   hidden = false,
+  storeTheme = 'azul',
 }) => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -122,14 +124,14 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
 
   if (hidden) return null;
 
-  const quickPrompts =
-    mode === 'storefront' ? STOREFRONT_QUICK_PROMPTS : ADMIN_QUICK_PROMPTS;
+  const isStore = mode === 'storefront';
+  const quickPrompts = isStore ? STOREFRONT_QUICK_PROMPTS : ADMIN_QUICK_PROMPTS;
 
   const handleSend = async (rawText?: string) => {
     const trimmed = (rawText ?? input).trim();
     if (!trimmed || loading) return;
 
-    const contextPayload = mode === 'storefront' ? storefrontContext : adminContext;
+    const contextPayload = isStore ? storefrontContext : adminContext;
     if (!contextPayload) return;
 
     const userMsg: ChatMessage = {
@@ -216,12 +218,16 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label="Abrir asistente de compras"
-        className={`fixed right-3.5 ${
-          hasFloatingWhatsapp ? 'bottom-32 lg:bottom-16' : 'bottom-20 lg:bottom-5'
-        } z-30 h-10 px-3.5 rounded-full bg-slate-900 dark:bg-[#00C8FF] text-white dark:text-[#050A14] shadow-lg shadow-slate-950/25 border border-slate-700/60 dark:border-[#00C8FF]/40 text-xs font-bold inline-flex items-center gap-1.5 hover:scale-[1.02] active:scale-95 transition-transform`}
+        className={`fixed right-4 ${
+          hasFloatingWhatsapp ? 'bottom-[74px] sm:bottom-[76px]' : 'bottom-5'
+        } z-30 min-h-[42px] px-4 rounded-xl shadow-lg text-xs font-bold inline-flex items-center gap-2 hover:scale-[1.02] active:scale-95 transition-all duration-200 ${
+          storeTheme === 'azul'
+            ? 'bg-[#073568] hover:bg-[#1266C5] text-white border border-[#1684E8]/40 shadow-[#073568]/25'
+            : 'bg-white hover:bg-[#F3F7FC] text-[#073568] border border-[#DCE5F0] shadow-[#073568]/12'
+        }`}
       >
-        <Sparkles className="w-3.5 h-3.5 text-[#00C8FF] dark:text-[#050A14]" />
-        <span>Asistente</span>
+        <Sparkles className={`w-4 h-4 ${storeTheme === 'azul' ? 'text-[#22A875]' : 'text-[#1266C5]'}`} />
+        <span>Asistente YA’BI</span>
       </button>
     );
 
@@ -233,30 +239,62 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
         <div
           role="dialog"
           aria-label={
-            mode === 'storefront'
+            isStore
               ? `Asistente de tienda ${empresaNombre}`
               : `Copiloto operativo ${empresaNombre}`
           }
-          className={`fixed z-50 flex flex-col bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] shadow-2xl overflow-hidden ${
-            mode === 'admin'
-              ? 'right-3 sm:right-5 top-16 w-[calc(100vw-24px)] sm:w-[410px] max-h-[calc(100vh-88px)] rounded-2xl'
-              : 'right-3 sm:right-4 bottom-32 lg:bottom-20 w-[calc(100vw-24px)] sm:w-[390px] max-h-[72vh] rounded-2xl'
+          className={`fixed z-50 flex flex-col overflow-hidden shadow-2xl ${
+            isStore
+              ? 'right-3 sm:right-4 bottom-24 sm:bottom-24 w-[calc(100vw-24px)] sm:w-[390px] max-h-[72vh] rounded-2xl bg-white border border-[#DCE5F0]'
+              : 'right-3 sm:right-5 top-16 w-[calc(100vw-24px)] sm:w-[410px] max-h-[calc(100vh-88px)] rounded-2xl bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35]'
           }`}
         >
           {/* Header */}
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-[#0D1E35] bg-slate-50/90 dark:bg-[#070E1A]/90 flex items-center justify-between gap-2 shrink-0">
+          <div
+            className={`px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0 ${
+              isStore
+                ? storeTheme === 'azul'
+                  ? 'border-[#073568]/15 bg-gradient-to-r from-[#073568] via-[#1266C5] to-[#1684E8] text-white'
+                  : 'border-[#DCE5F0] bg-[#F3F7FC] text-[#073568]'
+                : 'border-slate-200 dark:border-[#0D1E35] bg-slate-50/90 dark:bg-[#070E1A]/90'
+            }`}
+          >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0">
-                <Bot className="w-4 h-4 text-sky-600 dark:text-[#00C8FF]" />
+              <div
+                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  isStore
+                    ? storeTheme === 'azul'
+                      ? 'bg-white/15 border border-white/25 text-white'
+                      : 'bg-[#1266C5]/10 border border-[#1266C5]/20 text-[#1266C5]'
+                    : 'bg-sky-500/15 border border-sky-500/30'
+                }`}
+              >
+                <Bot className={`w-4 h-4 ${isStore ? '' : 'text-sky-600 dark:text-[#00C8FF]'}`} />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                  {mode === 'storefront'
-                    ? `Vendedor Virtual · ${empresaNombre}`
+                <p
+                  className={`text-xs font-bold truncate ${
+                    isStore
+                      ? storeTheme === 'azul'
+                        ? 'text-white'
+                        : 'text-[#073568]'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  {isStore
+                    ? `Asistente Virtual · ${empresaNombre}`
                     : `Copiloto IA · ${empresaNombre}`}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {mode === 'storefront'
+                <p
+                  className={`text-[11px] truncate ${
+                    isStore
+                      ? storeTheme === 'azul'
+                        ? 'text-white/80'
+                        : 'text-[#556E8A]'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {isStore
                     ? 'Atención 24/7 · Catálogo real, envíos y cupones'
                     : 'Operación, flujo neto y textos comerciales'}
                 </p>
@@ -281,7 +319,11 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                   onClick={() => setMessages([])}
                   title="Limpiar conversación"
                   aria-label="Limpiar conversación"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 transition-colors"
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                    isStore && storeTheme === 'azul'
+                      ? 'text-white/80 hover:text-white hover:bg-white/15'
+                      : 'text-slate-400 hover:text-rose-500 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'
+                  }`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -290,7 +332,11 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Cerrar asistente"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/70 transition-colors"
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                  isStore && storeTheme === 'azul'
+                    ? 'text-white/85 hover:text-white hover:bg-white/15'
+                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800/70'
+                }`}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -304,14 +350,24 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
           >
             {messages.length === 0 ? (
               <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070E1A] border border-slate-200/80 dark:border-[#0D1E35] text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {mode === 'storefront'
+                <div
+                  className={`p-3 rounded-xl border text-xs leading-relaxed ${
+                    isStore
+                      ? 'bg-[#F3F7FC] border-[#DCE5F0] text-[#1E3A5F]'
+                      : 'bg-slate-50 dark:bg-[#070E1A] border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {isStore
                     ? `Hola, te ayudo a encontrar productos en ${empresaNombre}, calcular cuánto falta para envío gratis o revisar el cupón vigente.`
                     : `Hola, puedo analizar tus ventas, flujo neto, productos con stock bajo o redactar textos listos para redes sociales de ${empresaNombre}.`}
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-0.5">
+                  <p
+                    className={`text-[10px] font-bold uppercase tracking-wider px-0.5 ${
+                      isStore ? 'text-[#556E8A]' : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
                     Consultas rápidas
                   </p>
                   <div className="grid grid-cols-1 gap-1.5">
@@ -320,7 +376,11 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                         key={prompt}
                         type="button"
                         onClick={() => handleSend(prompt)}
-                        className="w-full text-left px-3 py-2 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs font-medium transition-colors ${
+                          isStore
+                            ? 'border-[#DCE5F0] bg-white hover:border-[#1266C5] hover:bg-[#F3F7FC] text-[#073568]'
+                            : 'border-slate-200/80 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A]/60 hover:border-[#00C8FF] text-slate-700 dark:text-slate-200'
+                        }`}
                       >
                         {prompt}
                       </button>
@@ -339,9 +399,13 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                   <div
                     className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
                       msg.role === 'user'
-                        ? 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-medium rounded-br-sm'
+                        ? isStore
+                          ? 'bg-[#1266C5] text-white font-medium rounded-br-sm'
+                          : 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-medium rounded-br-sm'
                         : msg.isError
-                        ? 'bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-bl-sm'
+                        ? 'bg-rose-50 border border-rose-200 text-rose-700 rounded-bl-sm'
+                        : isStore
+                        ? 'bg-[#F3F7FC] border border-[#DCE5F0] text-[#073568] rounded-bl-sm'
                         : 'bg-slate-100 dark:bg-[#070E1A] border border-slate-200/80 dark:border-[#0D1E35] text-slate-800 dark:text-slate-100 rounded-bl-sm'
                     }`}
                   >
@@ -349,7 +413,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                   </div>
 
                   {/* Storefront recommended products */}
-                  {mode === 'storefront' &&
+                  {isStore &&
                     msg.recommendedProductIds &&
                     msg.recommendedProductIds.length > 0 && (
                       <div className="w-full space-y-1.5">
@@ -359,7 +423,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                           return (
                             <div
                               key={prod.id}
-                              className="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A]"
+                              className="flex items-center gap-2.5 p-2 rounded-xl border border-[#DCE5F0] bg-white"
                             >
                               <ProductImage
                                 src={prod.img || prod.imgs?.[0]}
@@ -367,15 +431,16 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                                 category={prod.cat}
                                 className="w-11 h-11 rounded-lg shrink-0"
                                 fit="contain"
+                                tone="studio"
                                 flush
                               />
                               <div className="min-w-0 flex-1">
-                                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                <p className="text-xs font-semibold text-[#073568] truncate">
                                   {prod.nombre}
                                 </p>
-                                <p className="text-[11px] font-mono font-bold text-sky-600 dark:text-[#00C8FF]">
+                                <p className="text-[11px] font-mono font-bold text-[#1266C5] tabular-nums">
                                   {formatCOP(prod.precio)}
-                                  <span className="ml-1.5 font-sans font-normal text-slate-400">
+                                  <span className="ml-1.5 font-sans font-normal text-[#556E8A]">
                                     · {prod.stock > 0 ? `${prod.stock} disp.` : 'Agotado'}
                                   </span>
                                 </p>
@@ -384,7 +449,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onAddToCart(prod)}
-                                  className="min-h-[32px] px-2.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-[11px] font-bold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-transform"
+                                  className="min-h-[34px] px-2.5 rounded-lg bg-[#1266C5] hover:bg-[#1684E8] text-white text-[11px] font-bold inline-flex items-center gap-1 shrink-0 active:scale-95 transition-all"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
                                   Agregar
@@ -437,7 +502,11 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
                             key={q}
                             type="button"
                             onClick={() => handleSend(q)}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] hover:border-[#00C8FF] text-[11px] font-medium text-slate-600 dark:text-slate-300 text-left transition-colors"
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium text-left transition-colors ${
+                              isStore
+                                ? 'border-[#DCE5F0] bg-white hover:border-[#1266C5] text-[#073568]'
+                                : 'border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] hover:border-[#00C8FF] text-slate-600 dark:text-slate-300'
+                            }`}
                           >
                             {q}
                           </button>
@@ -449,8 +518,12 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
             )}
 
             {loading && (
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 px-1 py-1">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#00C8FF]" />
+              <div
+                className={`flex items-center gap-2 text-xs px-1 py-1 ${
+                  isStore ? 'text-[#556E8A]' : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                <Loader2 className={`w-3.5 h-3.5 animate-spin ${isStore ? 'text-[#1266C5]' : 'text-[#00C8FF]'}`} />
                 <span>Consultando…</span>
               </div>
             )}
@@ -462,7 +535,11 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
               e.preventDefault();
               handleSend();
             }}
-            className="p-3 border-t border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/80 flex items-center gap-2 shrink-0"
+            className={`p-3 border-t flex items-center gap-2 shrink-0 ${
+              isStore
+                ? 'border-[#DCE5F0] bg-[#F3F7FC]'
+                : 'border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/80'
+            }`}
           >
             <input
               ref={inputRef}
@@ -470,18 +547,26 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={
-                mode === 'storefront'
+                isStore
                   ? 'Pregunta por productos, envíos o cupón…'
                   : 'Pregunta por flujo, stock o pide un texto…'
               }
               maxLength={600}
-              className="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#00C8FF]"
+              className={`flex-1 h-10 px-3 rounded-xl border text-xs focus:outline-none ${
+                isStore
+                  ? 'border-[#DCE5F0] bg-white text-[#073568] placeholder:text-[#556E8A] focus:border-[#1266C5]'
+                  : 'border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#00C8FF]'
+              }`}
             />
             <button
               type="submit"
               disabled={loading || !input.trim()}
               aria-label="Enviar consulta"
-              className="h-10 w-10 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] flex items-center justify-center shrink-0 disabled:opacity-40 active:scale-95 transition-all"
+              className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 disabled:opacity-40 active:scale-95 transition-all ${
+                isStore
+                  ? 'bg-[#1266C5] hover:bg-[#1684E8] text-white'
+                  : 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14]'
+              }`}
             >
               <Send className="w-4 h-4" />
             </button>

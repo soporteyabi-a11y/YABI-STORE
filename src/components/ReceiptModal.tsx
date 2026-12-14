@@ -125,19 +125,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#073568]/55 backdrop-blur-sm p-0 sm:p-4">
+      <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-[#DCE5F0] dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#DCE5F0] dark:border-[#0D1E35]">
           <div className="flex items-center gap-2.5">
             <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+              className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                 isPending
-                  ? 'bg-amber-500/15 text-amber-500'
+                  ? 'bg-amber-500/15 text-amber-600'
                   : isReturned
-                  ? 'bg-purple-500/15 text-purple-500'
+                  ? 'bg-purple-500/15 text-purple-600'
                   : isCanceled
-                  ? 'bg-rose-500/15 text-rose-500'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C]'
+                  ? 'bg-rose-500/15 text-rose-600'
+                  : 'bg-[#22A875]/15 text-[#22A875]'
               }`}
             >
               {isPending ? (
@@ -151,7 +151,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               )}
             </div>
             <div>
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-[#073568] dark:text-white">
                 {isPending
                   ? `Pedido reservado ${sale.orden}`
                   : isReturned
@@ -160,7 +160,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   ? `Orden cancelada ${sale.orden}`
                   : `Comprobante ${sale.orden}`}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              <p className="text-xs text-[#556E8A] dark:text-slate-400 font-mono tabular-nums">
                 {sale.origen || 'POS'} · {sale.estado}
               </p>
             </div>
@@ -168,7 +168,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-[#070E1A] transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[#556E8A] hover:bg-[#F3F7FC] dark:hover:bg-[#070E1A] transition-colors"
             aria-label="Cerrar recibo"
           >
             <X className="w-5 h-5" />
@@ -176,43 +176,43 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
-          <div className="bg-slate-50 dark:bg-[#070E1A] border border-slate-200 dark:border-[#0D1E35] rounded-xl p-4 space-y-3 font-mono text-xs">
-            <div className="text-center border-b border-dashed border-slate-300 dark:border-[#0D1E35] pb-3">
-              <p className="text-sm font-bold text-slate-900 dark:text-white font-sans">
+          <div className="bg-[#F3F7FC] dark:bg-[#070E1A] border border-[#DCE5F0] dark:border-[#0D1E35] rounded-xl p-4 space-y-3 font-mono text-xs">
+            <div className="text-center border-b border-dashed border-[#DCE5F0] dark:border-[#0D1E35] pb-3">
+              <p className="text-sm font-bold text-[#073568] dark:text-white font-sans">
                 {empresa.nombre}
               </p>
               {empresa.nit && (
-                <p className="text-slate-500 dark:text-slate-400">NIT {empresa.nit}</p>
+                <p className="text-[#556E8A] dark:text-slate-400">NIT {empresa.nit}</p>
               )}
               {empresa.direccion && (
-                <p className="text-slate-500 dark:text-slate-400">{empresa.direccion}</p>
+                <p className="text-[#556E8A] dark:text-slate-400">{empresa.direccion}</p>
               )}
               {empresa.ciudad && (
-                <p className="text-slate-500 dark:text-slate-400">{empresa.ciudad}</p>
+                <p className="text-[#556E8A] dark:text-slate-400">{empresa.ciudad}</p>
               )}
               {empresa.telefono && (
-                <p className="text-slate-500 dark:text-slate-400">Tel {empresa.telefono}</p>
+                <p className="text-[#556E8A] dark:text-slate-400">Tel {empresa.telefono}</p>
               )}
-              <p className="text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-[#556E8A] dark:text-slate-400 mt-1">
                 {sale.fecha} {sale.hora ? `· ${sale.hora}` : ''}
               </p>
             </div>
 
-            <div className="space-y-1 text-slate-600 dark:text-slate-300">
+            <div className="space-y-1 text-[#1E3A5F] dark:text-slate-300">
               <div className="flex justify-between gap-2">
                 <span>Cliente</span>
-                <span className="font-medium text-slate-900 dark:text-white truncate max-w-[200px]">
+                <span className="font-medium text-[#073568] dark:text-white truncate max-w-[200px]">
                   {sale.cliente}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
                 <span>Medio de pago</span>
-                <span className="font-medium text-slate-900 dark:text-white">{sale.pago}</span>
+                <span className="font-medium text-[#073568] dark:text-white">{sale.pago}</span>
               </div>
               {sale.notas && (
                 <div className="flex justify-between gap-2">
                   <span>Entrega</span>
-                  <span className="font-medium text-sky-600 dark:text-[#00C8FF] text-right max-w-[210px]">
+                  <span className="font-medium text-[#1266C5] dark:text-[#00C8FF] text-right max-w-[210px]">
                     {sale.notas}
                   </span>
                 </div>
@@ -220,51 +220,51 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               {(sale.transportadora || sale.guia) && (
                 <div className="flex justify-between gap-2">
                   <span>Guía envío</span>
-                  <span className="font-medium text-slate-900 dark:text-white text-right">
+                  <span className="font-medium text-[#073568] dark:text-white text-right">
                     {sale.transportadora || ''} {sale.guia ? `· ${sale.guia}` : ''}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="border-t border-dashed border-slate-300 dark:border-[#0D1E35] pt-3 space-y-2">
+            <div className="border-t border-dashed border-[#DCE5F0] dark:border-[#0D1E35] pt-3 space-y-2">
               {sale.items && sale.items.length > 0 ? (
                 sale.items.map((item, idx) => (
                   <div key={`${item.productoId}-${idx}`} className="flex justify-between gap-2">
-                    <span className="text-slate-700 dark:text-slate-200">
+                    <span className="text-[#1E3A5F] dark:text-slate-200">
                       {item.qty}x {item.nombre}
                     </span>
-                    <span className="tabular-nums font-medium text-slate-900 dark:text-white shrink-0">
+                    <span className="tabular-nums font-medium text-[#073568] dark:text-white shrink-0">
                       {formatCOP(item.precio * item.qty)}
                     </span>
                   </div>
                 ))
               ) : (
                 <div className="flex justify-between gap-2">
-                  <span className="text-slate-700 dark:text-slate-200">
+                  <span className="text-[#1E3A5F] dark:text-slate-200">
                     {sale.qty}x {sale.producto}
                   </span>
-                  <span className="tabular-nums font-medium text-slate-900 dark:text-white shrink-0">
+                  <span className="tabular-nums font-medium text-[#073568] dark:text-white shrink-0">
                     {formatCOP(sale.total)}
                   </span>
                 </div>
               )}
             </div>
 
-            <div className="border-t border-dashed border-slate-300 dark:border-[#0D1E35] pt-3 space-y-1">
+            <div className="border-t border-dashed border-[#DCE5F0] dark:border-[#0D1E35] pt-3 space-y-1">
               {sale.desc > 0 && (
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between text-[#556E8A] dark:text-slate-400">
                   <span>Descuento</span>
                   <span className="tabular-nums">-{formatCOP(sale.desc)}</span>
                 </div>
               )}
               {shippingFee > 0 && (
                 <>
-                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                  <div className="flex justify-between text-[#556E8A] dark:text-slate-400">
                     <span>Subtotal productos</span>
                     <span className="tabular-nums">{formatCOP(productsSubtotal)}</span>
                   </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-300 font-medium">
+                  <div className="flex justify-between text-[#1E3A5F] dark:text-slate-300 font-medium">
                     <span>
                       Domicilio / Envío
                       {sale.ciudadDestino ? ` (${sale.ciudadDestino})` : ''}
@@ -278,34 +278,34 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               )}
               {ivaPct > 0 ? (
                 <>
-                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                  <div className="flex justify-between text-[#556E8A] dark:text-slate-400">
                     <span>Base gravable</span>
                     <span className="tabular-nums">{formatCOP(baseGravable)}</span>
                   </div>
-                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                  <div className="flex justify-between text-[#556E8A] dark:text-slate-400">
                     <span>IVA ({ivaPct}%)</span>
                     <span className="tabular-nums">{formatCOP(ivaValor)}</span>
                   </div>
                 </>
               ) : (
-                <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                <div className="flex justify-between text-[#556E8A] dark:text-slate-400">
                   <span>Régimen fiscal</span>
-                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                  <span className="font-medium text-[#073568] dark:text-slate-300">
                     No responsable de IVA
                   </span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-1">
+              <div className="flex justify-between text-sm font-bold text-[#073568] dark:text-white pt-1">
                 <span>{totalLabel}</span>
                 <span className="tabular-nums">{formatCOP(sale.total)}</span>
               </div>
               {cashReceived && cashReceived > 0 && !isPending && (
                 <>
-                  <div className="flex justify-between text-slate-500 dark:text-slate-400">
+                  <div className="flex justify-between text-[#556E8A] dark:text-slate-400">
                     <span>Efectivo recibido</span>
                     <span className="tabular-nums">{formatCOP(cashReceived)}</span>
                   </div>
-                  <div className="flex justify-between text-emerald-600 dark:text-[#00E87C] font-semibold">
+                  <div className="flex justify-between text-[#22A875] dark:text-[#00E87C] font-semibold">
                     <span>Cambio</span>
                     <span className="tabular-nums">{formatCOP(change)}</span>
                   </div>
@@ -321,7 +321,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 {sale.stockReingresado ? ' · Unidades devueltas al inventario' : ''}
               </p>
               {sale.motivoDevolucion && (
-                <p className="text-slate-700 dark:text-slate-200">
+                <p className="text-[#1E3A5F] dark:text-slate-200">
                   Motivo: {sale.motivoDevolucion}
                 </p>
               )}
@@ -330,14 +330,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 
           {isPending && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-2 text-xs">
-              <p className="font-semibold text-amber-700 dark:text-amber-300">
+              <p className="font-semibold text-amber-800 dark:text-amber-300">
                 Pago pendiente de validación ({formatCOP(sale.total)})
               </p>
-              <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200">
+              <p className="text-[11px] leading-relaxed text-[#1E3A5F] dark:text-slate-200">
                 Este pedido no descuenta dinero automáticamente de tu Nequi o cuenta. Realiza la transferencia con los datos de abajo y pulsa <strong>WhatsApp</strong> para enviar el comprobante y confirmar la entrega.
               </p>
               {empresa.nequiNumero && (
-                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200 pt-1">
+                <div className="flex items-center justify-between gap-2 text-[#073568] dark:text-slate-200 pt-1">
                   <span>
                     <strong>Nequi:</strong> {empresa.nequiNumero}
                   </span>
@@ -351,14 +351,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         onNotify(empresa.nequiNumero || '');
                       }
                     }}
-                    className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                    className="px-2 py-1 rounded-md bg-white dark:bg-[#0B1525] border border-[#DCE5F0] dark:border-sky-500/30 text-[10px] font-semibold shrink-0"
                   >
                     Copiar
                   </button>
                 </div>
               )}
               {empresa.llaveBreB && (
-                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200">
+                <div className="flex items-center justify-between gap-2 text-[#073568] dark:text-slate-200">
                   <span>
                     <strong>Llave Nequi / Bre-B:</strong> {empresa.llaveBreB}
                   </span>
@@ -372,14 +372,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         onNotify(empresa.llaveBreB || '');
                       }
                     }}
-                    className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                    className="px-2 py-1 rounded-md bg-white dark:bg-[#0B1525] border border-[#DCE5F0] dark:border-sky-500/30 text-[10px] font-semibold shrink-0"
                   >
                     Copiar
                   </button>
                 </div>
               )}
               {empresa.bancoInfo && (
-                <div className="flex items-center justify-between gap-2 text-slate-700 dark:text-slate-200">
+                <div className="flex items-center justify-between gap-2 text-[#073568] dark:text-slate-200">
                   <span>
                     <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
                   </span>
@@ -393,7 +393,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                         onNotify(empresa.bancoInfo || '');
                       }
                     }}
-                    className="px-2 py-1 rounded-md bg-white/80 dark:bg-[#0B1525] border border-sky-500/30 text-[10px] font-semibold shrink-0"
+                    className="px-2 py-1 rounded-md bg-white dark:bg-[#0B1525] border border-[#DCE5F0] dark:border-sky-500/30 text-[10px] font-semibold shrink-0"
                   >
                     Copiar
                   </button>
@@ -404,7 +404,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                   href={safePayLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full min-h-[42px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-bold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[42px] px-4 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-bold flex items-center justify-center gap-2 transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
                   {payLinkLabel}
@@ -414,11 +414,11 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           )}
         </div>
 
-        <div className="p-4 border-t border-slate-200 dark:border-[#0D1E35] flex flex-wrap gap-2 pb-safe">
+        <div className="p-4 border-t border-[#DCE5F0] dark:border-[#0D1E35] flex flex-wrap gap-2 pb-safe">
           <button
             type="button"
             onClick={handleCopyText}
-            className="flex-1 min-w-[96px] min-h-[44px] px-3 py-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#070E1A] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            className="flex-1 min-w-[96px] min-h-[44px] px-3 py-2.5 rounded-xl border border-[#DCE5F0] dark:border-[#0D1E35] text-xs sm:text-sm font-medium text-[#073568] dark:text-slate-200 hover:bg-[#F3F7FC] dark:hover:bg-[#070E1A] flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Share2 className="w-4 h-4" />
             Copiar
@@ -427,7 +427,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             <button
               type="button"
               onClick={() => onSendEmail(customerEmail, receiptText)}
-              className="flex-1 min-w-[96px] min-h-[44px] px-3 py-2.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs sm:text-sm font-semibold hover:bg-sky-500/20 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              className="flex-1 min-w-[96px] min-h-[44px] px-3 py-2.5 rounded-xl border border-[#1266C5]/35 bg-[#1266C5]/10 text-[#1266C5] dark:text-[#00C8FF] text-xs sm:text-sm font-semibold hover:bg-[#1266C5]/15 flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <Mail className="w-4 h-4" />
               Correo
@@ -438,7 +438,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 min-w-[112px] min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              className="flex-1 min-w-[112px] min-h-[44px] px-3 py-2.5 rounded-xl bg-[#22A875] hover:bg-[#1C9164] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-4 h-4" />
               {isPending ? 'Enviar soporte' : 'WhatsApp'}
@@ -447,7 +447,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className="flex-1 min-w-[100px] min-h-[44px] px-3 py-2.5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+            className="flex-1 min-w-[100px] min-h-[44px] px-3 py-2.5 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Printer className="w-4 h-4" />
             Imprimir

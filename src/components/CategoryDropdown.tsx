@@ -13,6 +13,7 @@ interface CategoryDropdownProps {
   labelPrefix?: string;
   align?: 'left' | 'right';
   className?: string;
+  storeTheme?: 'azul' | 'gris';
 }
 
 export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
@@ -22,6 +23,7 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
   labelPrefix = 'Categoría',
   align = 'left',
   className = '',
+  storeTheme,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -52,6 +54,7 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
   );
 
   const isFiltered = value !== 'Todas';
+  const isStore = Boolean(storeTheme);
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -60,8 +63,12 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full sm:w-auto min-h-[42px] px-3.5 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center justify-between gap-2.5 whitespace-nowrap transition-colors ${
-          isFiltered
+        className={`w-full sm:w-auto min-h-[42px] px-3.5 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center justify-between gap-2.5 whitespace-nowrap transition-colors duration-200 ${
+          isStore
+            ? isFiltered
+              ? 'bg-[#1266C5] hover:bg-[#1684E8] text-white border-[#1266C5] font-semibold shadow-sm'
+              : 'bg-white border-[#DCE5F0] text-[#073568] hover:border-[#1266C5]'
+            : isFiltered
             ? 'bg-slate-900 text-white border-transparent dark:bg-[#00C8FF] dark:text-[#050A14] font-semibold'
             : 'bg-white/75 dark:bg-[#0B1525]/60 border-slate-200/80 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 hover:border-sky-500/60 dark:hover:border-[#00C8FF]/60'
         }`}
@@ -69,7 +76,11 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
         <span className="inline-flex items-center gap-2 min-w-0">
           <Layers
             className={`w-4 h-4 shrink-0 ${
-              isFiltered
+              isStore
+                ? isFiltered
+                  ? 'text-white'
+                  : 'text-[#1266C5]'
+                : isFiltered
                 ? 'text-white dark:text-[#050A14]'
                 : 'text-sky-600 dark:text-[#00C8FF]'
             }`}
@@ -81,7 +92,11 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
           {activeOption && (
             <span
               className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
-                isFiltered
+                isStore
+                  ? isFiltered
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#F3F7FC] text-[#556E8A]'
+                  : isFiltered
                   ? 'bg-white/20 text-white dark:bg-[#050A14]/15 dark:text-[#050A14]'
                   : 'bg-slate-100 dark:bg-[#070E1A] text-slate-500 dark:text-slate-400'
               }`}
@@ -101,9 +116,11 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
         <div
           role="listbox"
           aria-label="Seleccionar categoría"
-          className={`absolute top-full mt-2 z-50 min-w-[230px] w-max max-w-[calc(100vw-2rem)] sm:w-64 max-h-72 overflow-y-auto rounded-2xl border border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl shadow-2xl p-1.5 space-y-0.5 ${
-            align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'
-          }`}
+          className={`absolute top-full mt-2 z-50 min-w-[230px] w-max max-w-[calc(100vw-2rem)] sm:w-64 max-h-72 overflow-y-auto rounded-2xl border p-1.5 space-y-0.5 shadow-xl ${
+            isStore
+              ? 'border-[#DCE5F0] bg-white'
+              : 'border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl'
+          } ${align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'}`}
         >
           {options.map((opt) => {
             const selected = opt.name === value;
@@ -118,7 +135,11 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
                   setOpen(false);
                 }}
                 className={`w-full min-h-[40px] px-3 py-2 rounded-xl text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors ${
-                  selected
+                  isStore
+                    ? selected
+                      ? 'bg-[#1266C5]/10 text-[#1266C5] font-semibold'
+                      : 'text-[#073568] hover:bg-[#F3F7FC]'
+                    : selected
                     ? 'bg-sky-500/12 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] font-semibold'
                     : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-[#0E1A2E]/75'
                 }`}
@@ -131,7 +152,11 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
                   />
                   <span className="truncate">{opt.name}</span>
                 </span>
-                <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500 shrink-0">
+                <span
+                  className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                    isStore ? 'text-[#556E8A]' : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                >
                   {opt.count}
                 </span>
               </button>

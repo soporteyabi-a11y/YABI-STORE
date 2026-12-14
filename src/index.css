@@ -67,6 +67,98 @@
   background: rgba(100, 116, 139, 0.45);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* =========================================================
+   YA'BI E-COMMERCE DUAL THEME TOKENS
+   Tema 1: Azul Moderno Premium (principal)
+   Tema 2: Gris Claro Premium (alternativo elegante)
+   ========================================================= */
+[data-store-theme='azul'] {
+  --yb-bg: #F3F7FC;
+  --yb-bg-tint: #E9F2FC;
+  --yb-surface: #FFFFFF;
+  --yb-surface-soft: #F3F7FC;
+  --yb-surface-elevated: #FFFFFF;
+  --yb-border: #DCE5F0;
+  --yb-border-hover: #8BBDF5;
+  --yb-ink: #073568;
+  --yb-text: #1E3A5F;
+  --yb-muted: #556E8A;
+  --yb-primary: #1266C5;
+  --yb-primary-hover: #1684E8;
+  --yb-deep: #073568;
+  --yb-luminous: #1684E8;
+  --yb-green: #22A875;
+  --yb-green-hover: #1C9164;
+  --yb-header-bg: linear-gradient(135deg, #073568 0%, #1266C5 62%, #1684E8 100%);
+  --yb-nav-bg: linear-gradient(180deg, rgba(18, 102, 197, 0.08) 0%, #FFFFFF 100%);
+  --yb-hero-bg: linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 58%, #E3EFFC 100%);
+  --yb-footer-bg: linear-gradient(180deg, #073568 0%, #052850 100%);
+  --yb-card-shadow: 0 8px 24px -12px rgba(7, 53, 104, 0.14), 0 2px 6px -2px rgba(18, 102, 197, 0.06);
+  --yb-card-shadow-hover: 0 18px 36px -14px rgba(18, 102, 197, 0.24), 0 6px 14px -4px rgba(7, 53, 104, 0.10);
+}
+
+[data-store-theme='gris'] {
+  --yb-bg: #F3F7FC;
+  --yb-bg-tint: #F8FAFD;
+  --yb-surface: #FFFFFF;
+  --yb-surface-soft: #F3F7FC;
+  --yb-surface-elevated: #FFFFFF;
+  --yb-border: #DCE5F0;
+  --yb-border-hover: #1266C5;
+  --yb-ink: #073568;
+  --yb-text: #2A3F57;
+  --yb-muted: #647890;
+  --yb-primary: #1266C5;
+  --yb-primary-hover: #1684E8;
+  --yb-deep: #073568;
+  --yb-luminous: #1684E8;
+  --yb-green: #22A875;
+  --yb-green-hover: #1C9164;
+  --yb-header-bg: #FFFFFF;
+  --yb-nav-bg: #FFFFFF;
+  --yb-hero-bg: linear-gradient(135deg, #FFFFFF 0%, #F7FAFE 65%, #EEF4FB 100%);
+  --yb-footer-bg: #FFFFFF;
+  --yb-card-shadow: 0 6px 18px -10px rgba(7, 53, 104, 0.08), 0 1px 4px -1px rgba(15, 23, 42, 0.04);
+  --yb-card-shadow-hover: 0 16px 32px -12px rgba(7, 53, 104, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+.yabi-store-canvas {
+  background-color: var(--yb-bg, #F3F7FC);
+  color: var(--yb-text, #1E3A5F);
+}
+
+[data-store-theme='azul'].yabi-store-canvas {
+  background-image:
+    radial-gradient(ellipse 80% 38% at 50% 0%, rgba(22, 132, 232, 0.09), transparent 72%);
+}
+
+[data-store-theme='gris'].yabi-store-canvas {
+  background-image:
+    radial-gradient(ellipse 80% 35% at 50% 0%, rgba(18, 102, 197, 0.04), transparent 72%);
+}
+
+.yabi-store-card {
+  background-color: var(--yb-surface, #FFFFFF);
+  border-color: var(--yb-border, #DCE5F0);
+  box-shadow: var(--yb-card-shadow);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease;
+}
+
+.yabi-store-card:hover {
+  border-color: var(--yb-border-hover, #1684E8);
+  box-shadow: var(--yb-card-shadow-hover);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
