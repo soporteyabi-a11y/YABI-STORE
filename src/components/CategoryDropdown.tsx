@@ -67,6 +67,8 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
           isStore
             ? isFiltered
               ? 'bg-[#1266C5] hover:bg-[#1684E8] text-white border-[#1266C5] font-semibold shadow-sm'
+              : storeTheme === 'azul'
+              ? 'bg-white border-[#9ED8FB] text-[#073568] hover:border-[#1266C5] hover:bg-[#EAF7FF]'
               : 'bg-white border-[#DCE5F0] text-[#073568] hover:border-[#1266C5]'
             : isFiltered
             ? 'bg-slate-900 text-white border-transparent dark:bg-[#00C8FF] dark:text-[#050A14] font-semibold'
@@ -95,6 +97,8 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
                 isStore
                   ? isFiltered
                     ? 'bg-white/20 text-white'
+                    : storeTheme === 'azul'
+                    ? 'bg-[#D8F1FF]/70 text-[#073568]'
                     : 'bg-[#F3F7FC] text-[#556E8A]'
                   : isFiltered
                   ? 'bg-white/20 text-white dark:bg-[#050A14]/15 dark:text-[#050A14]'
@@ -118,7 +122,9 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
           aria-label="Seleccionar categoría"
           className={`absolute top-full mt-2 z-50 min-w-[230px] w-max max-w-[calc(100vw-2rem)] sm:w-64 max-h-72 overflow-y-auto rounded-2xl border p-1.5 space-y-0.5 shadow-xl ${
             isStore
-              ? 'border-[#DCE5F0] bg-white'
+              ? storeTheme === 'azul'
+                ? 'border-[#9ED8FB] bg-white'
+                : 'border-[#DCE5F0] bg-white'
               : 'border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl'
           } ${align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'}`}
         >
@@ -138,6 +144,8 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
                   isStore
                     ? selected
                       ? 'bg-[#1266C5]/10 text-[#1266C5] font-semibold'
+                      : storeTheme === 'azul'
+                      ? 'text-[#073568] hover:bg-[#EAF7FF]'
                       : 'text-[#073568] hover:bg-[#F3F7FC]'
                     : selected
                     ? 'bg-sky-500/12 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] font-semibold'

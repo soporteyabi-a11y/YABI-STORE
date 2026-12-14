@@ -562,7 +562,9 @@ export const PosView: React.FC<PosViewProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar producto o SKU…"
-                className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#DCE5F0] bg-white/95 text-sm text-[#073568] placeholder:text-[#647890] focus:outline-none focus:border-[#1266C5] focus:ring-2 focus:ring-[#1266C5]/20 shadow-sm"
+                className={`w-full h-11 pl-10 pr-4 rounded-xl border bg-white text-sm text-[#073568] placeholder:text-[#647890] focus:outline-none focus:border-[#1266C5] focus:ring-2 focus:ring-[#1266C5]/20 shadow-sm ${
+                  isAzul ? 'border-[#9ED8FB]' : 'border-[#DCE5F0]'
+                }`}
               />
             </div>
             <CategoryDropdown
@@ -576,7 +578,11 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={() => setSkuModalOpen(true)}
-              className="min-h-[42px] px-3.5 rounded-xl border border-[#DCE5F0] bg-white/95 text-sm font-medium text-[#073568] hover:border-[#1266C5] hover:bg-[#F3F7FC] flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors shadow-sm"
+              className={`min-h-[42px] px-3.5 rounded-xl border bg-white text-sm font-medium text-[#073568] hover:border-[#1266C5] flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors shadow-sm ${
+                isAzul
+                  ? 'border-[#9ED8FB] hover:bg-[#EAF7FF]'
+                  : 'border-[#DCE5F0] hover:bg-[#F3F7FC]'
+              }`}
             >
               <QrCode className="w-4 h-4 text-[#1266C5]" />
               <span className="hidden sm:inline">Código / SKU</span>
@@ -613,7 +619,13 @@ export const PosView: React.FC<PosViewProps> = ({
                     disabled={product.stock <= 0}
                     className="yabi-store-card group text-left border rounded-2xl overflow-hidden hover:-translate-y-0.5 active:scale-[0.99] disabled:opacity-55 flex flex-col touch-manipulation"
                   >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F3F7FC]/75 border-b border-[#DCE5F0]/60">
+                    <div
+                      className={`relative aspect-[4/3] w-full overflow-hidden border-b ${
+                        isAzul
+                          ? 'bg-[#EAF7FF]/75 border-[#D8F1FF]'
+                          : 'bg-[#F3F7FC]/75 border-[#DCE5F0]/60'
+                      }`}
+                    >
                       <ProductImage
                         src={product.img}
                         alt={product.nombre}

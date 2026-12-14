@@ -245,7 +245,9 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
           }
           className={`fixed z-50 flex flex-col overflow-hidden shadow-2xl ${
             isStore
-              ? 'right-3 sm:right-4 bottom-24 sm:bottom-24 w-[calc(100vw-24px)] sm:w-[390px] max-h-[72vh] rounded-2xl bg-white border border-[#DCE5F0]'
+              ? `right-3 sm:right-4 bottom-24 sm:bottom-24 w-[calc(100vw-24px)] sm:w-[390px] max-h-[72vh] rounded-2xl bg-white border ${
+                  storeTheme === 'azul' ? 'border-[#9ED8FB]' : 'border-[#DCE5F0]'
+                }`
               : 'right-3 sm:right-5 top-16 w-[calc(100vw-24px)] sm:w-[410px] max-h-[calc(100vh-88px)] rounded-2xl bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35]'
           }`}
         >

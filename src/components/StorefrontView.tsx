@@ -1405,7 +1405,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           aria-label="Menú principal de la tienda"
           className={
             isAzul
-              ? 'bg-gradient-to-b from-[#EBF3FD] to-white border-b border-[#DCE5F0]'
+              ? 'bg-gradient-to-r from-[#D8F1FF]/95 via-[#EAF7FF]/95 to-[#D8F1FF]/95 backdrop-blur-md border-b border-[#8DD8FF]'
               : 'bg-white border-b border-[#DCE5F0]'
           }
         >
@@ -1424,8 +1424,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectDepartment(item.id)}
-                    className={`min-h-[38px] px-3 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-                      isActive
+                    className={`min-h-[36px] px-3 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+                      isAzul
+                        ? isActive
+                          ? 'bg-[#1266C5] text-white shadow-sm'
+                          : 'text-[#073568] hover:bg-[#8DD8FF]/40'
+                        : isActive
                         ? 'bg-[#1266C5]/10 text-[#1266C5]'
                         : 'text-[#073568]/80 hover:text-[#1266C5] hover:bg-[#F3F7FC]'
                     }`}
@@ -1442,8 +1446,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   aria-haspopup="menu"
                   aria-expanded={navCatOpen}
                   onClick={() => setNavCatOpen((prev) => !prev)}
-                  className={`min-h-[38px] px-3 rounded-lg whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors ${
-                    category !== 'Todas' || navCatOpen
+                  className={`min-h-[36px] px-3 rounded-lg whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors ${
+                    isAzul
+                      ? category !== 'Todas' || navCatOpen
+                        ? 'bg-[#1266C5] text-white shadow-sm'
+                        : 'text-[#073568] hover:bg-[#8DD8FF]/40'
+                      : category !== 'Todas' || navCatOpen
                       ? 'bg-[#1266C5]/10 text-[#1266C5]'
                       : 'text-[#073568]/80 hover:text-[#1266C5] hover:bg-[#F3F7FC]'
                   }`}
@@ -1460,7 +1468,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <div
                     role="menu"
                     aria-label="Menú desplegable por categoría"
-                    className="fixed sm:absolute left-4 sm:left-0 top-[110px] sm:top-full mt-1.5 z-50 min-w-[230px] w-64 max-h-80 overflow-y-auto rounded-2xl border border-[#DCE5F0] bg-white shadow-xl p-1.5 space-y-0.5"
+                    className={`fixed sm:absolute left-4 sm:left-0 top-[110px] sm:top-full mt-1.5 z-50 min-w-[230px] w-64 max-h-80 overflow-y-auto rounded-2xl border bg-white shadow-xl p-1.5 space-y-0.5 ${
+                      isAzul ? 'border-[#9ED8FB]' : 'border-[#DCE5F0]'
+                    }`}
                   >
                     {categoryOptions.map((opt) => {
                       const selected = opt.name === category;
@@ -1478,6 +1488,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           className={`w-full min-h-[38px] px-3 py-2 rounded-xl text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors ${
                             selected
                               ? 'bg-[#1266C5]/10 text-[#1266C5] font-semibold'
+                              : isAzul
+                              ? 'text-[#073568] hover:bg-[#EAF7FF]'
                               : 'text-[#073568] hover:bg-[#F3F7FC]'
                           }`}
                         >
@@ -1504,19 +1516,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('web-contacto')}
-                className="min-h-[38px] px-3 rounded-lg whitespace-nowrap shrink-0 text-[#073568]/80 hover:text-[#1266C5] hover:bg-[#F3F7FC] transition-colors"
+                className={`min-h-[36px] px-3 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+                  isAzul
+                    ? 'text-[#073568] hover:bg-[#8DD8FF]/40'
+                    : 'text-[#073568]/80 hover:text-[#1266C5] hover:bg-[#F3F7FC]'
+                }`}
               >
                 Contacto
               </button>
             </div>
 
             {/* Subtle right indicator */}
-            <div className="hidden lg:flex items-center gap-3 text-xs text-[#556E8A] shrink-0">
+            <div className={`hidden lg:flex items-center gap-3 text-xs shrink-0 ${isAzul ? 'text-[#073568]/85' : 'text-[#556E8A]'}`}>
               {!isOnline && (
                 <span className="text-amber-700 font-semibold">Modo offline activo</span>
               )}
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <Truck className="w-3.5 h-3.5 text-[#22A875]" />
+                <Truck className={`w-3.5 h-3.5 ${isAzul ? 'text-[#1266C5]' : 'text-[#22A875]'}`} />
                 Envíos a toda Colombia
               </span>
             </div>
@@ -1528,7 +1544,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-12 pb-24 lg:pb-16">
         {/* Promo / Coupon Notification Strip (Only when active in store config) */}
         {(shippingCfg.cuponActivo || (shippingCfg.envioGratisDesde || 0) > 0) && (
-          <div className="rounded-xl border border-[#DCE5F0] bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+          <div
+            className={`rounded-xl border bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+              isAzul
+                ? 'border-[#9ED8FB] shadow-[0_8px_22px_-12px_rgba(7,53,104,0.18)]'
+                : 'border-[#DCE5F0] shadow-xs'
+            }`}
+          >
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#073568]">
               {shippingCfg.cuponActivo && couponPct > 0 && (
                 <span className="inline-flex items-center gap-1.5 font-medium">
@@ -1588,7 +1610,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         <section id="web-inicio" className="scroll-mt-28 space-y-5">
           <div
             style={{background: 'var(--yb-hero-bg)'}}
-            className="border border-[#DCE5F0] rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-[0_14px_34px_-18px_rgba(7,53,104,0.16)]"
+            className={`border rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch ${
+              isAzul
+                ? 'border-[#9ED8FB] shadow-[0_18px_40px_-18px_rgba(7,53,104,0.28)]'
+                : 'border-[#DCE5F0] shadow-[0_14px_34px_-18px_rgba(7,53,104,0.16)]'
+            }`}
           >
             {/* Left Commercial Copy */}
             <div className="lg:col-span-6 p-6 sm:p-9 lg:p-11 flex flex-col justify-center gap-6">
@@ -1758,7 +1784,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
 
           {/* 4-Column Service Trust Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#DCE5F0] rounded-2xl bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#DCE5F0] shadow-xs">
+          <div
+            className={`grid grid-cols-2 lg:grid-cols-4 border rounded-2xl bg-white divide-y lg:divide-y-0 lg:divide-x ${
+              isAzul
+                ? 'border-[#B5E1FA] divide-[#D8F1FF] shadow-[0_10px_28px_-14px_rgba(7,53,104,0.18)]'
+                : 'border-[#DCE5F0] divide-[#DCE5F0] shadow-xs'
+            }`}
+          >
             <div className="p-4 space-y-1">
               <p className="text-xs text-[#556E8A] flex items-center gap-1.5">
                 <Truck className="w-3.5 h-3.5 text-[#1266C5] shrink-0" />
@@ -2002,7 +2034,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     }`}
                   >
                     {/* 4:3 Studio Product Image */}
-                    <div className="relative aspect-[4/3] bg-[#F7FAFE] overflow-hidden group border-b border-[#DCE5F0]/70">
+                    <div
+                      className={`relative aspect-[4/3] overflow-hidden group border-b ${
+                        isAzul
+                          ? 'bg-[#EAF7FF]/75 border-[#D8F1FF]'
+                          : 'bg-[#F7FAFE] border-[#DCE5F0]/70'
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => {
@@ -2198,7 +2236,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         {/* Customer Reviews Section */}
         <section
           id="web-resenas"
-          className="scroll-mt-28 pt-8 border-t border-[#DCE5F0] space-y-6"
+          className={`scroll-mt-28 pt-8 border-t space-y-6 ${
+            isAzul ? 'border-[#8DD8FF]/70' : 'border-[#DCE5F0]'
+          }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
@@ -2406,8 +2446,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </section>
 
         {/* Nosotros & Envíos y Garantías */}
-        <section className="pt-8 border-t border-[#DCE5F0] grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <div id="web-nosotros" className="scroll-mt-28 rounded-2xl border border-[#DCE5F0] bg-white p-6 space-y-4">
+        <section
+          className={`pt-8 border-t grid grid-cols-1 lg:grid-cols-2 gap-8 ${
+            isAzul ? 'border-[#8DD8FF]/70' : 'border-[#DCE5F0]'
+          }`}
+        >
+          <div
+            id="web-nosotros"
+            className={`scroll-mt-28 rounded-2xl border bg-white p-6 space-y-4 ${
+              isAzul
+                ? 'border-[#B5E1FA] shadow-[0_10px_28px_-14px_rgba(7,53,104,0.16)]'
+                : 'border-[#DCE5F0]'
+            }`}
+          >
             <p className="text-xs font-semibold text-[#1266C5]">Sobre nosotros</p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#073568] [text-wrap:balance]">
               Compra directa con respaldo YA’BI
@@ -2443,7 +2494,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          <div id="web-envios" className="scroll-mt-28 rounded-2xl border border-[#DCE5F0] bg-white p-6 space-y-4">
+          <div
+            id="web-envios"
+            className={`scroll-mt-28 rounded-2xl border bg-white p-6 space-y-4 ${
+              isAzul
+                ? 'border-[#B5E1FA] shadow-[0_10px_28px_-14px_rgba(7,53,104,0.16)]'
+                : 'border-[#DCE5F0]'
+            }`}
+          >
             <p className="text-xs font-semibold text-[#1266C5]">Envíos y garantías</p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#073568] [text-wrap:balance]">
               Tarifas claras y devoluciones transparentes
