@@ -3959,11 +3959,20 @@ export default function App() {
 
           {loading && activeTab !== 'storefront' && products.length === 0 ? (
             <div className="py-10 flex flex-col items-center justify-center gap-5">
-              <div className="w-full max-w-sm rounded-2xl border border-[#BCE3FA] bg-white/95 px-6 py-5 shadow-lg text-center space-y-3">
+              <div className="w-full max-w-sm rounded-2xl border border-[#BCE3FA] bg-white/95 px-6 py-6 shadow-lg text-center space-y-3">
+                <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-[#D8F1FF] via-[#56B9FF] to-[#0E5CC0] p-1.5 shadow-md flex items-center justify-center">
+                  <div className="w-full h-full rounded-xl bg-white p-1.5 flex items-center justify-center">
+                    <img
+                      src="/assets/aistudio/image_76d8be1c.png"
+                      alt="Ícono YA'BI Store"
+                      className="w-full h-full object-contain brightness-[1.03] contrast-[1.03]"
+                    />
+                  </div>
+                </div>
                 <img
                   src="/assets/aistudio/image_090fd411.png"
                   alt="YA'BI Store"
-                  className="w-full max-w-[260px] mx-auto h-auto rounded-xl object-contain brightness-[1.03] contrast-[1.02]"
+                  className="w-full max-w-[220px] mx-auto h-auto rounded-xl object-contain brightness-[1.03] contrast-[1.02]"
                 />
                 <p className="text-xs font-semibold text-[#1266C5]">
                   Iniciando YA&apos;BI STORE · Sincronizando datos…
