@@ -9,8 +9,7 @@ import {
   ExternalLink,
   Headphones,
   Heart,
-  Home,
-  Laptop,
+  Layers,
   Mail,
   MapPin,
   MessageCircle,
@@ -35,8 +34,6 @@ import {
   X,
 } from 'lucide-react';
 import heroCommerceImg from '../assets/images/hero_yabi_commerce_1797220439768.jpg';
-import deptTechImg from '../assets/images/dept_yabi_tech_1797220438832.jpg';
-import deptHomeImg from '../assets/images/dept_yabi_home_1797220440196.jpg';
 import type {
   CartItem,
   Customer,
@@ -622,6 +619,168 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         .map(([name, count]) => ({name, count})),
     ];
   }, [products]);
+
+  const inventoryHighlightCards = useMemo(() => {
+    if (activeCatalogProducts.length === 0) return [];
+
+    type CategorySummary = {
+      name: string;
+      count: number;
+      totalStock: number;
+      minPrice: number;
+      representative: Product;
+      sampleNames: string;
+    };
+
+    const grouped = new Map<string, Product[]>();
+    for (const p of activeCatalogProducts) {
+      const catName = (p.cat || 'General').trim() || 'General';
+      const list = grouped.get(catName) || [];
+      list.push(p);
+      grouped.set(catName, list);
+    }
+
+    const pickRepresentative = (list: Product[]) =>
+      [...list].sort((a, b) => {
+        const aHasImg = getProductGallery(a).length > 0 ? 1 : 0;
+        const bHasImg = getProductGallery(b).length > 0 ? 1 : 0;
+        const aScore = (a.stock > 0 ? 4 : 0) + (a.destacado ? 2 : 0) + aHasImg;
+        const bScore = (b.stock > 0 ? 4 : 0) + (b.destacado ? 2 : 0) + bHasImg;
+        return bScore - aScore;
+      })[0];
+
+    const categorySummaries: CategorySummary[] = Array.from(grouped.entries())
+      .map(([name, list]) => {
+        const sortedForNames = [...list].sort((a, b) => Number(b.stock > 0) - Number(a.stock > 0));
+        const minPrice = Math.min(...list.map((p) => getPromoPrice(p) ?? p.precio));
+        const totalStock = list.reduce((sum, p) => sum + Math.max(0, p.stock), 0);
+        return {
+          name,
+          count: list.length,
+          totalStock,
+          minPrice,
+          representative: pickRepresentative(list),
+          sampleNames: sortedForNames
+            .slice(0, 2)
+            .map((p) => p.nombre)
+            .join(' · '),
+        };
+      })
+      .sort((a, b) => b.count - a.count || b.totalStock - a.totalStock || a.name.localeCompare(b.name, 'es'));
+
+    type HighlightCard = {
+      id: string;
+      variant: 'split' | 'accent';
+      kicker: string;
+      title: string;
+      description: string;
+      ctaLabel?: string;
+      imageSrc?: string;
+      imageAlt?: string;
+      imageCategory?: string;
+      onClick: () => void;
+    };
+
+    const cards: HighlightCard[] = [];
+
+    const makeCategorySplitCard = (cat: CategorySummary): HighlightCard => ({
+      id: `cat-${cat.name}`,
+      variant: 'split',
+      kicker: `${cat.count} ${cat.count === 1 ? 'producto' : 'productos'}`,
+      title: cat.name,
+      description: `${cat.sampleNames} · Desde ${formatCOP(cat.minPrice)}`,
+      imageSrc: getProductGallery(cat.representative)[0],
+      imageAlt: cat.representative.nombre,
+      imageCategory: cat.name,
+      onClick: () => {
+        setCategory(cat.name);
+        setDepartmentFilter('all');
+        setOnlyWishlist(false);
+        scrollToSection('web-catalogo');
+      },
+    });
+
+    if (categorySummaries[0]) {
+      cards.push(makeCategorySplitCard(categorySummaries[0]));
+    }
+
+    if (categorySummaries[1]) {
+      cards.push(makeCategorySplitCard(categorySummaries[1]));
+    } else if (activeCatalogProducts.length >= 2) {
+      const firstRepId = categorySummaries[0]?.representative.id;
+      const spotlight =
+        activeCatalogProducts.find((p) => p.id !== firstRepId && p.stock > 0) ||
+        activeCatalogProducts.find((p) => p.id !== firstRepId) ||
+        activeCatalogProducts[0];
+      const effectivePrice = getPromoPrice(spotlight) ?? spotlight.precio;
+      cards.push({
+        id: `prod-${spotlight.id}`,
+        variant: 'split',
+        kicker: spotlight.stock > 0 ? `${spotlight.stock} disponibles` : spotlight.cat || 'Inventario',
+        title: spotlight.nombre,
+        description: `${spotlight.cat || 'Catálogo'} · ${formatCOP(effectivePrice)}`,
+        imageSrc: getProductGallery(spotlight)[0],
+        imageAlt: spotlight.nombre,
+        imageCategory: spotlight.cat || 'General',
+        onClick: () => {
+          setModalImgPressed(false);
+          openDetailModal(spotlight);
+        },
+      });
+    }
+
+    const promoOrFeatured = activeCatalogProducts.filter((p) => Boolean(getPromoPrice(p) || p.destacado));
+    if (promoOrFeatured.length > 0) {
+      const minPromoPrice = Math.min(...promoOrFeatured.map((p) => getPromoPrice(p) ?? p.precio));
+      cards.push({
+        id: 'featured-offers',
+        variant: 'accent',
+        kicker: `${promoOrFeatured.length} seleccionado${promoOrFeatured.length === 1 ? '' : 's'}`,
+        title: 'Ofertas y destacados',
+        description: `${promoOrFeatured
+          .slice(0, 2)
+          .map((p) => p.nombre)
+          .join(' · ')} · Desde ${formatCOP(minPromoPrice)}`,
+        ctaLabel: 'Ver selección',
+        onClick: () => handleSelectDepartment('ofertas'),
+      });
+    } else if (categorySummaries[2]) {
+      const cat3 = categorySummaries[2];
+      cards.push({
+        id: `cat-accent-${cat3.name}`,
+        variant: 'accent',
+        kicker: `${cat3.count} ${cat3.count === 1 ? 'producto' : 'productos'}`,
+        title: cat3.name,
+        description: `${cat3.sampleNames} · Desde ${formatCOP(cat3.minPrice)}`,
+        ctaLabel: 'Explorar categoría',
+        onClick: () => {
+          setCategory(cat3.name);
+          setDepartmentFilter('all');
+          setOnlyWishlist(false);
+          scrollToSection('web-catalogo');
+        },
+      });
+    } else if (activeCatalogProducts.length >= 2) {
+      const inStockCount = activeCatalogProducts.filter((p) => p.stock > 0).length;
+      const globalMinPrice = Math.min(...activeCatalogProducts.map((p) => getPromoPrice(p) ?? p.precio));
+      cards.push({
+        id: 'inventory-summary',
+        variant: 'accent',
+        kicker: 'Inventario en vivo',
+        title: 'Todo el catálogo',
+        description: `${inStockCount} producto${inStockCount === 1 ? '' : 's'} con disponibilidad inmediata · Desde ${formatCOP(globalMinPrice)}`,
+        ctaLabel: 'Ver productos',
+        onClick: () => {
+          setCategory('Todas');
+          setDepartmentFilter('all');
+          setOnlyWishlist(false);
+          scrollToSection('web-catalogo');
+        },
+      });
+    }
+
+    return cards;
+  }, [activeCatalogProducts]);
 
   const matchesDepartment = (p: Product, dept: DepartmentFilter): boolean => {
     if (dept === 'all') return true;
@@ -1646,84 +1805,82 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
         </section>
 
-        {/* Department Quick Showcase (Tecnología / Hogar & Limpieza / Ofertas) */}
-        <section aria-label="Departamentos destacados" className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <button
-            type="button"
-            onClick={() => handleSelectDepartment('tecnologia')}
-            className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group grid grid-cols-5 items-center"
+        {/* Real Inventory Highlight Cards (Derived dynamically from active store products) */}
+        {inventoryHighlightCards.length > 0 && (
+          <section
+            aria-label="Categorías y productos reales del inventario"
+            className={`grid grid-cols-1 gap-4 ${
+              inventoryHighlightCards.length === 1
+                ? 'md:grid-cols-1 max-w-xl'
+                : inventoryHighlightCards.length === 2
+                ? 'md:grid-cols-2'
+                : 'md:grid-cols-3'
+            }`}
           >
-            <div className="col-span-3 p-5 space-y-1.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#1266C5]">
-                <Laptop className="w-3.5 h-3.5" />
-                Tecnología
-              </span>
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#073568]">
-                Innovación y audio
-              </h2>
-              <p className="text-xs text-[#556E8A]">
-                Accesorios, gadgets y dispositivos listos para envío.
-              </p>
-            </div>
-            <div className="col-span-2 h-full min-h-[124px] overflow-hidden bg-[#F3F7FC]">
-              <img
-                src={deptTechImg}
-                alt="Tecnología YA’BI"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-              />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectDepartment('hogar')}
-            className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group grid grid-cols-5 items-center"
-          >
-            <div className="col-span-3 p-5 space-y-1.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#22A875]">
-                <Home className="w-3.5 h-3.5" />
-                Hogar y Limpieza
-              </span>
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#073568]">
-                Comodidad diaria
-              </h2>
-              <p className="text-xs text-[#556E8A]">
-                Artículos esenciales para tu casa y cuidado del espacio.
-              </p>
-            </div>
-            <div className="col-span-2 h-full min-h-[124px] overflow-hidden bg-[#F3F7FC]">
-              <img
-                src={deptHomeImg}
-                alt="Hogar y Limpieza YA’BI"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-              />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectDepartment('ofertas')}
-            className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group p-5 flex flex-col justify-between bg-gradient-to-br from-[#073568] to-[#1266C5] text-white"
-          >
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#22A875] bg-white/12 px-2 py-0.5 rounded-md">
-                <Tag className="w-3 h-3" />
-                Selección especial
-              </span>
-              <h2 className="font-display text-base sm:text-lg font-bold text-white">
-                Ofertas y destacados
-              </h2>
-              <p className="text-xs text-blue-100 leading-relaxed">
-                Explora productos destacados y beneficios activos de la tienda.
-              </p>
-            </div>
-            <span className="text-xs font-bold text-white inline-flex items-center gap-1 pt-3 group-hover:translate-x-0.5 transition-transform">
-              Ver selección <ArrowDownRight className="w-3.5 h-3.5" />
-            </span>
-          </button>
-        </section>
+            {inventoryHighlightCards.map((card, idx) =>
+              card.variant === 'split' ? (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={card.onClick}
+                  className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group grid grid-cols-5 items-stretch"
+                >
+                  <div className="col-span-3 p-5 flex flex-col justify-center space-y-1.5 min-w-0">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider ${
+                        idx === 0 ? 'text-[#1266C5]' : 'text-[#22A875]'
+                      }`}
+                    >
+                      <Layers className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{card.kicker}</span>
+                    </span>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-[#073568] truncate">
+                      {card.title}
+                    </h2>
+                    <p className="text-xs text-[#556E8A] line-clamp-2 leading-relaxed">
+                      {card.description}
+                    </p>
+                  </div>
+                  <div className="col-span-2 h-full min-h-[124px] overflow-hidden bg-[#F3F7FC] border-l border-[#DCE5F0]/60">
+                    <ProductImage
+                      src={card.imageSrc}
+                      alt={card.imageAlt || card.title}
+                      category={card.imageCategory || card.title}
+                      fit="contain"
+                      tone="studio"
+                      flush
+                      className="w-full h-full"
+                      imgClassName="group-hover:scale-105 transition-transform duration-200"
+                    />
+                  </div>
+                </button>
+              ) : (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={card.onClick}
+                  className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group p-5 flex flex-col justify-between bg-gradient-to-br from-[#073568] to-[#1266C5] text-white"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#22A875] bg-white/12 px-2 py-0.5 rounded-md">
+                      <Tag className="w-3 h-3 shrink-0" />
+                      <span>{card.kicker}</span>
+                    </span>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-white truncate">
+                      {card.title}
+                    </h2>
+                    <p className="text-xs text-blue-100 line-clamp-2 leading-relaxed">
+                      {card.description}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-white inline-flex items-center gap-1 pt-3 group-hover:translate-x-0.5 transition-transform">
+                    {card.ctaLabel || 'Ver selección'} <ArrowDownRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              )
+            )}
+          </section>
+        )}
 
         {/* Catalog Section */}
         <section id="web-catalogo" className="scroll-mt-28 space-y-5">
