@@ -2,26 +2,25 @@
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#D8F1FF"/>
-      <stop offset="55%" stop-color="#53B8FF"/>
-      <stop offset="100%" stop-color="#1266C5"/>
+      <stop offset="52%" stop-color="#3BA4FF"/>
+      <stop offset="100%" stop-color="#0C56B5"/>
     </linearGradient>
-    <linearGradient id="cart" x1="120" y1="180" x2="390" y2="380" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1684E8"/>
+    <linearGradient id="cartFill" x1="150" y1="150" x2="395" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#32B5FF"/>
       <stop offset="100%" stop-color="#073568"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="28" y="28" width="456" height="456" rx="92" fill="#FFFFFF" fill-opacity="0.92" stroke="#FFFFFF" stroke-width="8"/>
-  <!-- Store Awning -->
-  <path d="M138 148C138 134 150 124 164 124H356C370 124 382 134 382 148L394 190H126L138 148Z" fill="#1266C5"/>
-  <path d="M174 124H218L212 190H166L174 124Z" fill="#FFFFFF"/>
-  <path d="M256 124H300L302 190H254L256 124Z" fill="#FFFFFF"/>
-  <path d="M336 124H356C368 124 378 133 381 144L394 190H348L336 124Z" fill="#FFFFFF"/>
-  <!-- Cart Basket -->
-  <path d="M104 192H144L178 318H352L388 214H156" stroke="url(#cart)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="#1684E8" fill-opacity="0.16"/>
-  <!-- Green Accent Swoosh -->
-  <path d="M178 274C236 244 304 236 376 246C312 256 246 274 196 306L178 274Z" fill="#22A875"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="6"/>
+  <!-- Speed motion lines -->
+  <rect x="78" y="196" width="84" height="20" rx="10" fill="#1684E8" fill-opacity="0.85"/>
+  <rect x="92" y="232" width="78" height="20" rx="10" fill="#1266C5" fill-opacity="0.9"/>
+  <rect x="112" y="268" width="66" height="20" rx="10" fill="#073568" fill-opacity="0.95"/>
+  <!-- Sleek Speeding Cart -->
+  <path d="M126 164H178L212 292H374L412 190H188" stroke="#073568" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="url(#cartFill)" fill-opacity="0.88"/>
+  <!-- Green Swoosh -->
+  <path d="M214 252C258 214 316 198 378 206C322 220 270 242 230 278L214 252Z" fill="#22A875"/>
   <!-- Wheels -->
-  <circle cx="204" cy="366" r="28" fill="#073568" stroke="#FFFFFF" stroke-width="8"/>
-  <circle cx="328" cy="366" r="28" fill="#073568" stroke="#FFFFFF" stroke-width="8"/>
+  <circle cx="232" cy="348" r="28" fill="#073568" stroke="#3BA4FF" stroke-width="8"/>
+  <circle cx="348" cy="348" r="28" fill="#073568" stroke="#3BA4FF" stroke-width="8"/>
 </svg>

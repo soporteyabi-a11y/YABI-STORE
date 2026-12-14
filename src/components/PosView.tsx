@@ -486,11 +486,11 @@ export const PosView: React.FC<PosViewProps> = ({
       >
         <div className="flex items-center gap-3 min-w-0">
           <img
-            src="/assets/aistudio/image_308e4fc1.png"
+            src="/assets/aistudio/image_090fd411.png"
             alt="YA'BI Store"
-            className={`h-11 w-auto rounded-xl bg-white p-0.5 object-contain shrink-0 ${
+            className={`h-10 sm:h-11 w-auto rounded-xl bg-white px-2.5 py-1 object-contain shrink-0 brightness-[1.03] contrast-[1.02] ${
               isAzul
-                ? 'border border-white/75 shadow-sm'
+                ? 'border border-white/80 shadow-sm'
                 : 'border border-[#DCE5F0] shadow-sm'
             }`}
           />

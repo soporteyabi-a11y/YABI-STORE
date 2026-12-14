@@ -2722,9 +2722,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="inline-flex items-center gap-2">
                 <img
-                  src="/assets/aistudio/image_308e4fc1.png"
+                  src="/assets/aistudio/image_090fd411.png"
                   alt="YA'BI Store"
-                  className="h-6 w-auto rounded-md bg-white p-0.5 object-contain border border-white/40"
+                  className="h-7 w-auto rounded-md bg-white px-1.5 py-0.5 object-contain border border-white/50 brightness-[1.03] contrast-[1.02]"
                 />
                 <span className="font-semibold">Software POS YA’BI STORE</span>
               </div>

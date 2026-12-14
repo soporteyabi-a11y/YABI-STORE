@@ -3327,15 +3327,15 @@ export default function App() {
       >
         {/* Brand Header & Multi-Empresa Switcher */}
         <div ref={empresaMenuRef} className={`px-4 py-3.5 border-b relative ${isAzulTheme ? 'border-[#BCE3FA]/80' : 'border-[#DCE5F0]'}`}>
-          <div className={`rounded-xl border p-1.5 shadow-sm bg-white ${isAzulTheme ? 'border-[#BCE3FA]' : 'border-[#DCE5F0]'}`}>
+          <div className={`rounded-xl border px-3 py-2.5 shadow-sm bg-white ${isAzulTheme ? 'border-[#BCE3FA]' : 'border-[#DCE5F0]'}`}>
             <img
-              src="/assets/aistudio/image_308e4fc1.png"
+              src="/assets/aistudio/image_090fd411.png"
               alt="YA'BI Store"
-              className="w-full h-auto rounded-lg object-contain block"
+              className="w-full h-auto rounded-lg object-contain block brightness-[1.03] contrast-[1.02]"
             />
           </div>
           <p className="mt-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#1266C5] truncate">
-            YA&apos;BI STORE · POS &amp; Gestión
+            Software POS · Gestión
           </p>
 
           <button
@@ -3576,30 +3576,26 @@ export default function App() {
               : 'border-[#DCE5F0] bg-white/95 text-[#073568]'
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {!isPublicCustomerView && (
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Abrir menú de módulos"
-                className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 bg-white/85 flex items-center justify-center text-[#073568]"
+                className="lg:hidden min-h-[36px] min-w-[36px] shrink-0 rounded-lg border border-slate-200/80 bg-white/85 flex items-center justify-center text-[#073568]"
               >
                 <Menu className="w-4 h-4" />
               </button>
             )}
             <div className={`${isPublicCustomerView ? '' : 'lg:hidden'} flex items-center gap-2 shrink-0`}>
               <img
-                src="/assets/aistudio/image_308e4fc1.png"
+                src="/assets/aistudio/image_090fd411.png"
                 alt="YA'BI Store"
-                className="h-8 w-auto rounded-lg border border-[#BCE3FA] bg-white p-0.5 object-contain shrink-0"
+                className="h-7 sm:h-9 w-auto rounded-lg border border-[#BCE3FA] bg-white px-1.5 sm:px-2 py-0.5 object-contain shrink-0 shadow-xs brightness-[1.03] contrast-[1.02]"
               />
-              <span className="font-display text-sm sm:text-base font-extrabold tracking-tight whitespace-nowrap">
-                <span className="text-[#073568]">YA&apos;BI </span>
-                <span className="text-[#1266C5]">STORE</span>
-              </span>
             </div>
-            <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} text-slate-300`}>/</span>
-            <h1 className="text-sm sm:text-base font-bold truncate text-[#073568]">
+            <span className={`${isPublicCustomerView ? 'hidden sm:inline' : 'hidden sm:inline lg:hidden'} text-slate-300`}>/</span>
+            <h1 className="hidden sm:block text-sm sm:text-base font-bold truncate text-[#073568]">
               {isPublicCustomerView ? empresa.nombre : activeTitle}
             </h1>
             {!isPublicCustomerView && (
@@ -3798,28 +3794,31 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setScannerOpen(true)}
-                  className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                  aria-label="Escáner"
+                  className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
                 >
                   <Camera className="w-3.5 h-3.5 text-[#00C8FF]" />
-                  <span className="hidden sm:inline">Escáner</span>
+                  <span>Escáner</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setEmailsOpen(true)}
-                  className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                  aria-label="Emails"
+                  className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
                 >
                   <Mail className="w-3.5 h-3.5 text-[#00C8FF]" />
-                  <span className="hidden sm:inline">Emails</span>
+                  <span>Emails</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleExportActiveCSV}
-                  className="min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                  aria-label="Exportar CSV"
+                  className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5 text-[#00C8FF]" />
-                  <span className="hidden sm:inline">CSV</span>
+                  <span>CSV</span>
                 </button>
 
                 <AiAgentWidget
@@ -3914,10 +3913,11 @@ export default function App() {
                   setAuthModalMode('login');
                   setAuthModalOpen(true);
                 }}
-                className="inline-flex min-h-[36px] px-3 sm:px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
+                className="inline-flex min-h-[36px] px-2.5 sm:px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
               >
-                <LogIn className="w-3.5 h-3.5" />
-                <span>{isPublicCustomerView ? 'Acceso equipo' : 'Iniciar sesión'}</span>
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span className="sm:hidden">{isPublicCustomerView ? 'Acceso' : 'Entrar'}</span>
+                <span className="hidden sm:inline">{isPublicCustomerView ? 'Acceso equipo' : 'Iniciar sesión'}</span>
               </button>
             )}
           </div>
@@ -3959,11 +3959,11 @@ export default function App() {
 
           {loading && activeTab !== 'storefront' && products.length === 0 ? (
             <div className="py-10 flex flex-col items-center justify-center gap-5">
-              <div className="w-full max-w-sm rounded-2xl border border-[#BCE3FA] bg-white/95 p-4 shadow-lg text-center space-y-2.5">
+              <div className="w-full max-w-sm rounded-2xl border border-[#BCE3FA] bg-white/95 px-6 py-5 shadow-lg text-center space-y-3">
                 <img
-                  src="/assets/aistudio/image_308e4fc1.png"
+                  src="/assets/aistudio/image_090fd411.png"
                   alt="YA'BI Store"
-                  className="w-full h-auto rounded-xl object-contain"
+                  className="w-full max-w-[260px] mx-auto h-auto rounded-xl object-contain brightness-[1.03] contrast-[1.02]"
                 />
                 <p className="text-xs font-semibold text-[#1266C5]">
                   Iniciando YA&apos;BI STORE · Sincronizando datos…
@@ -4381,9 +4381,9 @@ export default function App() {
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src="/assets/aistudio/image_308e4fc1.png"
+                  src="/assets/aistudio/image_090fd411.png"
                   alt="YA'BI Store"
-                  className="h-9 w-auto rounded-lg border border-[#BCE3FA] bg-white p-0.5 object-contain shrink-0"
+                  className="h-9 w-auto rounded-lg border border-[#BCE3FA] bg-white px-2 py-0.5 object-contain shrink-0 brightness-[1.03] contrast-[1.02]"
                 />
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-[#073568] truncate">

@@ -267,9 +267,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <img
-              src="/assets/aistudio/image_308e4fc1.png"
+              src="/assets/aistudio/image_090fd411.png"
               alt="YA'BI Store"
-              className="h-10 w-auto rounded-xl border border-[#BCE3FA] bg-white p-0.5 object-contain shrink-0 shadow-sm"
+              className="h-10 w-auto rounded-xl border border-[#BCE3FA] bg-white px-2 py-1 object-contain shrink-0 shadow-sm brightness-[1.03] contrast-[1.02]"
             />
             <div className="min-w-0">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
