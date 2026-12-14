@@ -1,7 +1,8 @@
 import React, {useMemo, useState} from 'react';
-import {BarChart3, Download, Receipt, Trash2, TrendingUp} from 'lucide-react';
+import {BarChart3, Download, Printer, Receipt, Trash2, TrendingUp, X} from 'lucide-react';
 import type {Customer, EmpresaConfig, Product, Purchase, Sale} from '../types/yabi';
 import {downloadCSV, formatCOP} from '../utils/format';
+import {resolveEmpresaLogo} from '../utils/storeLogo';
 import {FlowTrendAnalyticsView} from './FlowTrendAnalyticsView';
 
 interface ReportsViewProps {
@@ -31,6 +32,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [channelFilter, setChannelFilter] = useState<'all' | 'POS' | 'Tienda Online'>('all');
   const [confirmClearReports, setConfirmClearReports] = useState(false);
   const [clearingReports, setClearingReports] = useState(false);
+  const [printReportOpen, setPrintReportOpen] = useState(false);
 
   const filteredSales = useMemo(() => {
     if (channelFilter === 'all') return sales;
@@ -179,6 +181,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     color: '#00C8FF',
     activa: true,
   };
+  const storeLogo = resolveEmpresaLogo(resolvedEmpresa);
+
+  const handlePrintReportDoc = () => {
+    document.body.classList.add('yabi-printing-doc');
+    const cleanup = () => {
+      document.body.classList.remove('yabi-printing-doc');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1200);
+  };
 
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
@@ -280,6 +294,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 Reiniciar reportes y ventas de prueba
               </button>
             )}
+          <button
+            type="button"
+            onClick={() => setPrintReportOpen(true)}
+            className="min-h-[44px] px-4 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Printer className="w-4 h-4" />
+            Imprimir / PDF
+          </button>
           <button
             type="button"
             onClick={handleExportCSV}
@@ -498,6 +520,147 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       </div>
         </>
+      )}
+
+      {/* Printable Commercial Report Document Modal */}
+      {printReportOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-2xl bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#073568] dark:text-white">
+                Documento de Reporte Comercial
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPrintReportOpen(false)}
+                aria-label="Cerrar documento de reporte"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-4">
+              <div
+                id="yabi-print-target"
+                className="rounded-xl border border-[#DCE5F0] bg-white p-5 space-y-4 text-xs text-[#073568]"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DCE5F0] pb-4">
+                  <div className="flex items-center gap-3.5">
+                    {storeLogo && (
+                      <div className="w-16 h-16 rounded-full border-2 border-[#BCE3FA] bg-white shadow-sm overflow-hidden shrink-0 flex items-center justify-center">
+                        <img
+                          src={storeLogo}
+                          alt={`Logo ${resolvedEmpresa.nombre}`}
+                          className="w-full h-full object-cover scale-[1.06]"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-base font-bold text-[#073568]">{resolvedEmpresa.nombre}</p>
+                      {resolvedEmpresa.nit && <p className="text-[#556E8A]">NIT {resolvedEmpresa.nit}</p>}
+                      {(resolvedEmpresa.direccion || resolvedEmpresa.ciudad) && (
+                        <p className="text-[#556E8A]">
+                          {[resolvedEmpresa.direccion, resolvedEmpresa.ciudad].filter(Boolean).join(' · ')}
+                        </p>
+                      )}
+                      {resolvedEmpresa.telefono && (
+                        <p className="text-[#556E8A]">Tel {resolvedEmpresa.telefono}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="sm:text-right">
+                    <p className="font-bold text-[#1266C5] uppercase tracking-wider">
+                      Reporte Comercial
+                    </p>
+                    <p className="text-[#556E8A]">
+                      Canal: {channelFilter === 'all' ? 'Todos los canales' : channelFilter}
+                    </p>
+                    <p className="font-mono text-[#556E8A]">
+                      Fecha: {new Date().toLocaleDateString('es-CO')}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
+                    <p className="text-[10px] text-[#556E8A]">Ingresos totales</p>
+                    <p className="text-sm font-bold font-mono">{formatCOP(stats.revenue)}</p>
+                  </div>
+                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
+                    <p className="text-[10px] text-[#556E8A]">Utilidad estimada</p>
+                    <p className="text-sm font-bold font-mono text-[#22A875]">
+                      {formatCOP(stats.profit)}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
+                    <p className="text-[10px] text-[#556E8A]">Ticket promedio</p>
+                    <p className="text-sm font-bold font-mono">{formatCOP(stats.avgTicket)}</p>
+                  </div>
+                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
+                    <p className="text-[10px] text-[#556E8A]">Órdenes activas</p>
+                    <p className="text-sm font-bold font-mono">{filteredSales.length}</p>
+                  </div>
+                </div>
+
+                {stats.paymentBreakdown.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="font-bold text-[#073568]">Desglose por medio de pago</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {stats.paymentBreakdown.map(([method, amount]) => (
+                        <div
+                          key={method}
+                          className="flex justify-between gap-2 rounded-lg border border-[#DCE5F0] px-2.5 py-1.5"
+                        >
+                          <span>{method}</span>
+                          <span className="font-mono font-semibold">{formatCOP(amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <p className="font-bold text-[#073568]">
+                    Detalle de movimientos ({filteredSales.slice(0, 25).length})
+                  </p>
+                  {filteredSales.length === 0 ? (
+                    <p className="text-[#556E8A] py-2">No hay ventas registradas en el período.</p>
+                  ) : (
+                    <div className="border border-[#DCE5F0] rounded-lg overflow-hidden">
+                      <div className="divide-y divide-[#DCE5F0]">
+                        {filteredSales.slice(0, 25).map((s) => (
+                          <div key={s.id} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                            <span className="truncate">
+                              <strong className="font-mono">{s.orden}</strong> · {s.fecha} · {s.cliente}
+                            </span>
+                            <span className="font-mono font-bold shrink-0">{formatCOP(s.total)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-[#0D1E35] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPrintReportOpen(false)}
+                className="min-h-[42px] px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintReportDoc}
+                className="min-h-[42px] px-5 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-xs font-bold inline-flex items-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                Imprimir / Guardar PDF
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

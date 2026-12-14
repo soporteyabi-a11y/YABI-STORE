@@ -9,10 +9,12 @@ import {
   Download,
   ExternalLink,
   Globe,
+  Image as ImageIcon,
   LogIn,
   LogOut,
   Monitor,
   Moon,
+  RotateCcw,
   Share2,
   Smartphone,
   Sun,
@@ -21,9 +23,19 @@ import {
   Truck,
   Upload,
 } from 'lucide-react';
-import {isSupabaseConfigured} from '../services/yabiDb';
+import {isSupabaseConfigured, uploadImageToStorage} from '../services/yabiDb';
 import {renderApiUrl} from '../services/supabaseClient';
 import {parseYabiBackupJson, type YabiBackupBundle} from '../utils/backupRestore';
+import {
+  fileToDataUrl,
+  formatBytesShort,
+  optimizeImageForUpload,
+} from '../utils/imageOptimizer';
+import {
+  DIGITAL_YABI_OFFICIAL_LOGO,
+  resolveEmpresaLogo,
+  withPersistedLogo,
+} from '../utils/storeLogo';
 import {buildFullSupabaseSql, SUPABASE_SCHEMA_SQL} from '../utils/supabaseSqlExport';
 import {
   COLOMBIA_CITIES,
@@ -136,6 +148,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [empForm, setEmpForm] = useState<EmpresaConfig>(empresa);
   const [savingEmp, setSavingEmp] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [claimingOwner, setClaimingOwner] = useState(false);
   const [purgingDemo, setPurgingDemo] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
@@ -145,7 +158,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   const [zoneDept, setZoneDept] = useState<string>(COLOMBIA_DEPARTMENTS[0] || 'Antioquia');
   const [zoneRate, setZoneRate] = useState<string>('18000');
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    empresa: false,
+    empresa: true,
     migracion: false,
     seo: false,
     apariencia: false,
@@ -190,11 +203,59 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
     }
   };
 
+  const activeStoreLogo = resolveEmpresaLogo(empForm);
+
+  const handleUploadStoreLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const optimized = await optimizeImageForUpload(file, 'logos');
+      const savingsNote = optimized.wasOptimized
+        ? ` (${formatBytesShort(optimized.originalBytes)} → ${formatBytesShort(optimized.optimizedBytes)})`
+        : '';
+      let nextLogoUrl = '';
+      if (dataSource === 'cloud' && isSupabaseConfigured) {
+        try {
+          nextLogoUrl = await uploadImageToStorage(empForm.id, 'logos', optimized.file);
+        } catch {
+          nextLogoUrl = await fileToDataUrl(optimized.file);
+        }
+      } else {
+        nextLogoUrl = await fileToDataUrl(optimized.file);
+      }
+      const nextEmp = withPersistedLogo({...empForm, logoUrl: nextLogoUrl});
+      setEmpForm(nextEmp);
+      await onSaveEmpresa(nextEmp);
+      onNotify(`Logo de tienda actualizado y listo para imprimir${savingsNote}`, 'success');
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'No se pudo cargar el logo de la tienda',
+        'error'
+      );
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleApplyLogoValue = async (nextLogo: string, feedbackMsg: string) => {
+    const nextEmp = withPersistedLogo({...empForm, logoUrl: nextLogo});
+    setEmpForm(nextEmp);
+    setSavingEmp(true);
+    try {
+      await onSaveEmpresa(nextEmp);
+      onNotify(feedbackMsg, 'success');
+    } finally {
+      setSavingEmp(false);
+    }
+  };
+
   const handleSaveEmpresa = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingEmp(true);
     try {
-      await onSaveEmpresa(empForm);
+      await onSaveEmpresa(withPersistedLogo(empForm));
     } finally {
       setSavingEmp(false);
     }
@@ -423,8 +484,111 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
         {openSections.empresa && (
           <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Se imprime en los recibos POS y se sincroniza en <span className="font-mono">empresas/{empresa.id}</span>.
+              Se imprime en recibos de venta, órdenes de compra, reportes y se sincroniza en <span className="font-mono">empresas/{empresa.id}</span>.
             </p>
+
+            {/* Editable Store Logo Card */}
+            <div className="rounded-2xl border border-[#BCE3FA] dark:border-[#0D1E35] bg-[#EAF7FF]/55 dark:bg-[#070E1A]/60 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="w-20 h-20 rounded-full border-2 border-[#BCE3FA] bg-white shadow-sm overflow-hidden flex items-center justify-center shrink-0 mx-auto sm:mx-0">
+                {activeStoreLogo ? (
+                  <img
+                    src={activeStoreLogo}
+                    alt={`Logo ${empForm.nombre}`}
+                    className="w-full h-full object-cover scale-[1.06]"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-slate-400">
+                    <ImageIcon className="w-6 h-6" />
+                    <span className="text-[10px] font-semibold mt-0.5">Sin logo</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-bold text-[#073568] dark:text-white">
+                      Logo oficial de tu tienda ({empForm.nombre || "DIGITAL YA'BI"})
+                    </h4>
+                    <p className="text-[11px] text-[#556E8A] dark:text-slate-400">
+                      Editable en cualquier momento. Se imprime automáticamente en recibos de venta y todos los documentos.
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
+                      activeStoreLogo
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                        : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {activeStoreLogo ? 'Activo en documentos' : 'Sin logo'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-xs font-bold cursor-pointer transition-colors">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{uploadingLogo ? 'Subiendo…' : 'Subir / Cambiar imagen'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/avif"
+                      disabled={uploadingLogo || savingEmp}
+                      onChange={handleUploadStoreLogo}
+                      className="sr-only"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    disabled={uploadingLogo || savingEmp}
+                    onClick={() =>
+                      handleApplyLogoValue(
+                        DIGITAL_YABI_OFFICIAL_LOGO,
+                        "Logo oficial DIGITAL YA'BI aplicado a documentos y tienda"
+                      )
+                    }
+                    className="min-h-[38px] px-3 rounded-xl border border-[#BCE3FA] bg-white hover:border-[#1266C5] text-[#073568] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#1266C5]" />
+                    Logo DIGITAL YA&apos;BI
+                  </button>
+
+                  {activeStoreLogo && (
+                    <button
+                      type="button"
+                      disabled={uploadingLogo || savingEmp}
+                      onClick={() =>
+                        handleApplyLogoValue(
+                          '',
+                          'Logo retirado. Puedes subir o pegar otro cuando desees.'
+                        )
+                      }
+                      className="min-h-[38px] px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Quitar
+                    </button>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="store-logo-url-input"
+                    className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                  >
+                    Ruta o URL editable del logo (luego pulsa Guardar configuración)
+                  </label>
+                  <input
+                    id="store-logo-url-input"
+                    type="text"
+                    value={empForm.logoUrl !== undefined ? empForm.logoUrl : activeStoreLogo || ''}
+                    onChange={(e) => setEmpForm({...empForm, logoUrl: e.target.value})}
+                    placeholder="https://... o /assets/..."
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-xs text-slate-800 dark:text-slate-100"
+                  />
+                </div>
+              </div>
+            </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>

@@ -155,6 +155,7 @@ import {
   isDemoTicket,
   stripDemoFromEmpresaConfig,
 } from './data/demoSeed';
+import {resolveEmpresaLogo, withPersistedLogo} from './utils/storeLogo';
 import type {
   AiPendingAction,
   AppTab,
@@ -2694,20 +2695,21 @@ export default function App() {
       return;
     }
 
+    const normalizedInput = withPersistedLogo(updated);
     const safeUpdated: EmpresaConfig =
       !options?.isNew &&
       userProfile &&
       userProfile.rol !== 'superadmin' &&
-      updated.id === empresa.id
+      normalizedInput.id === empresa.id
         ? {
-            ...updated,
+            ...normalizedInput,
             plan: empresa.plan,
             activa: empresa.activa,
             suscripcionEstado: empresa.suscripcionEstado,
             pruebaFin: empresa.pruebaFin,
             pagadoHasta: empresa.pagadoHasta,
           }
-        : updated;
+        : normalizedInput;
 
     const nextList = localStore.upsertEmpresa(safeUpdated);
     setEmpresas((prev) => {
@@ -3344,17 +3346,26 @@ export default function App() {
             className="mt-2.5 w-full p-2.5 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#0B1525]/60 hover:border-[#00C8FF] text-left transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-white truncate">
-                  {empresa.nombre}
-                </p>
-                <div className="mt-1 flex items-center gap-1.5">
-                  <span className="font-mono text-[10px] font-semibold text-sky-600 dark:text-[#00C8FF]">
-                    {empresa.id}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded border border-purple-500/50 bg-purple-500/10 text-[9px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300">
-                    {(empresa.plan || 'Pro').toUpperCase()}
-                  </span>
+              <div className="flex items-center gap-2.5 min-w-0">
+                {resolveEmpresaLogo(empresa) && (
+                  <img
+                    src={resolveEmpresaLogo(empresa)!}
+                    alt={`Logo ${empresa.nombre}`}
+                    className="w-8 h-8 rounded-full object-cover scale-[1.06] border border-[#BCE3FA] bg-white shrink-0 shadow-xs"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-white truncate">
+                    {empresa.nombre}
+                  </p>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] font-semibold text-sky-600 dark:text-[#00C8FF]">
+                      {empresa.id}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded border border-purple-500/50 bg-purple-500/10 text-[9px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300">
+                      {(empresa.plan || 'Pro').toUpperCase()}
+                    </span>
+                  </div>
                 </div>
               </div>
               <ChevronDown
@@ -4121,6 +4132,7 @@ export default function App() {
               )}
               {activeTab === 'purchases' && (
                 <PurchasesView
+                  empresa={empresa}
                   purchases={purchases}
                   products={products}
                   suppliers={suppliers}

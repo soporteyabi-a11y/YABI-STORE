@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type {EmpresaConfig, Sale} from '../types/yabi';
 import {formatCOP} from '../utils/format';
+import {resolveEmpresaLogo} from '../utils/storeLogo';
 import {sanitizePaymentUrl} from '../services/wompiCheckout';
 
 interface ReceiptModalProps {
@@ -36,6 +37,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
 }) => {
   if (!sale) return null;
 
+  const storeLogo = resolveEmpresaLogo(empresa);
   const ivaPct = Number(empresa.iva ?? 0);
   const baseGravable = ivaPct > 0 ? Math.round(sale.total / (1 + ivaPct / 100)) : sale.total;
   const ivaValor = ivaPct > 0 ? Math.max(0, sale.total - baseGravable) : 0;
@@ -124,6 +126,17 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     }
   };
 
+  const handlePrintReceipt = () => {
+    document.body.classList.add('yabi-printing-doc');
+    const cleanup = () => {
+      document.body.classList.remove('yabi-printing-doc');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1200);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#073568]/55 backdrop-blur-sm p-0 sm:p-4">
       <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-[#DCE5F0] dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
@@ -176,8 +189,20 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
-          <div className="bg-[#F3F7FC] dark:bg-[#070E1A] border border-[#DCE5F0] dark:border-[#0D1E35] rounded-xl p-4 space-y-3 font-mono text-xs">
+          <div
+            id="yabi-print-target"
+            className="bg-[#F3F7FC] dark:bg-[#070E1A] border border-[#DCE5F0] dark:border-[#0D1E35] rounded-xl p-4 space-y-3 font-mono text-xs"
+          >
             <div className="text-center border-b border-dashed border-[#DCE5F0] dark:border-[#0D1E35] pb-3">
+              {storeLogo && (
+                <div className="w-20 h-20 mx-auto mb-2.5 rounded-full border-2 border-[#BCE3FA] bg-white shadow-sm overflow-hidden flex items-center justify-center">
+                  <img
+                    src={storeLogo}
+                    alt={`Logo ${empresa.nombre}`}
+                    className="w-full h-full object-cover scale-[1.06]"
+                  />
+                </div>
+              )}
               <p className="text-sm font-bold text-[#073568] dark:text-white font-sans">
                 {empresa.nombre}
               </p>
@@ -194,7 +219,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <p className="text-[#556E8A] dark:text-slate-400">Tel {empresa.telefono}</p>
               )}
               <p className="text-[#556E8A] dark:text-slate-400 mt-1">
-                {sale.fecha} {sale.hora ? `· ${sale.hora}` : ''}
+                Comprobante {sale.orden} · {sale.fecha} {sale.hora ? `· ${sale.hora}` : ''}
               </p>
             </div>
 
@@ -446,7 +471,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           )}
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrintReceipt}
             className="flex-1 min-w-[100px] min-h-[44px] px-3 py-2.5 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
           >
             <Printer className="w-4 h-4" />

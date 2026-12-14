@@ -43,9 +43,20 @@ function getClient() {
 }
 
 function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
+  const shippingCfg =
+    row.shipping_config && typeof row.shipping_config === 'object'
+      ? (row.shipping_config as EmpresaShippingConfig)
+      : undefined;
+  const rawLogo =
+    row.logo_url !== undefined
+      ? row.logo_url
+        ? String(row.logo_url)
+        : ''
+      : shippingCfg?.logoUrl;
   return {
     id: String(row.id || 'EMP001'),
     nombre: String(row.nombre || 'YA’BI Store'),
+    logoUrl: rawLogo !== undefined ? String(rawLogo) : undefined,
     nit: row.nit ? String(row.nit) : undefined,
     direccion: row.direccion ? String(row.direccion) : undefined,
     ciudad: row.ciudad ? String(row.ciudad) : undefined,
@@ -59,10 +70,7 @@ function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
     llaveBreB: row.llave_breb ? String(row.llave_breb) : undefined,
     bancoInfo: row.banco_info ? String(row.banco_info) : undefined,
     pagoContraEntrega: row.pago_contra_entrega !== false,
-    shippingConfig:
-      row.shipping_config && typeof row.shipping_config === 'object'
-        ? (row.shipping_config as EmpresaShippingConfig)
-        : undefined,
+    shippingConfig: shippingCfg,
     iva: row.iva !== null && row.iva !== undefined ? Number(row.iva) : 0,
     plan: (row.plan as EmpresaConfig['plan']) || 'Pro',
     color: row.color ? String(row.color) : '#00C8FF',
@@ -1283,6 +1291,14 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     color: empresa.color || '#00C8FF',
     activa: empresa.activa !== false,
   };
+  const mergedShippingConfig: EmpresaShippingConfig | null =
+    empresa.shippingConfig || empresa.logoUrl !== undefined
+      ? ({
+          ...(empresa.shippingConfig || {}),
+          ...(empresa.logoUrl !== undefined ? {logoUrl: empresa.logoUrl} : {}),
+        } as EmpresaShippingConfig)
+      : null;
+
   const {error} = await sb.from('empresas').upsert({
     ...baseRow,
     whatsapp: empresa.whatsapp || null,
@@ -1294,7 +1310,7 @@ export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise
     llave_breb: empresa.llaveBreB || null,
     banco_info: empresa.bancoInfo || null,
     pago_contra_entrega: empresa.pagoContraEntrega !== false,
-    shipping_config: empresa.shippingConfig || null,
+    shipping_config: mergedShippingConfig,
     suscripcion_estado: empresa.suscripcionEstado || 'activa',
     prueba_fin: empresa.pruebaFin || null,
     pagado_hasta: empresa.pagadoHasta || null,
@@ -1824,7 +1840,7 @@ export async function deleteEmployeeSupabase(uid: string): Promise<void> {
 
 export async function uploadImageToSupabaseStorage(
   empresaId: string,
-  folder: 'productos' | 'banners',
+  folder: 'productos' | 'banners' | 'logos',
   file: File,
   onProgress?: (pct: number) => void
 ): Promise<string> {

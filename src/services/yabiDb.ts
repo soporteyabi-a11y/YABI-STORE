@@ -1022,7 +1022,7 @@ export async function deleteEmployeeCloud(uid: string): Promise<void> {
 
 export function uploadImageToStorage(
   empresaId: string,
-  folder: 'productos' | 'banners',
+  folder: 'productos' | 'banners' | 'logos',
   file: File,
   onProgress?: (pct: number) => void
 ): Promise<string> {

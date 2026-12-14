@@ -16,6 +16,7 @@ import type {
 export const DEMO_EMPRESA: EmpresaConfig = {
   id: 'EMP001',
   nombre: "DIGITAL YA'BI",
+  logoUrl: '/assets/aistudio/WhatsApp_Image_2026-12-14_at_10.23.45_AM_d948642d.jpeg',
   iva: 0,
   plan: 'Oro',
   color: '#00C8FF',

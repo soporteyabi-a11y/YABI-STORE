@@ -216,11 +216,13 @@ export interface EmpresaShippingConfig {
   acumularCuponYEnvioGratis?: boolean;
   departamentoTarifas?: Record<string, number>;
   gastosOperativos?: OperatingExpense[];
+  logoUrl?: string;
 }
 
 export interface EmpresaConfig {
   id: string;
   nombre: string;
+  logoUrl?: string;
   nit?: string;
   direccion?: string;
   ciudad?: string;

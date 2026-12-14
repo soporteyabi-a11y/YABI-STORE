@@ -59,6 +59,7 @@ import {AiAgentWidget} from './AiAgentWidget';
 import type {StorefrontAiContext} from '../services/aiAgent';
 import {CategoryDropdown, type CategoryOption} from './CategoryDropdown';
 import {ProductImage, sanitizeImageSrc} from './ProductImage';
+import {resolveEmpresaLogo} from '../utils/storeLogo';
 
 export type StoreThemeMode = 'azul' | 'gris';
 type DepartmentFilter = 'all' | 'tecnologia' | 'hogar' | 'limpieza' | 'ofertas';
@@ -1174,15 +1175,31 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               }}
               className="flex items-center gap-3 min-w-0 shrink-0 group"
             >
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center font-display font-bold text-base tracking-tight shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${
-                  isAzul
-                    ? 'bg-white/15 border border-white/25 text-white shadow-inner'
-                    : 'bg-gradient-to-br from-[#073568] to-[#1266C5] text-white shadow-sm'
-                }`}
-              >
-                Y’
-              </div>
+              {resolveEmpresaLogo(empresa) ? (
+                <div
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-[1.04] bg-white ${
+                    isAzul
+                      ? 'border-2 border-white/75 shadow-md'
+                      : 'border-2 border-[#BCE3FA] shadow-sm'
+                  }`}
+                >
+                  <img
+                    src={resolveEmpresaLogo(empresa)!}
+                    alt={`Logo ${displayStoreName || "DIGITAL YA'BI"}`}
+                    className="w-full h-full object-cover scale-[1.06]"
+                  />
+                </div>
+              ) : (
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center font-display font-bold text-base tracking-tight shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${
+                    isAzul
+                      ? 'bg-white/15 border border-white/25 text-white shadow-inner'
+                      : 'bg-gradient-to-br from-[#073568] to-[#1266C5] text-white shadow-sm'
+                  }`}
+                >
+                  Y’
+                </div>
+              )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span
@@ -2563,15 +2580,24 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {/* Brand & Address */}
             <div className="space-y-3">
-              <div>
-                <h3 className={`font-display text-lg font-bold ${isAzul ? 'text-white' : 'text-[#073568]'}`}>
-                  YA’BI – Alegría que se Expande
-                </h3>
-                {!isYabiMainStore && displayStoreName && (
-                  <p className={`text-xs font-medium mt-0.5 ${isAzul ? 'text-blue-200' : 'text-[#556E8A]'}`}>
-                    Tienda oficial: {displayStoreName}
-                  </p>
+              <div className="flex items-center gap-3">
+                {resolveEmpresaLogo(empresa) && (
+                  <img
+                    src={resolveEmpresaLogo(empresa)!}
+                    alt={`Logo ${displayStoreName || "DIGITAL YA'BI"}`}
+                    className="w-11 h-11 rounded-full object-cover scale-[1.06] border-2 border-white/60 bg-white shrink-0 shadow-sm"
+                  />
                 )}
+                <div className="min-w-0">
+                  <h3 className={`font-display text-lg font-bold ${isAzul ? 'text-white' : 'text-[#073568]'}`}>
+                    YA’BI – Alegría que se Expande
+                  </h3>
+                  {!isYabiMainStore && displayStoreName && (
+                    <p className={`text-xs font-medium mt-0.5 ${isAzul ? 'text-blue-200' : 'text-[#556E8A]'}`}>
+                      Tienda oficial: {displayStoreName}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className={`space-y-1.5 text-xs ${isAzul ? 'text-blue-100/90' : 'text-[#556E8A]'}`}>
                 <p className="flex items-start gap-2">

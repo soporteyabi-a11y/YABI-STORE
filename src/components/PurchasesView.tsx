@@ -1,9 +1,11 @@
 import React, {useMemo, useState} from 'react';
-import {CheckCircle2, Clock, PackageCheck, Plus, Search, Trash2, X} from 'lucide-react';
-import type {Product, Purchase, Supplier} from '../types/yabi';
+import {CheckCircle2, Clock, PackageCheck, Plus, Printer, Search, Trash2, X} from 'lucide-react';
+import type {EmpresaConfig, Product, Purchase, Supplier} from '../types/yabi';
 import {formatCOP, genId, todayISO} from '../utils/format';
+import {resolveEmpresaLogo} from '../utils/storeLogo';
 
 interface PurchasesViewProps {
+  empresa?: EmpresaConfig;
   purchases: Purchase[];
   products: Product[];
   suppliers: Supplier[];
@@ -13,6 +15,7 @@ interface PurchasesViewProps {
 }
 
 export const PurchasesView: React.FC<PurchasesViewProps> = ({
+  empresa,
   purchases,
   products,
   suppliers,
@@ -34,6 +37,19 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
   const [receivingId, setReceivingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [printPurchase, setPrintPurchase] = useState<Purchase | null>(null);
+  const storeLogo = resolveEmpresaLogo(empresa);
+
+  const handlePrintDoc = () => {
+    document.body.classList.add('yabi-printing-doc');
+    const cleanup = () => {
+      document.body.classList.remove('yabi-printing-doc');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1200);
+  };
 
   const supplierOptions = useMemo(() => {
     const names = suppliers.map((s) => s.empresa.trim()).filter(Boolean);
@@ -279,6 +295,16 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
                       </button>
                     )}
 
+                    <button
+                      type="button"
+                      onClick={() => setPrintPurchase(c)}
+                      title={`Ver / Imprimir orden ${c.orden}`}
+                      className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#1266C5] hover:text-[#1266C5] inline-flex items-center gap-1.5"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      Doc
+                    </button>
+
                     {onDeletePurchase &&
                       (confirmDeleteId === c.id ? (
                         <div className="flex items-center gap-1">
@@ -467,6 +493,96 @@ export const PurchasesView: React.FC<PurchasesViewProps> = ({
                 {saving ? 'Creando orden…' : 'Guardar orden de compra'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Purchase Order Document Modal */}
+      {printPurchase && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#073568] dark:text-white">
+                Documento Orden {printPurchase.orden}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPrintPurchase(null)}
+                aria-label="Cerrar orden imprimible"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div
+                id="yabi-print-target"
+                className="rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] p-4 space-y-3 text-xs text-[#073568]"
+              >
+                <div className="text-center border-b border-dashed border-[#DCE5F0] pb-3">
+                  {storeLogo && (
+                    <div className="w-20 h-20 mx-auto mb-2.5 rounded-full border-2 border-[#BCE3FA] bg-white shadow-sm overflow-hidden flex items-center justify-center">
+                      <img
+                        src={storeLogo}
+                        alt={`Logo ${empresa?.nombre || "DIGITAL YA'BI"}`}
+                        className="w-full h-full object-cover scale-[1.06]"
+                      />
+                    </div>
+                  )}
+                  <p className="text-sm font-bold">{empresa?.nombre || "DIGITAL YA'BI"}</p>
+                  {empresa?.nit && <p className="text-[#556E8A]">NIT {empresa.nit}</p>}
+                  {empresa?.direccion && <p className="text-[#556E8A]">{empresa.direccion}</p>}
+                  {empresa?.telefono && <p className="text-[#556E8A]">Tel {empresa.telefono}</p>}
+                  <p className="font-mono font-bold mt-1.5 text-[#1266C5]">
+                    ORDEN DE COMPRA · {printPurchase.orden}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[#556E8A]">Fecha</span>
+                    <span className="font-mono font-semibold">{printPurchase.fecha}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[#556E8A]">Proveedor</span>
+                    <span className="font-semibold text-right">{printPurchase.proveedor}</span>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <span className="text-[#556E8A]">Estado</span>
+                    <span className="font-semibold">{printPurchase.estado}</span>
+                  </div>
+                </div>
+
+                <div className="border-t border-dashed border-[#DCE5F0] pt-3 space-y-1.5">
+                  <div className="flex justify-between gap-2 font-semibold">
+                    <span>
+                      {printPurchase.qty}x {printPurchase.producto}
+                    </span>
+                    <span className="font-mono">{formatCOP(printPurchase.total)}</span>
+                  </div>
+                  <p className="text-[11px] text-[#556E8A] font-mono">
+                    Costo unitario: {formatCOP(printPurchase.costo)}
+                  </p>
+                  {printPurchase.notas && (
+                    <p className="text-[11px] text-[#556E8A]">Notas: {printPurchase.notas}</p>
+                  )}
+                </div>
+
+                <div className="border-t border-dashed border-[#DCE5F0] pt-3 flex justify-between text-sm font-bold">
+                  <span>TOTAL ORDEN</span>
+                  <span className="font-mono">{formatCOP(printPurchase.total)}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handlePrintDoc}
+                className="w-full min-h-[44px] rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-sm font-bold flex items-center justify-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                Imprimir / Guardar PDF
+              </button>
+            </div>
           </div>
         </div>
       )}

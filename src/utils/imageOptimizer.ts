@@ -1,4 +1,4 @@
-export type ImageUploadFolder = 'productos' | 'banners';
+export type ImageUploadFolder = 'productos' | 'banners' | 'logos';
 
 export interface OptimizedImageResult {
   file: File;
@@ -25,6 +25,11 @@ const FOLDER_PRESETS: Record<ImageUploadFolder, PresetConfig> = {
     maxWidth: 1600,
     maxHeight: 900,
     targetBytes: 280 * 1024,
+  },
+  logos: {
+    maxWidth: 640,
+    maxHeight: 640,
+    targetBytes: 140 * 1024,
   },
 };
 

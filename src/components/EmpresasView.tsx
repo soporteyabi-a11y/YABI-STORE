@@ -28,6 +28,11 @@ import {
   evaluateSubscriptionStatus,
   formatShortDateEs,
 } from '../utils/subscriptionTrial';
+import {
+  DIGITAL_YABI_OFFICIAL_LOGO,
+  resolveEmpresaLogo,
+  withPersistedLogo,
+} from '../utils/storeLogo';
 
 interface EmpresasViewProps {
   empresas: EmpresaConfig[];
@@ -300,7 +305,7 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
     setSaving(true);
     try {
       await onSaveEmpresa(
-        {
+        withPersistedLogo({
           ...form,
           id: cleanId,
           nombre: form.nombre.trim(),
@@ -310,7 +315,7 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
           telefono: form.telefono?.trim() || '',
           iva: Number(form.iva ?? 0),
           activa: form.activa !== false,
-        },
+        }),
         {isNew: editingIsNew, cloneFromCurrent: editingIsNew && cloneTemplate}
       );
       setModalOpen(false);
@@ -567,9 +572,18 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                             {subEval.label}
                           </span>
                         </div>
-                        <h3 className="mt-2 text-lg font-display font-bold text-slate-900 dark:text-white truncate">
-                          {emp.nombre}
-                        </h3>
+                        <div className="mt-2 flex items-center gap-2.5 min-w-0">
+                          {resolveEmpresaLogo(emp) && (
+                            <img
+                              src={resolveEmpresaLogo(emp)!}
+                              alt={`Logo ${emp.nombre}`}
+                              className="w-9 h-9 rounded-full object-cover scale-[1.05] border border-[#BCE3FA] bg-white shrink-0 shadow-xs"
+                            />
+                          )}
+                          <h3 className="text-lg font-display font-bold text-slate-900 dark:text-white truncate">
+                            {emp.nombre}
+                          </h3>
+                        </div>
                         {isSubscriberStore && subEval.endsAtIso && (
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                             {subEval.status === 'active'
@@ -862,6 +876,36 @@ export const EmpresasView: React.FC<EmpresasViewProps> = ({
                     onChange={(e) => setForm({...form, ciudad: e.target.value})}
                     placeholder="Cali, Medellín, Bogotá…"
                     className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Logo de la tienda (URL o ruta)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setForm({...form, logoUrl: DIGITAL_YABI_OFFICIAL_LOGO})}
+                    className="text-[11px] font-semibold text-[#1266C5] hover:underline"
+                  >
+                    Usar logo DIGITAL YA&apos;BI
+                  </button>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  {resolveEmpresaLogo(form) && (
+                    <img
+                      src={resolveEmpresaLogo(form)!}
+                      alt="Vista previa logo"
+                      className="w-10 h-10 rounded-full object-cover scale-[1.05] border border-[#BCE3FA] bg-white shrink-0"
+                    />
+                  )}
+                  <input
+                    value={form.logoUrl !== undefined ? form.logoUrl : resolveEmpresaLogo(form) || ''}
+                    onChange={(e) => setForm({...form, logoUrl: e.target.value})}
+                    placeholder="https://... o vacío para quitar"
+                    className="flex-1 h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] font-mono text-xs text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
