@@ -2719,7 +2719,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             <span>
               © {new Date().getFullYear()} YA’BI – Alegría que se Expande. Todos los derechos reservados.
             </span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="inline-flex items-center gap-2">
+                <img
+                  src="/assets/aistudio/image_308e4fc1.png"
+                  alt="YA'BI Store"
+                  className="h-6 w-auto rounded-md bg-white p-0.5 object-contain border border-white/40"
+                />
+                <span className="font-semibold">Software POS YA’BI STORE</span>
+              </div>
               {onOpenSubscribe && (
                 <button
                   type="button"

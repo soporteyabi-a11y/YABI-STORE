@@ -485,29 +485,29 @@ export const PosView: React.FC<PosViewProps> = ({
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center font-display font-bold text-sm shrink-0 ${
+          <img
+            src="/assets/aistudio/image_308e4fc1.png"
+            alt="YA'BI Store"
+            className={`h-11 w-auto rounded-xl bg-white p-0.5 object-contain shrink-0 ${
               isAzul
-                ? 'bg-white/15 border border-white/25 text-white'
-                : 'bg-gradient-to-br from-[#073568] to-[#1266C5] text-white shadow-sm'
+                ? 'border border-white/75 shadow-sm'
+                : 'border border-[#DCE5F0] shadow-sm'
             }`}
-          >
-            Y’
-          </div>
+          />
           <div className="min-w-0">
             <h2
               className={`font-display text-sm sm:text-base font-bold tracking-tight truncate ${
                 isAzul ? 'text-white' : 'text-[#073568]'
               }`}
             >
-              Punto de Venta YA’BI
+              Punto de Venta YA’BI STORE
             </h2>
             <p
               className={`text-[11px] font-medium truncate ${
                 isAzul ? 'text-blue-100' : 'text-[#22A875]'
               }`}
             >
-              Alegría que se Expande · Caja rápida y facturación
+              Compra Fácil, Vive Mejor · Caja rápida y facturación
             </p>
           </div>
         </div>

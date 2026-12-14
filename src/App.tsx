@@ -3326,11 +3326,17 @@ export default function App() {
         }`}
       >
         {/* Brand Header & Multi-Empresa Switcher */}
-        <div ref={empresaMenuRef} className={`px-4 py-4 border-b relative ${isAzulTheme ? 'border-[#BCE3FA]/80' : 'border-[#DCE5F0]'}`}>
-          <div className="px-1 font-display text-xl font-extrabold tracking-tight whitespace-nowrap">
-            <span className="text-[#073568]">YA&apos;BI </span>
-            <span className="text-[#1266C5]">STORE</span>
+        <div ref={empresaMenuRef} className={`px-4 py-3.5 border-b relative ${isAzulTheme ? 'border-[#BCE3FA]/80' : 'border-[#DCE5F0]'}`}>
+          <div className={`rounded-xl border p-1.5 shadow-sm bg-white ${isAzulTheme ? 'border-[#BCE3FA]' : 'border-[#DCE5F0]'}`}>
+            <img
+              src="/assets/aistudio/image_308e4fc1.png"
+              alt="YA'BI Store"
+              className="w-full h-auto rounded-lg object-contain block"
+            />
           </div>
+          <p className="mt-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#1266C5] truncate">
+            YA&apos;BI STORE · POS &amp; Gestión
+          </p>
 
           <button
             type="button"
@@ -3581,10 +3587,17 @@ export default function App() {
                 <Menu className="w-4 h-4" />
               </button>
             )}
-            <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0`}>
-              <span className="text-[#073568]">YA&apos;BI </span>
-              <span className="text-[#1266C5]">STORE</span>
-            </span>
+            <div className={`${isPublicCustomerView ? '' : 'lg:hidden'} flex items-center gap-2 shrink-0`}>
+              <img
+                src="/assets/aistudio/image_308e4fc1.png"
+                alt="YA'BI Store"
+                className="h-8 w-auto rounded-lg border border-[#BCE3FA] bg-white p-0.5 object-contain shrink-0"
+              />
+              <span className="font-display text-sm sm:text-base font-extrabold tracking-tight whitespace-nowrap">
+                <span className="text-[#073568]">YA&apos;BI </span>
+                <span className="text-[#1266C5]">STORE</span>
+              </span>
+            </div>
             <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} text-slate-300`}>/</span>
             <h1 className="text-sm sm:text-base font-bold truncate text-[#073568]">
               {isPublicCustomerView ? empresa.nombre : activeTitle}
@@ -3945,13 +3958,22 @@ export default function App() {
             )}
 
           {loading && activeTab !== 'storefront' && products.length === 0 ? (
-            <div className="space-y-4 py-6">
-              <div className="h-11 rounded-xl bg-slate-200/50 dark:bg-[#0B1525]/45" />
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="py-10 flex flex-col items-center justify-center gap-5">
+              <div className="w-full max-w-sm rounded-2xl border border-[#BCE3FA] bg-white/95 p-4 shadow-lg text-center space-y-2.5">
+                <img
+                  src="/assets/aistudio/image_308e4fc1.png"
+                  alt="YA'BI Store"
+                  className="w-full h-auto rounded-xl object-contain"
+                />
+                <p className="text-xs font-semibold text-[#1266C5]">
+                  Iniciando YA&apos;BI STORE · Sincronizando datos…
+                </p>
+              </div>
+              <div className="w-full grid grid-cols-2 md:grid-cols-4 gap-3">
                 {[1, 2, 3, 4].map((n) => (
                   <div
                     key={n}
-                    className="h-32 rounded-2xl bg-slate-200/50 dark:bg-[#0B1525]/45"
+                    className="h-28 rounded-2xl bg-white/60 border border-[#BCE3FA]/60"
                   />
                 ))}
               </div>
@@ -4356,12 +4378,19 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
             className="bg-white dark:bg-[#0B1525] rounded-t-3xl border-t border-slate-200 dark:border-[#0D1E35] p-5 space-y-3 pb-safe max-h-[82vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Módulos de YA&apos;BI Store
-                </h3>
-                <p className="text-xs text-slate-400">{empresa.nombre}</p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src="/assets/aistudio/image_308e4fc1.png"
+                  alt="YA'BI Store"
+                  className="h-9 w-auto rounded-lg border border-[#BCE3FA] bg-white p-0.5 object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#073568] truncate">
+                    Módulos de YA&apos;BI Store
+                  </h3>
+                  <p className="text-xs text-[#556E8A] truncate">{empresa.nombre}</p>
+                </div>
               </div>
               <button
                 type="button"

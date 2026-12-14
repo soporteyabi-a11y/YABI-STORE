@@ -1612,17 +1612,24 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             </div>
 
             <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-4 flex flex-col justify-between gap-3">
-              <div className="space-y-1">
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Instalación directa (PWA Móvil y PC)
-                </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-start gap-3">
+                <img
+                  src="/pwa-192x192.png"
+                  alt="Icono oficial YA'BI Store"
+                  className="w-11 h-11 rounded-xl border border-[#BCE3FA] shadow-sm shrink-0 object-cover"
+                />
+                <div className="space-y-1 min-w-0">
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Instalación directa (PWA Móvil y PC)
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                   {isInstalled
                     ? 'La aplicación ya está instalada en modo independiente.'
                     : isIOS
                     ? 'En iPhone/iPad abre Compartir en Safari y selecciona "Agregar a inicio".'
                     : 'Instala YA’BI Store en Android, Windows o macOS para operar como app nativa.'}
-                </p>
+                  </p>
+                </div>
               </div>
               {!isInstalled && isInstallable ? (
                 <button

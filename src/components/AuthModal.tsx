@@ -264,16 +264,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm p-0 sm:p-4">
       <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35]">
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              {forceRecoveryMode ? 'Crear nueva contraseña' : "Conectar cuenta YA'BI Store"}
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {forceRecoveryMode
-                ? 'Recuperación segura de acceso'
-                : `Motor activo: ${backendLabel}`}
-            </p>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/assets/aistudio/image_308e4fc1.png"
+              alt="YA'BI Store"
+              className="h-10 w-auto rounded-xl border border-[#BCE3FA] bg-white p-0.5 object-contain shrink-0 shadow-sm"
+            />
+            <div className="min-w-0">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+                {forceRecoveryMode ? 'Crear nueva contraseña' : "Conectar cuenta YA'BI Store"}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                {forceRecoveryMode
+                  ? 'Recuperación segura de acceso'
+                  : `Motor activo: ${backendLabel}`}
+              </p>
+            </div>
           </div>
           <button
             type="button"
