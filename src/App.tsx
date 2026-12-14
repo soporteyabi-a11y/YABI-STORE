@@ -296,6 +296,12 @@ export default function App() {
   });
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
+      const migrated = localStorage.getItem('yabi_theme_v2_celeste');
+      if (!migrated) {
+        localStorage.setItem('yabi_theme_v2_celeste', '1');
+        localStorage.setItem('yabi_theme', 'light');
+        return false;
+      }
       const saved = localStorage.getItem('yabi_theme');
       return saved === 'dark';
     } catch {
@@ -306,8 +312,7 @@ export default function App() {
     try {
       const saved = localStorage.getItem('yabi_store_theme');
       if (saved === 'gris' || saved === 'azul') return saved;
-      const legacy = localStorage.getItem('yabi_theme');
-      return legacy === 'light' ? 'gris' : 'azul';
+      return 'azul';
     } catch {
       return 'azul';
     }
