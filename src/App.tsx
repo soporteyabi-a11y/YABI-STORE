@@ -156,6 +156,7 @@ import {
   stripDemoFromEmpresaConfig,
 } from './data/demoSeed';
 import {resolveEmpresaLogo, withPersistedLogo} from './utils/storeLogo';
+import {initAppAutoUpdate} from './utils/appAutoUpdate';
 import type {
   AiPendingAction,
   AppTab,
@@ -397,6 +398,27 @@ export default function App() {
   useEffect(() => {
     salesRef.current = sales;
   }, [sales]);
+
+  const [pendingUpdateApply, setPendingUpdateApply] = useState<(() => void) | null>(null);
+  const deferReloadRef = useRef(false);
+  useEffect(() => {
+    deferReloadRef.current = Boolean(
+      receiptSale || authModalOpen || passwordRecoveryOpen || scannerOpen || emailsOpen
+    );
+  }, [receiptSale, authModalOpen, passwordRecoveryOpen, scannerOpen, emailsOpen]);
+
+  useEffect(() => {
+    initAppAutoUpdate({
+      shouldDeferReload: () => {
+        if (deferReloadRef.current) return true;
+        const activeTag = document.activeElement?.tagName;
+        return activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+      },
+      onUpdateReady: (applyNow) => {
+        setPendingUpdateApply(() => applyNow);
+      },
+    });
+  }, []);
 
   useEffect(() => {
     if (!notifMenuOpen && !empresaMenuOpen) return;
@@ -4617,6 +4639,24 @@ export default function App() {
               {t.text}
             </div>
           ))}
+        </div>
+      )}
+      {/* Deferred App Update Banner (only shown if user was actively typing or viewing a modal) */}
+      {pendingUpdateApply && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[calc(100%-1.5rem)] rounded-2xl bg-[#073568] border border-[#1684E8]/60 text-white px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold">Nueva versión disponible</p>
+            <p className="text-[11px] text-blue-100 truncate">
+              Se detectó una actualización reciente de YA&apos;BI Store.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => pendingUpdateApply()}
+            className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-[#1684E8] hover:bg-[#1266C5] text-white text-xs font-bold transition-colors"
+          >
+            Actualizar ahora
+          </button>
         </div>
       )}
     </div>
