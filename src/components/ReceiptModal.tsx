@@ -93,6 +93,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
       ? [`Base gravable: ${formatCOP(baseGravable)}`, `IVA (${ivaPct}%): ${formatCOP(ivaValor)}`]
       : ['Régimen: No responsable de IVA']),
     `${totalLabel}: ${formatCOP(sale.total)}`,
+    ...(cashReceived && cashReceived > 0 && sale.pago === 'Efectivo' && !isPending
+      ? [
+          `Efectivo recibido: ${formatCOP(cashReceived)}`,
+          `Valor a devolver (Cambio): ${formatCOP(change)}`,
+        ]
+      : []),
   ]
     .filter(Boolean)
     .join('\n');
@@ -331,7 +337,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                     <span className="tabular-nums">{formatCOP(cashReceived)}</span>
                   </div>
                   <div className="flex justify-between text-[#22A875] dark:text-[#00E87C] font-semibold">
-                    <span>Cambio</span>
+                    <span>Valor a devolver (Cambio)</span>
                     <span className="tabular-nums">{formatCOP(change)}</span>
                   </div>
                 </>

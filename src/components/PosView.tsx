@@ -250,9 +250,9 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Cart Items */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-2 space-y-1.5 min-h-[120px] max-h-[260px] lg:min-h-[72px] lg:max-h-none bg-white">
+      <div className="flex-1 overflow-y-auto px-3.5 py-1.5 space-y-1 min-h-[96px] max-h-[240px] lg:min-h-[60px] lg:max-h-[220px] bg-white">
         {cart.length === 0 ? (
-          <div className="h-full min-h-[110px] lg:min-h-[76px] flex flex-col items-center justify-center text-center px-3">
+          <div className="h-full min-h-[96px] lg:min-h-[72px] flex flex-col items-center justify-center text-center px-3">
             <div className="w-10 h-10 rounded-xl bg-[#F3F7FC] border border-[#DCE5F0] flex items-center justify-center mb-2">
               <ShoppingBag className="w-5 h-5 text-[#1266C5]" />
             </div>
@@ -310,7 +310,7 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Payment & Totals */}
-      <div className="shrink-0 p-3 border-t border-[#DCE5F0] bg-[#F3F7FC] space-y-2.5">
+      <div className="shrink-0 p-2.5 sm:p-3 border-t border-[#DCE5F0] bg-[#F3F7FC] space-y-2">
         {/* Payment Method Segmented Control */}
         <div className="grid grid-cols-4 gap-1.5">
           {PAYMENT_METHODS.map((pm) => {
@@ -351,17 +351,33 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
           {paymentMethod === 'Efectivo' ? (
             <div>
-              <label className="block text-[11px] font-medium text-[#556E8A] mb-0.5">
-                Recibido (COP)
+              <label
+                htmlFor="pos-cash-received-input"
+                className="block text-[11px] font-semibold text-[#073568] mb-0.5"
+              >
+                Con cuánto paga (COP)
               </label>
-              <input
-                type="number"
-                min={0}
-                value={cashInput}
-                onChange={(e) => setCashInput(e.target.value)}
-                placeholder={String(total)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[#DCE5F0] bg-white text-sm font-mono tabular-nums text-[#073568] focus:outline-none focus:border-[#1266C5] focus:ring-2 focus:ring-[#1266C5]/20"
-              />
+              <div className="relative">
+                <input
+                  id="pos-cash-received-input"
+                  type="number"
+                  min={0}
+                  value={cashInput}
+                  onChange={(e) => setCashInput(e.target.value)}
+                  placeholder={total > 0 ? String(total) : 'Ej. 20000'}
+                  className="w-full h-9 pl-2.5 pr-7 rounded-xl border border-[#1266C5]/40 bg-white text-sm font-mono font-semibold tabular-nums text-[#073568] focus:outline-none focus:border-[#1266C5] focus:ring-2 focus:ring-[#1266C5]/20"
+                />
+                {cashInput !== '' && (
+                  <button
+                    type="button"
+                    onClick={() => setCashInput('')}
+                    aria-label="Limpiar efectivo recibido"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md flex items-center justify-center text-[#556E8A] hover:text-[#073568] hover:bg-[#F3F7FC]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="flex flex-col justify-end">
@@ -378,13 +394,13 @@ export const PosView: React.FC<PosViewProps> = ({
         {/* Tactile Numpad & Denominations for Cash */}
         {paymentMethod === 'Efectivo' && (
           <div className="space-y-1.5">
-            <div className="grid grid-cols-4 gap-1.5">
-              {[20000, 50000, 100000].map((bill) => (
+            <div className="grid grid-cols-5 gap-1.5">
+              {[10000, 20000, 50000, 100000].map((bill) => (
                 <button
                   key={bill}
                   type="button"
                   onClick={() => setCashInput(String(bill))}
-                  className="min-h-[34px] rounded-lg border border-[#DCE5F0] bg-white text-xs font-mono font-semibold tabular-nums text-[#073568] hover:border-[#1266C5]/60 hover:bg-[#E9F2FC]/45 transition-colors"
+                  className="min-h-[32px] rounded-lg border border-[#DCE5F0] bg-white text-[11px] sm:text-xs font-mono font-semibold tabular-nums text-[#073568] hover:border-[#1266C5]/60 hover:bg-[#E9F2FC]/45 transition-colors"
                 >
                   ${bill / 1000}k
                 </button>
@@ -392,7 +408,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setCashInput(String(total))}
-                className="min-h-[34px] rounded-lg border border-[#1266C5]/30 bg-white text-xs font-semibold text-[#1266C5] hover:bg-[#E9F2FC] transition-colors"
+                className="min-h-[32px] rounded-lg border border-[#1266C5]/30 bg-white text-[11px] sm:text-xs font-semibold text-[#1266C5] hover:bg-[#E9F2FC] transition-colors"
               >
                 Exacto
               </button>
@@ -403,7 +419,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   key={key}
                   type="button"
                   onClick={() => appendCashDigit(key)}
-                  className="min-h-[34px] rounded-lg bg-white border border-[#DCE5F0] text-sm font-mono font-semibold text-[#073568] hover:border-[#1266C5]/50 hover:bg-[#E9F2FC]/35 active:scale-[0.97] transition-all"
+                  className="min-h-[32px] rounded-lg bg-white border border-[#DCE5F0] text-sm font-mono font-semibold text-[#073568] hover:border-[#1266C5]/50 hover:bg-[#E9F2FC]/35 active:scale-[0.97] transition-all"
                 >
                   {key}
                 </button>
@@ -412,7 +428,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 onClick={backspaceCash}
                 aria-label="Borrar dígito"
-                className="min-h-[34px] rounded-lg bg-white border border-[#DCE5F0] flex items-center justify-center text-[#556E8A] hover:text-[#073568] hover:border-[#1266C5]/50 active:scale-[0.97] transition-all"
+                className="min-h-[32px] rounded-lg bg-white border border-[#DCE5F0] flex items-center justify-center text-[#556E8A] hover:text-[#073568] hover:border-[#1266C5]/50 active:scale-[0.97] transition-all"
               >
                 <Delete className="w-4 h-4" />
               </button>
@@ -421,7 +437,7 @@ export const PosView: React.FC<PosViewProps> = ({
         )}
 
         {/* Totals Summary */}
-        <div className="space-y-1 pt-0.5 text-sm">
+        <div className="space-y-1.5 pt-0.5 text-sm">
           <div className="flex justify-between text-[#556E8A] text-xs">
             <span>Subtotal ({totalUnits} ítems)</span>
             <span className="font-mono tabular-nums text-[#073568]">{formatCOP(subtotal)}</span>
@@ -448,25 +464,59 @@ export const PosView: React.FC<PosViewProps> = ({
                 </span>
               </div>
             ))}
-          {paymentMethod === 'Efectivo' && change > 0 && (
-            <div className="flex justify-between text-[#1266C5] text-xs font-semibold">
-              <span>Cambio a devolver</span>
-              <span className="font-mono tabular-nums">{formatCOP(change)}</span>
-            </div>
-          )}
           <div className="flex justify-between items-baseline pt-1 border-t border-[#DCE5F0]/80">
             <span className="text-sm font-semibold text-[#073568]">Total a cobrar</span>
             <span className="text-xl font-bold font-mono tabular-nums text-[#073568]">
               {formatCOP(total)}
             </span>
           </div>
+
+          {paymentMethod === 'Efectivo' && (
+            <div
+              data-testid="pos-cash-change-box"
+              className={`rounded-xl px-3 py-2 border flex items-center justify-between gap-2 transition-colors ${
+                total > 0 && cashReceived > 0 && cashReceived < total
+                  ? 'bg-rose-50 border-rose-200 text-rose-700'
+                  : total > 0 && change > 0
+                  ? 'bg-[#22A875]/12 border-[#22A875]/35 text-[#147A53]'
+                  : 'bg-white border-[#DCE5F0] text-[#556E8A]'
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="text-xs font-bold leading-tight">
+                  {total > 0 && cashReceived > 0 && cashReceived < total
+                    ? 'Falta por pagar'
+                    : 'Valor a devolver (Cambio)'}
+                </p>
+                <p className="text-[11px] opacity-85 truncate">
+                  {total === 0
+                    ? 'Agrega productos e ingresa el billete'
+                    : cashReceived === 0
+                    ? 'Ingresa con cuánto paga el cliente'
+                    : cashReceived < total
+                    ? `Paga con ${formatCOP(cashReceived)}`
+                    : cashReceived === total
+                    ? `Pago exacto (${formatCOP(cashReceived)})`
+                    : `Paga con ${formatCOP(cashReceived)}`}
+                </p>
+              </div>
+              <span
+                data-testid="pos-cash-change-amount"
+                className="text-base sm:text-lg font-extrabold font-mono tabular-nums shrink-0"
+              >
+                {total > 0 && cashReceived > 0 && cashReceived < total
+                  ? formatCOP(total - cashReceived)
+                  : formatCOP(change)}
+              </span>
+            </div>
+          )}
         </div>
 
         <button
           type="button"
           disabled={cart.length === 0 || processing}
           onClick={handleCheckout}
-          className="w-full min-h-[46px] rounded-xl bg-[#1266C5] hover:bg-[#1684E8] disabled:bg-[#DCE5F0] disabled:text-[#556E8A] text-white font-semibold text-sm shadow-sm transition-colors active:scale-[0.99]"
+          className="w-full min-h-[44px] rounded-xl bg-[#1266C5] hover:bg-[#1684E8] disabled:bg-[#DCE5F0] disabled:text-[#556E8A] text-white font-semibold text-sm shadow-sm transition-colors active:scale-[0.99]"
         >
           {processing ? 'Registrando venta…' : `Cobrar ${formatCOP(total)}`}
         </button>
@@ -675,7 +725,7 @@ export const PosView: React.FC<PosViewProps> = ({
         </div>
 
         {/* Right Column: Desktop Sticky Ticket */}
-        <div className="yabi-store-card hidden lg:flex lg:flex-col lg:col-span-5 sticky top-[68px] h-[calc(100dvh-84px)] max-h-[820px] border rounded-2xl overflow-hidden">
+        <div className="yabi-store-card hidden lg:flex lg:flex-col lg:col-span-5 sticky top-[68px] max-h-[calc(100dvh-84px)] border rounded-2xl overflow-hidden">
           <div
             className={`shrink-0 px-4 py-3 flex items-center justify-between ${
               isAzul
