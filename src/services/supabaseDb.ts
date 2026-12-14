@@ -1252,6 +1252,23 @@ export async function deleteSaleSupabase(empresaId: string, saleId: string): Pro
   await deleteByIdVerified('ventas', empresaId, saleId);
 }
 
+export async function deleteAllSalesSupabase(empresaId: string): Promise<void> {
+  const sb = getClient();
+  const {error} = await sb.from('ventas').delete().eq('empresa_id', empresaId).select('id');
+  if (error) throw error;
+  const {data: remaining, error: checkErr} = await sb
+    .from('ventas')
+    .select('id')
+    .eq('empresa_id', empresaId)
+    .limit(1);
+  if (checkErr) throw checkErr;
+  if (remaining && remaining.length > 0) {
+    throw new Error(
+      'Supabase rechazó eliminar todas las ventas. Verifica que tu usuario tenga rol admin/superadmin activo.'
+    );
+  }
+}
+
 export async function saveEmpresaConfigSupabase(empresa: EmpresaConfig): Promise<void> {
   const sb = getClient();
   const baseRow = {

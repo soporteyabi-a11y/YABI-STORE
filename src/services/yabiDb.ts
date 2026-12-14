@@ -18,6 +18,7 @@ import {
   checkFirstPurchaseCouponSupabase,
   commitSaleSupabase,
   createEmployeeSupabase,
+  deleteAllSalesSupabase,
   deleteBannerSupabase,
   deleteCustomerSupabase,
   deleteEmployeeSupabase,
@@ -684,6 +685,41 @@ export const localStore = {
     localStore.saveEmails([], id);
     localStore.saveWishlist([], id);
   },
+  clearSalesAndReportsData: (empresaId?: string): EmpresaConfig => {
+    const id = empresaId || localStore.getActiveEmpresaId();
+    localStore.saveSales([], id);
+
+    const currentQueue = localStore.getOfflineQueue();
+    const cleanQueue = currentQueue.filter((op) => {
+      const isSaleOp =
+        op.type === 'saveSaleCommit' ||
+        op.type === 'saveSale' ||
+        op.type === 'deleteSale' ||
+        op.type === 'changeSaleStatus';
+      if (op.empresaId === id && isSaleOp) {
+        void idbStore.removeOfflineOp(op.id);
+        return false;
+      }
+      return true;
+    });
+    if (cleanQueue.length !== currentQueue.length) {
+      localStore.saveOfflineQueue(cleanQueue);
+    }
+
+    const curEmp = localStore.getEmpresa(id);
+    if (curEmp.shippingConfig?.gastosOperativos && curEmp.shippingConfig.gastosOperativos.length > 0) {
+      const updatedEmp: EmpresaConfig = {
+        ...curEmp,
+        shippingConfig: {
+          ...curEmp.shippingConfig,
+          gastosOperativos: [],
+        },
+      };
+      localStore.saveEmpresa(updatedEmp);
+      return updatedEmp;
+    }
+    return curEmp;
+  },
 };
 
 export interface FlushOfflineQueueResult {
@@ -884,6 +920,11 @@ export async function deleteProductCloud(empresaId: string, productId: string): 
 export async function deleteSaleCloud(empresaId: string, saleId: string): Promise<void> {
   assertSupabaseConfigured();
   return deleteSaleSupabase(empresaId, saleId);
+}
+
+export async function deleteAllSalesCloud(empresaId: string): Promise<void> {
+  assertSupabaseConfigured();
+  return deleteAllSalesSupabase(empresaId);
 }
 
 export async function saveCustomerCloud(empresaId: string, customer: Customer): Promise<void> {

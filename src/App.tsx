@@ -106,6 +106,7 @@ import {
   cloneEmpresaStarterCloud,
   commitSaleCloud,
   createEmployeeCloud,
+  deleteAllSalesCloud,
   deleteBannerCloud,
   deleteCustomerCloud,
   deleteEmployeeCloud,
@@ -2296,6 +2297,34 @@ export default function App() {
     notify('Venta eliminada', 'info');
   };
 
+  const handleClearSalesAndReports = async () => {
+    try {
+      if (userProfile && isOnline && isSupabaseConfigured) {
+        await deleteAllSalesCloud(empresa.id);
+      }
+      const hadOperatingExpenses = Boolean(
+        empresa.shippingConfig?.gastosOperativos && empresa.shippingConfig.gastosOperativos.length > 0
+      );
+      const clearedEmpresa = localStore.clearSalesAndReportsData(empresa.id);
+      if (hadOperatingExpenses) {
+        setEmpresa(clearedEmpresa);
+        if (userProfile && isOnline && isSupabaseConfigured) {
+          await saveEmpresaConfigCloud(clearedEmpresa);
+        }
+      }
+      setSales([]);
+      setPendingSyncCount(localStore.getOfflineQueue().length);
+      notify(
+        'Ventas de prueba eliminadas y reportes reiniciados en $0. Tu catálogo, clientes e inventario se conservan.',
+        'success'
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'No se pudieron eliminar las ventas de prueba';
+      notify(msg, 'error');
+    }
+  };
+
   const handleCreateEmployee = async (payload: {
     nombre: string;
     email: string;
@@ -4052,6 +4081,7 @@ export default function App() {
                   sales={sales}
                   onUpdateSale={handleUpdateSale}
                   onDeleteSale={isAdminOperator ? handleDeleteSale : undefined}
+                  onClearAllSales={isAdminOperator ? handleClearSalesAndReports : undefined}
                   onInspectSale={(s) => {
                     setReceiptCash(undefined);
                     setReceiptSale(s);
@@ -4093,6 +4123,7 @@ export default function App() {
                     setReceiptSale(s);
                   }}
                   onSaveEmpresa={handleSaveEmpresa}
+                  onClearAllSales={isAdminOperator ? handleClearSalesAndReports : undefined}
                   onNotify={notify}
                 />
               )}

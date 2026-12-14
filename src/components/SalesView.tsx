@@ -10,6 +10,7 @@ interface SalesViewProps {
     options?: {restock?: boolean; motivo?: string}
   ) => Promise<void>;
   onDeleteSale?: (saleId: string) => Promise<void>;
+  onClearAllSales?: () => Promise<void>;
   onInspectSale: (sale: Sale) => void;
 }
 
@@ -33,6 +34,7 @@ export const SalesView: React.FC<SalesViewProps> = ({
   sales,
   onUpdateSale,
   onDeleteSale,
+  onClearAllSales,
   onInspectSale,
 }) => {
   const [search, setSearch] = useState('');
@@ -51,6 +53,8 @@ export const SalesView: React.FC<SalesViewProps> = ({
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [clearingAll, setClearingAll] = useState(false);
 
   const metrics = useMemo(() => {
     const valid = sales.filter(
@@ -220,23 +224,71 @@ export const SalesView: React.FC<SalesViewProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {(['Todas', 'Pagada', 'Pendiente', 'Devuelta', 'Cancelada'] as const).map((st) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+            {(['Todas', 'Pagada', 'Pendiente', 'Devuelta', 'Cancelada'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors border ${
+                  statusFilter === st
+                    ? 'bg-[#1266C5] border-transparent text-white font-semibold'
+                    : 'bg-white/80 border-slate-200/80 text-slate-600 hover:text-[#073568]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+
+          {onClearAllSales && sales.length > 0 && !confirmClearAll && (
             <button
-              key={st}
               type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`min-h-[38px] px-3.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors border ${
-                statusFilter === st
-                  ? 'bg-sky-600 dark:bg-[#00C8FF] border-transparent text-white dark:text-[#050A14] font-semibold'
-                  : 'bg-white/65 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300'
-              }`}
+              onClick={() => setConfirmClearAll(true)}
+              className="min-h-[38px] px-3 rounded-xl border border-rose-200 bg-rose-50/90 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
-              {st}
+              <Trash2 className="w-3.5 h-3.5" />
+              Limpiar ventas de prueba
             </button>
-          ))}
+          )}
         </div>
       </div>
+
+      {onClearAllSales && confirmClearAll && sales.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/95 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-rose-900">
+            <strong>¿Eliminar todas las ventas de prueba ({sales.length}) y reiniciar reportes en $0?</strong>{' '}
+            <span className="text-rose-700">Tus productos, inventario, clientes y proveedores se conservarán intactos.</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={clearingAll}
+              onClick={async () => {
+                setClearingAll(true);
+                try {
+                  await onClearAllSales();
+                  setConfirmClearAll(false);
+                } finally {
+                  setClearingAll(false);
+                }
+              }}
+              className="min-h-[38px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap disabled:opacity-60"
+            >
+              {clearingAll ? 'Eliminando…' : 'Confirmar limpieza'}
+            </button>
+            <button
+              type="button"
+              disabled={clearingAll}
+              onClick={() => setConfirmClearAll(false)}
+              className="min-h-[38px] px-3.5 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Orders Table */}
       <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">

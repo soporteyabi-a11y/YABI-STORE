@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {BarChart3, Download, Receipt, TrendingUp} from 'lucide-react';
+import {BarChart3, Download, Receipt, Trash2, TrendingUp} from 'lucide-react';
 import type {Customer, EmpresaConfig, Product, Purchase, Sale} from '../types/yabi';
 import {downloadCSV, formatCOP} from '../utils/format';
 import {FlowTrendAnalyticsView} from './FlowTrendAnalyticsView';
@@ -12,6 +12,7 @@ interface ReportsViewProps {
   customers?: Customer[];
   onInspectSale: (sale: Sale) => void;
   onSaveEmpresa?: (empresa: EmpresaConfig) => Promise<void>;
+  onClearAllSales?: () => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }
 
@@ -23,10 +24,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   customers = [],
   onInspectSale,
   onSaveEmpresa,
+  onClearAllSales,
   onNotify,
 }) => {
   const [subTab, setSubTab] = useState<'summary' | 'flow'>('summary');
   const [channelFilter, setChannelFilter] = useState<'all' | 'POS' | 'Tienda Online'>('all');
+  const [confirmClearReports, setConfirmClearReports] = useState(false);
+  const [clearingReports, setClearingReports] = useState(false);
 
   const filteredSales = useMemo(() => {
     if (channelFilter === 'all') return sales;
@@ -263,15 +267,64 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCSV}
-          className="min-h-[44px] px-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50/80 dark:hover:bg-[#0E1A2E]/60 flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
-        >
-          <Download className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-          Exportar CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onClearAllSales &&
+            (sales.length > 0 || (resolvedEmpresa.shippingConfig?.gastosOperativos?.length || 0) > 0) &&
+            !confirmClearReports && (
+              <button
+                type="button"
+                onClick={() => setConfirmClearReports(true)}
+                className="min-h-[44px] px-3.5 rounded-xl border border-rose-200 bg-rose-50/90 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                Reiniciar reportes y ventas de prueba
+              </button>
+            )}
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            className="min-h-[44px] px-4 rounded-xl border border-slate-200/80 bg-white/80 text-sm font-medium text-[#073568] hover:border-[#1266C5] flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Download className="w-4 h-4 text-[#1266C5]" />
+            Exportar CSV
+          </button>
+        </div>
       </div>
+
+      {onClearAllSales && confirmClearReports && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50/95 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-rose-900">
+            <strong>¿Eliminar ventas de prueba y reiniciar los reportes a $0?</strong>{' '}
+            <span className="text-rose-700">Se borrarán las ventas de prueba y gastos de prueba registrados; tu catálogo e inventario no cambian.</span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={clearingReports}
+              onClick={async () => {
+                setClearingReports(true);
+                try {
+                  await onClearAllSales();
+                  setConfirmClearReports(false);
+                } finally {
+                  setClearingReports(false);
+                }
+              }}
+              className="min-h-[38px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap disabled:opacity-60"
+            >
+              {clearingReports ? 'Limpiando…' : 'Confirmar reinicio'}
+            </button>
+            <button
+              type="button"
+              disabled={clearingReports}
+              onClick={() => setConfirmClearReports(false)}
+              className="min-h-[38px] px-3.5 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
