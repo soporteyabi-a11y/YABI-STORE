@@ -294,22 +294,13 @@ export default function App() {
     if (urlIntent.isAdminPanel || !isSupabaseConfigured) return false;
     return true;
   });
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
+  const [storeTheme, setStoreTheme] = useState<'azul' | 'gris'>(() => {
     try {
       const migrated = localStorage.getItem('yabi_theme_v2_celeste');
       if (!migrated) {
         localStorage.setItem('yabi_theme_v2_celeste', '1');
         localStorage.setItem('yabi_theme', 'light');
-        return false;
       }
-      const saved = localStorage.getItem('yabi_theme');
-      return saved === 'dark';
-    } catch {
-      return false;
-    }
-  });
-  const [storeTheme, setStoreTheme] = useState<'azul' | 'gris'>(() => {
-    try {
       const saved = localStorage.getItem('yabi_store_theme');
       if (saved === 'gris' || saved === 'azul') return saved;
       return 'azul';
@@ -526,30 +517,25 @@ export default function App() {
   useEffect(() => {
     const root = document.documentElement;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    const isDualThemeView = activeTab === 'storefront' || activeTab === 'pos';
-    if (isDualThemeView) {
-      root.classList.remove('dark');
-      root.setAttribute('data-store-theme', storeTheme);
-      if (themeMeta) {
-        themeMeta.setAttribute('content', storeTheme === 'azul' ? '#073568' : '#F3F7FC');
-      }
-    } else {
-      root.removeAttribute('data-store-theme');
-      if (darkMode) {
-        root.classList.add('dark');
-        if (themeMeta) themeMeta.setAttribute('content', '#050a14');
-      } else {
-        root.classList.remove('dark');
-        if (themeMeta) themeMeta.setAttribute('content', '#E5F5FF');
-      }
+    root.classList.remove('dark');
+    root.setAttribute('data-store-theme', storeTheme);
+    if (themeMeta) {
+      themeMeta.setAttribute(
+        'content',
+        activeTab === 'storefront' && storeTheme === 'azul'
+          ? '#073568'
+          : storeTheme === 'azul'
+          ? '#E5F5FF'
+          : '#F3F7FC'
+      );
     }
     try {
-      localStorage.setItem('yabi_theme', darkMode ? 'dark' : 'light');
+      localStorage.setItem('yabi_theme', 'light');
       localStorage.setItem('yabi_store_theme', storeTheme);
     } catch {
       // ignore
     }
-  }, [darkMode, storeTheme, activeTab]);
+  }, [storeTheme, activeTab]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -3278,22 +3264,20 @@ export default function App() {
 
   const isStorefrontActive = activeTab === 'storefront';
   const isPosActive = activeTab === 'pos';
-  const isYabiDualThemeActive = isStorefrontActive || isPosActive;
+  const isAzulTheme = storeTheme === 'azul';
 
   return (
     <div
-      data-store-theme={isYabiDualThemeActive ? storeTheme : undefined}
-      className={`min-h-screen flex relative overflow-x-clip ${
-        isYabiDualThemeActive
-          ? 'yabi-store-canvas'
-          : 'yabi-grid-bg text-slate-900 dark:text-slate-100'
-      }`}
+      data-store-theme={storeTheme}
+      className="min-h-screen flex relative overflow-x-clip yabi-store-canvas text-[#073568] transition-colors duration-200"
     >
       {/* Subtle decorative concentric orbital rings matching YA'BI Store Admin canvas */}
-      {!isYabiDualThemeActive && (
+      {!isStorefrontActive && !isPosActive && (
         <svg
           aria-hidden="true"
-          className="pointer-events-none fixed top-0 right-0 w-[440px] h-[440px] text-sky-500/10 dark:text-[#00C8FF]/15 z-0"
+          className={`pointer-events-none fixed top-0 right-0 w-[440px] h-[440px] z-0 ${
+            isAzulTheme ? 'text-[#1266C5]/10' : 'text-slate-400/15'
+          }`}
           viewBox="0 0 400 400"
           fill="none"
         >
@@ -3307,18 +3291,16 @@ export default function App() {
       {!isPublicCustomerView && (
       <aside
         className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r backdrop-blur-md ${
-          isPosActive
-            ? storeTheme === 'azul'
-              ? 'border-[#BCE3FA] bg-white/75'
-              : 'border-[#DCE5F0] bg-white/90'
-            : 'border-[#BCE3FA]/80 dark:border-[#0D1E35] bg-white/72 dark:bg-[#070E1A]/60'
+          isAzulTheme
+            ? 'border-[#BCE3FA] bg-white/75'
+            : 'border-[#DCE5F0] bg-white/90'
         }`}
       >
         {/* Brand Header & Multi-Empresa Switcher */}
-        <div ref={empresaMenuRef} className="px-4 py-4 border-b border-slate-200 dark:border-[#0D1E35] relative">
+        <div ref={empresaMenuRef} className={`px-4 py-4 border-b relative ${isAzulTheme ? 'border-[#BCE3FA]/80' : 'border-[#DCE5F0]'}`}>
           <div className="px-1 font-display text-xl font-extrabold tracking-tight whitespace-nowrap">
-            <span className={isPosActive ? 'text-[#073568]' : 'text-slate-900 dark:text-white'}>YA&apos;BI </span>
-            <span className={isPosActive ? 'text-[#1266C5]' : 'text-sky-600 dark:text-[#00C8FF]'}>STORE</span>
+            <span className="text-[#073568]">YA&apos;BI </span>
+            <span className="text-[#1266C5]">STORE</span>
           </div>
 
           <button
@@ -3551,10 +3533,12 @@ export default function App() {
         <header
           className={`sticky top-0 z-30 h-14 px-4 sm:px-6 border-b backdrop-blur-md flex items-center justify-between gap-3 ${
             isPosActive
-              ? storeTheme === 'azul'
+              ? isAzulTheme
                 ? 'border-b-2 border-[#1266C5] bg-white/88 text-[#073568] shadow-[0_6px_18px_-12px_rgba(7,53,104,0.28)]'
                 : 'border-[#DCE5F0] bg-white/95 text-[#073568]'
-              : 'border-[#BCE3FA]/80 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/65'
+              : isAzulTheme
+              ? 'border-[#BCE3FA] bg-white/80 text-[#073568]'
+              : 'border-[#DCE5F0] bg-white/95 text-[#073568]'
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -3563,17 +3547,17 @@ export default function App() {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Abrir menú de módulos"
-                className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                className="lg:hidden min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 bg-white/85 flex items-center justify-center text-[#073568]"
               >
                 <Menu className="w-4 h-4" />
               </button>
             )}
             <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} font-display text-base font-extrabold tracking-tight whitespace-nowrap shrink-0`}>
-              <span className={isPosActive ? 'text-[#073568]' : 'text-slate-900 dark:text-white'}>YA&apos;BI </span>
-              <span className={isPosActive ? 'text-[#1266C5]' : 'text-sky-600 dark:text-[#00C8FF]'}>STORE</span>
+              <span className="text-[#073568]">YA&apos;BI </span>
+              <span className="text-[#1266C5]">STORE</span>
             </span>
-            <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} text-slate-300 dark:text-slate-700`}>/</span>
-            <h1 className={`text-sm sm:text-base font-bold truncate ${isPosActive ? 'text-[#073568]' : 'text-slate-900 dark:text-white'}`}>
+            <span className={`${isPublicCustomerView ? '' : 'lg:hidden'} text-slate-300`}>/</span>
+            <h1 className="text-sm sm:text-base font-bold truncate text-[#073568]">
               {isPublicCustomerView ? empresa.nombre : activeTitle}
             </h1>
             {!isPublicCustomerView && (
@@ -3817,35 +3801,46 @@ export default function App() {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() =>
-                isYabiDualThemeActive ? handleToggleStoreTheme() : setDarkMode((d) => !d)
-              }
-              aria-label={
-                isYabiDualThemeActive
-                  ? storeTheme === 'azul'
-                    ? 'Cambiar a tema Gris Claro'
-                    : 'Cambiar a tema Azul Moderno'
-                  : darkMode
-                  ? 'Cambiar a modo claro'
-                  : 'Cambiar a modo oscuro'
-              }
-              title={
-                isYabiDualThemeActive
-                  ? storeTheme === 'azul'
-                    ? 'Tema activo: Azul Moderno · Cambiar a Gris Claro'
-                    : 'Tema activo: Gris Claro · Cambiar a Azul Moderno'
-                  : undefined
-              }
-              className="min-h-[36px] min-w-[36px] rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/50 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-[#1266C5] transition-colors"
+            <div
+              role="group"
+              aria-label="Selector de tema global de la aplicación"
+              className={`inline-flex items-center p-0.5 rounded-lg border shrink-0 ${
+                isAzulTheme
+                  ? 'bg-[#EAF7FF]/90 border-[#BCE3FA]'
+                  : 'bg-[#F3F7FC] border-[#DCE5F0]'
+              }`}
             >
-              {(isYabiDualThemeActive ? storeTheme === 'azul' : darkMode) ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setStoreTheme('azul')}
+                aria-pressed={isAzulTheme}
+                aria-label="Tema Azul Celeste"
+                title="Tema Azul Celeste en toda la app"
+                className={`h-7 px-2 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                  isAzulTheme
+                    ? 'bg-[#1266C5] text-white shadow-sm'
+                    : 'text-[#556E8A] hover:text-[#073568]'
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-[#8DD8FF] border border-white/70 shrink-0" />
+                <span className="hidden xl:inline">Azul</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStoreTheme('gris')}
+                aria-pressed={!isAzulTheme}
+                aria-label="Tema Gris Claro"
+                title="Tema Gris Claro en toda la app"
+                className={`h-7 px-2 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                  !isAzulTheme
+                    ? 'bg-white text-[#073568] border border-[#DCE5F0] shadow-sm'
+                    : 'text-[#556E8A] hover:text-[#073568]'
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-[#DCE5F0] border border-slate-400/50 shrink-0" />
+                <span className="hidden xl:inline">Gris Claro</span>
+              </button>
+            </div>
 
             {!isPublicCustomerView && activeTab === 'storefront' && (
               <button
@@ -4115,8 +4110,8 @@ export default function App() {
               )}
               {activeTab === 'config' && (
                 <MobileNativeHubView
-                  darkMode={darkMode}
-                  onToggleDarkMode={() => setDarkMode((d) => !d)}
+                  darkMode={isAzulTheme}
+                  onToggleDarkMode={handleToggleStoreTheme}
                   empresa={empresa}
                   empresas={empresas}
                   userProfile={userProfile}
@@ -4273,10 +4268,10 @@ export default function App() {
       {/* Mobile Fixed Bottom Tab Bar (5 tabs, <= 64px) */}
       {!isPublicCustomerView && (
       <nav
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t pb-safe ${
-          isPosActive
-            ? 'bg-white/95 backdrop-blur-md border-[#DCE5F0]'
-            : 'bg-white/80 dark:bg-[#070E1A]/75 border-slate-200/80 dark:border-[#0D1E35]'
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t pb-safe backdrop-blur-md ${
+          isAzulTheme
+            ? 'bg-white/88 border-[#BCE3FA]'
+            : 'bg-white/95 border-[#DCE5F0]'
         }`}
         aria-label="Navegación móvil"
       >
@@ -4294,13 +4289,7 @@ export default function App() {
                   setActiveTab(item.id);
                 }}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-                  active
-                    ? isPosActive
-                      ? 'text-[#1266C5]'
-                      : 'text-sky-600 dark:text-[#00C8FF]'
-                    : isPosActive
-                    ? 'text-[#556E8A]'
-                    : 'text-slate-500 dark:text-slate-400'
+                  active ? 'text-[#1266C5]' : 'text-[#556E8A]'
                 }`}
               >
                 <Icon className="w-5 h-5" />

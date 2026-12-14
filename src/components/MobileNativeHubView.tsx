@@ -1566,48 +1566,48 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
         >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
-              {darkMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${darkMode ? 'bg-[#8DD8FF]/25 text-[#1266C5]' : 'bg-slate-200/70 text-[#073568]'}`}>
+              <Sun className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-slate-900">
                   Tema de interfaz e Instalación PWA (PC y Móvil)
                 </h3>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200/70 dark:bg-[#0D1E35] text-slate-600 dark:text-slate-300">
-                  {darkMode ? 'Modo oscuro' : 'Modo claro'}
+                <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${darkMode ? 'bg-[#D8F1FF] text-[#073568]' : 'bg-slate-200/70 text-slate-700'}`}>
+                  {darkMode ? 'Tema Azul Celeste' : 'Tema Gris Claro'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Cambia entre modo claro/oscuro o instala YA’BI Store como app en este dispositivo.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Alterna entre Azul Celeste y Gris Claro para toda la aplicación o instala YA’BI Store como app en este dispositivo.
               </p>
             </div>
           </div>
           <ChevronDown
             className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-              openSections.apariencia ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+              openSections.apariencia ? 'rotate-180 text-[#1266C5]' : ''
             }`}
           />
         </button>
 
         {openSections.apariencia && (
-          <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-4 flex flex-col justify-between gap-3">
+          <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Tema del Panel Administrativo (PC y Móvil)
+                <h4 className="text-sm font-semibold text-slate-900">
+                  Tema Global de YA’BI Store (PC y Móvil)
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Cambia entre modo claro para exteriores y modo oscuro para caja nocturna. La tienda online cuenta con su propio selector Azul Moderno / Gris Claro.
+                <p className="text-xs text-slate-500">
+                  El tema seleccionado (Azul Celeste o Gris Claro) se aplica de forma uniforme a la tienda online, POS y todos los módulos del panel.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onToggleDarkMode}
-                className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-sm font-medium text-slate-800 dark:text-slate-100 flex items-center justify-center gap-2.5"
+                className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:border-[#1266C5] text-sm font-medium text-[#073568] flex items-center justify-center gap-2.5 transition-colors"
               >
-                {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-600" />}
-                {darkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+                <span className={`w-3 h-3 rounded-full border ${darkMode ? 'bg-[#DCE5F0] border-slate-400/50' : 'bg-[#8DD8FF] border-[#1266C5]/40'}`} />
+                {darkMode ? 'Cambiar a Tema Gris Claro' : 'Cambiar a Tema Azul Celeste'}
               </button>
             </div>
 
