@@ -85,7 +85,10 @@ function isEmpresaSubscriptionActiveRow(empRow) {
 }
 
 function normalizeOriginValue(raw) {
-  const clean = String(raw || '').trim();
+  const clean = String(raw || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
   if (!clean || clean === '*') return '';
   try {
     const parsed = new URL(clean);
@@ -105,6 +108,9 @@ const allowedOrigins = (
   .map(normalizeOriginValue)
   .filter(Boolean);
 
+const ALLOWED_CORS_METHODS = ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'];
+const ALLOWED_CORS_HEADERS = ['Content-Type', 'Authorization', 'X-Idempotency-Key'];
+
 app.use(
   cors({
     origin(origin, callback) {
@@ -117,10 +123,15 @@ app.use(
         callback(null, true);
         return;
       }
-      callback(new Error('Origen no permitido por CORS'));
+      const corsErr = new Error('Origen no permitido por CORS');
+      corsErr.status = 403;
+      corsErr.code = 'CORS_ORIGIN_FORBIDDEN';
+      callback(corsErr);
     },
-    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ALLOWED_CORS_METHODS,
+    allowedHeaders: ALLOWED_CORS_HEADERS,
+    optionsSuccessStatus: 204,
+    maxAge: 86400,
   })
 );
 app.use(express.json({limit: '1mb'}));
@@ -1805,8 +1816,16 @@ app.use('/api', (_req, res) => {
 });
 
 app.use((err, _req, res, _next) => {
-  const status = /CORS/i.test(err?.message || '') ? 403 : 500;
-  res.status(status).json({error: err?.message || 'Error interno del servidor'});
+  const isCors = err?.code === 'CORS_ORIGIN_FORBIDDEN' || /CORS/i.test(err?.message || '');
+  const status = isCors
+    ? 403
+    : Number.isInteger(err?.status) && err.status >= 400 && err.status < 500
+    ? err.status
+    : 500;
+  res.status(status).json({
+    error: isCors ? 'Origen no permitido por CORS' : err?.message || 'Error interno del servidor',
+    ...(isCors ? {code: 'CORS_ORIGIN_FORBIDDEN'} : {}),
+  });
 });
 
 app.listen(port, '0.0.0.0', () => {

@@ -65,6 +65,85 @@ if (aiClient) {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+
+function normalizeCorsOrigin(raw: string | undefined): string {
+  const clean = String(raw || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+  if (!clean || clean === '*') return '';
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+  } catch {
+    // Ignore non-URL strings
+  }
+  return clean.replace(/\/+$/, '');
+}
+
+const configuredCorsOrigins = new Set<string>(
+  (
+    process.env.ALLOWED_ORIGIN ||
+    (!isProd ? 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173' : '')
+  )
+    .split(',')
+    .map((item) => normalizeCorsOrigin(item))
+    .filter(Boolean)
+);
+const normalizedAppOrigin = normalizeCorsOrigin(process.env.APP_URL);
+if (normalizedAppOrigin) {
+  configuredCorsOrigins.add(normalizedAppOrigin);
+}
+
+const ALLOWED_CORS_METHODS = 'GET, POST, PATCH, PUT, DELETE, OPTIONS';
+const ALLOWED_CORS_HEADERS = 'Content-Type, Authorization, X-Idempotency-Key';
+
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  res.vary('Origin');
+  const rawOrigin = req.headers.origin;
+  if (!rawOrigin) {
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', ALLOWED_CORS_METHODS);
+      res.setHeader('Access-Control-Allow-Headers', ALLOWED_CORS_HEADERS);
+      res.status(204).end();
+      return;
+    }
+    next();
+    return;
+  }
+
+  const normalizedOrigin = normalizeCorsOrigin(rawOrigin);
+  const requestHost = req.get('host');
+  const sameOrigin = requestHost
+    ? normalizeCorsOrigin(`${req.protocol}://${requestHost}`)
+    : '';
+  const isAllowed =
+    Boolean(normalizedOrigin) &&
+    (configuredCorsOrigins.has(normalizedOrigin) ||
+      (Boolean(sameOrigin) && normalizedOrigin === sameOrigin));
+
+  if (!isAllowed) {
+    res.status(403).json({
+      error: 'Origen no permitido por CORS',
+      code: 'CORS_ORIGIN_FORBIDDEN',
+    });
+    return;
+  }
+
+  res.setHeader('Access-Control-Allow-Origin', normalizedOrigin);
+  res.setHeader('Access-Control-Allow-Methods', ALLOWED_CORS_METHODS);
+  res.setHeader('Access-Control-Allow-Headers', ALLOWED_CORS_HEADERS);
+  res.setHeader('Access-Control-Max-Age', '86400');
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 app.use(express.json({limit: '512kb'}));
 
 const AI_RATE_BUCKETS = new Map<string, number[]>();
@@ -1942,8 +2021,23 @@ app.use('/api', (_req: Request, res: Response) => {
 
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
   if (req.path.startsWith('/api')) {
-    const msg = err instanceof Error ? err.message : 'Error interno del servidor API';
-    res.status(500).json({error: msg});
+    const errObj = err as {status?: number; statusCode?: number; code?: string; message?: string};
+    const isCors = errObj?.code === 'CORS_ORIGIN_FORBIDDEN' || /CORS/i.test(errObj?.message || '');
+    const rawStatus = Number(errObj?.statusCode || errObj?.status || 0);
+    const status = isCors
+      ? 403
+      : Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus < 500
+      ? rawStatus
+      : 500;
+    const msg = isCors
+      ? 'Origen no permitido por CORS'
+      : err instanceof Error
+      ? err.message
+      : 'Error interno del servidor API';
+    res.status(status).json({
+      error: msg,
+      ...(isCors ? {code: 'CORS_ORIGIN_FORBIDDEN'} : {}),
+    });
     return;
   }
   next(err);
