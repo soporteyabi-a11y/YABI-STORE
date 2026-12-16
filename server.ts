@@ -884,30 +884,33 @@ async function hydrateStorefrontContextFromSupabase(
           headers: {...headers, 'Content-Type': 'application/json'},
           body: JSON.stringify({p_empresa_id: targetEmpId}),
         }).then(async (resp) => {
-          if (resp.ok) {
-            const rpcRow = (await resp.json()) as Record<string, unknown> | null;
-            return {ok: true as const, row: rpcRow && typeof rpcRow === 'object' ? rpcRow : null};
-          }
-          const legacyResp = await fetch(
-            `${sbEnv.cleanUrl}/rest/v1/empresas?id=eq.${encodeURIComponent(
-              targetEmpId
-            )}&select=id,nombre,ciudad,whatsapp,nequi_numero,llave_breb,banco_info,pago_contra_entrega,shipping_config,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at&limit=1`,
-            {headers}
-          );
-          if (!legacyResp.ok) return {ok: false as const, row: null};
-          const rows = (await legacyResp.json()) as Array<Record<string, unknown>>;
-          return {ok: true as const, row: Array.isArray(rows) ? rows[0] || null : null};
+          if (!resp.ok) return {ok: false as const, row: null};
+          const rpcRow = (await resp.json()) as Record<string, unknown> | null;
+          return {ok: true as const, row: rpcRow && typeof rpcRow === 'object' ? rpcRow : null};
         });
 
-    const [empResult, prodResp] = await Promise.all([
-      empPromise,
-      fetch(
-        `${sbEnv.cleanUrl}/rest/v1/productos?empresa_id=eq.${encodeURIComponent(
-          targetEmpId
-        )}&estado=eq.Activo&select=id,nombre,cat,precio,stock,descripcion&limit=60`,
-        {headers}
-      ),
-    ]);
+    const prodPromise = sbEnv.serviceKey
+      ? fetch(
+          `${sbEnv.cleanUrl}/rest/v1/productos?empresa_id=eq.${encodeURIComponent(
+            targetEmpId
+          )}&estado=eq.Activo&select=id,nombre,cat,precio,stock,descripcion&limit=60`,
+          {headers}
+        )
+      : fetch(`${sbEnv.cleanUrl}/rest/v1/rpc/get_public_storefront_productos`, {
+          method: 'POST',
+          headers: {...headers, 'Content-Type': 'application/json'},
+          body: JSON.stringify({p_empresa_id: targetEmpId}),
+        }).then(async (resp) => {
+          if (resp.ok || resp.status !== 404) return resp;
+          return fetch(
+            `${sbEnv.cleanUrl}/rest/v1/productos?empresa_id=eq.${encodeURIComponent(
+              targetEmpId
+            )}&estado=eq.Activo&select=id,nombre,cat,precio,stock,descripcion&limit=60`,
+            {headers}
+          );
+        });
+
+    const [empResult, prodResp] = await Promise.all([empPromise, prodPromise]);
 
     if (!empResult.ok) {
       return {
@@ -998,7 +1001,7 @@ async function hydrateStorefrontContextFromSupabase(
             ? shipCfg.acumularCuponYEnvioGratis
             : false,
         productos: Array.isArray(prodRows)
-          ? prodRows.map((p) => ({
+          ? prodRows.slice(0, 60).map((p) => ({
               id: String(p.id || ''),
               nombre: String(p.nombre || ''),
               cat: String(p.cat || 'General'),

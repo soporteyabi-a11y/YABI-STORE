@@ -658,8 +658,12 @@ BEGIN
   END IF;
 
   v_safe_shipping := CASE
-    WHEN v_emp.shipping_config IS NOT NULL
-      THEN v_emp.shipping_config - 'gastosOperativos'
+    WHEN v_emp.shipping_config IS NOT NULL THEN
+      CASE
+        WHEN COALESCE((v_emp.shipping_config->>'cuponActivo')::boolean, false) IS TRUE
+          THEN v_emp.shipping_config - 'gastosOperativos'
+        ELSE v_emp.shipping_config - 'gastosOperativos' - 'cuponCodigo' - 'cuponPorcentaje' - 'cuponMinimo'
+      END
     ELSE NULL
   END;
 
@@ -688,7 +692,63 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.get_public_storefront_empresa(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_public_storefront_empresa(TEXT) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_public_storefront_productos(p_empresa_id TEXT)
+RETURNS TABLE (
+  id TEXT,
+  empresa_id TEXT,
+  nombre TEXT,
+  sku TEXT,
+  cat TEXT,
+  precio NUMERIC,
+  stock INTEGER,
+  img TEXT,
+  imgs JSONB,
+  estado TEXT,
+  descripcion TEXT,
+  destacado BOOLEAN
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_clean_emp TEXT := NULLIF(trim(COALESCE(p_empresa_id, '')), '');
+BEGIN
+  IF v_clean_emp IS NULL OR v_clean_emp !~ '^[A-Za-z0-9_-]{2,32}$' THEN
+    RETURN;
+  END IF;
+
+  IF NOT public.is_company_subscription_active(v_clean_emp) THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    p.id,
+    p.empresa_id,
+    p.nombre,
+    p.sku,
+    p.cat,
+    p.precio,
+    p.stock,
+    p.img,
+    COALESCE(p.imgs, '[]'::jsonb) AS imgs,
+    p.estado,
+    p.descripcion,
+    COALESCE(p.destacado, false) AS destacado
+  FROM public.productos p
+  WHERE p.empresa_id = v_clean_emp
+    AND p.estado = 'Activo'
+  ORDER BY COALESCE(p.destacado, false) DESC, p.nombre ASC;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_public_storefront_productos(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_storefront_productos(TEXT) TO anon, authenticated;
 
 -- ============================================================================
 -- Funciones Atómicas (equivalentes a Firestore writeBatch)
@@ -1957,7 +2017,8 @@ GRANT EXECUTE ON FUNCTION public.verificar_cupon_primera_compra_yabi(TEXT, TEXT,
 -- ============================================================================
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
-GRANT SELECT ON public.empresas, public.productos, public.banners TO anon, authenticated;
+REVOKE ALL ON public.empresas, public.productos FROM anon;
+GRANT SELECT ON public.banners TO anon, authenticated;
 GRANT INSERT ON public.soporte TO anon;
 GRANT SELECT, INSERT ON public.resenas TO anon, authenticated;
 GRANT ALL ON public.empresas, public.usuarios, public.productos, public.clientes, public.proveedores, public.compras, public.banners, public.ventas, public.soporte, public.resenas TO authenticated;
@@ -2010,13 +2071,23 @@ CREATE POLICY "Acceso empresa autenticada" ON public.empresas
     OR (auth.uid() IS NOT NULL AND id = public.current_user_empresa_id())
   );
 
+-- Lectura directa de productos restringida a usuarios autenticados de su empresa o superadmin
+-- (El Storefront público consume public.get_public_storefront_productos(p_empresa_id) sin costo, proveedor ni min_stock)
 DROP POLICY IF EXISTS "Catalogo publico productos" ON public.productos;
-CREATE POLICY "Catalogo publico productos" ON public.productos
-  FOR SELECT USING (estado = 'Activo' OR empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+DROP POLICY IF EXISTS "Lectura productos empresa" ON public.productos;
+CREATE POLICY "Lectura productos empresa" ON public.productos
+  FOR SELECT USING (
+    public.is_superadmin()
+    OR (auth.uid() IS NOT NULL AND empresa_id = public.current_user_empresa_id())
+  );
 
 DROP POLICY IF EXISTS "Catalogo publico banners" ON public.banners;
 CREATE POLICY "Catalogo publico banners" ON public.banners
-  FOR SELECT USING (estado = 'Activo' OR empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+  FOR SELECT USING (
+    public.is_superadmin()
+    OR (auth.uid() IS NOT NULL AND empresa_id = public.current_user_empresa_id())
+    OR (estado = 'Activo' AND public.is_company_subscription_active(empresa_id))
+  );
 
 -- Políticas por empresa autenticada y por rol
 DROP POLICY IF EXISTS "Acceso empresa propia" ON public.empresas;

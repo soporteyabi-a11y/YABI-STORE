@@ -780,9 +780,9 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
   hasCloudReviews: boolean;
 }> {
   const sb = getClient();
-  const [rpcEmpRes, prodRes, banRes, revRes] = await Promise.all([
+  const [rpcEmpRes, rpcProdRes, banRes, revRes] = await Promise.all([
     sb.rpc('get_public_storefront_empresa', {p_empresa_id: empresaId}),
-    sb.from('productos').select('*').eq('empresa_id', empresaId).neq('estado', 'Inactivo'),
+    sb.rpc('get_public_storefront_productos', {p_empresa_id: empresaId}),
     sb.from('banners').select('*').eq('empresa_id', empresaId).eq('estado', 'Activo'),
     sb
       .from('resenas')
@@ -792,27 +792,13 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
       .order('fecha', {ascending: false}),
   ]);
 
-  let rawEmpRow: Record<string, unknown> | null = null;
-  if (!rpcEmpRes.error) {
-    rawEmpRow =
-      rpcEmpRes.data && typeof rpcEmpRes.data === 'object'
-        ? (rpcEmpRes.data as Record<string, unknown>)
-        : null;
-  } else {
-    const missingRpc = /get_public_storefront_empresa|could not find the function|schema cache/i.test(
-      rpcEmpRes.error.message || ''
-    );
-    if (!missingRpc) throw rpcEmpRes.error;
-    const legacyEmpRes = await sb
-      .from('empresas')
-      .select(
-        'id,nombre,nit,direccion,ciudad,telefono,whatsapp,instagram,facebook,wompi_public_key,wompi_link,nequi_numero,llave_breb,banco_info,pago_contra_entrega,shipping_config,iva,color,activa,suscripcion_estado,prueba_fin,pagado_hasta,created_at'
-      )
-      .eq('id', empresaId)
-      .maybeSingle();
-    if (legacyEmpRes.error) throw legacyEmpRes.error;
-    rawEmpRow = legacyEmpRes.data as Record<string, unknown> | null;
+  if (rpcEmpRes.error) {
+    throw rpcEmpRes.error;
   }
+  const rawEmpRow: Record<string, unknown> | null =
+    rpcEmpRes.data && typeof rpcEmpRes.data === 'object'
+      ? (rpcEmpRes.data as Record<string, unknown>)
+      : null;
 
   let loadedEmpresa = rawEmpRow ? mapEmpresa(rawEmpRow) : null;
   if (loadedEmpresa?.shippingConfig?.gastosOperativos) {
@@ -836,12 +822,39 @@ export async function loadPublicStorefrontSupabase(empresaId: string): Promise<{
       hasCloudReviews: false,
     };
   }
+
+  let prodRows: Record<string, unknown>[] | null = null;
+  let hasCloudProducts = false;
+  if (!rpcProdRes.error) {
+    prodRows = Array.isArray(rpcProdRes.data)
+      ? (rpcProdRes.data as Record<string, unknown>[])
+      : [];
+    hasCloudProducts = true;
+  } else {
+    const missingProdRpc =
+      /get_public_storefront_productos|could not find the function|schema cache|42883|PGRST202/i.test(
+        `${rpcProdRes.error.code || ''} ${rpcProdRes.error.message || ''}`
+      );
+    if (missingProdRpc) {
+      // Transición segura pre-SQL: proyección explícita sin costo, proveedor, min_stock ni updated_at
+      const legacyProdRes = await sb
+        .from('productos')
+        .select('id,empresa_id,nombre,sku,cat,precio,stock,img,imgs,estado,descripcion,destacado')
+        .eq('empresa_id', empresaId)
+        .eq('estado', 'Activo');
+      if (!legacyProdRes.error) {
+        prodRows = (legacyProdRes.data || []) as Record<string, unknown>[];
+        hasCloudProducts = true;
+      }
+    }
+  }
+
   return {
     empresa: loadedEmpresa,
-    products: !prodRes.error && prodRes.data ? prodRes.data.map((r) => mapProduct(r as Record<string, unknown>)) : [],
+    products: prodRows ? prodRows.map((r) => mapProduct(r)) : [],
     banners: !banRes.error && banRes.data ? banRes.data.map((r) => mapBanner(r as Record<string, unknown>)) : [],
     reviews: !revRes.error && revRes.data ? revRes.data.map((r) => mapReview(r as Record<string, unknown>)) : [],
-    hasCloudProducts: !prodRes.error,
+    hasCloudProducts,
     hasCloudBanners: !banRes.error,
     hasCloudReviews: !revRes.error,
   };
