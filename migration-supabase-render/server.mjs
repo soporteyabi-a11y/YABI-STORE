@@ -41,6 +41,16 @@ app.disable('x-powered-by');
 app.set('trust proxy', 1);
 const port = Number(process.env.PORT) || 4000;
 
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  next();
+});
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMPRESA_ID_REGEX = /^[A-Za-z0-9_-]{2,32}$/;
+
 const RATE_BUCKETS = new Map();
 function checkSlidingRateLimit(key, maxRequests, windowMs) {
   const now = Date.now();
@@ -153,6 +163,30 @@ if (hasValidSupabaseUrl && serviceRoleKey) {
   }
 }
 
+async function checkSharedRateLimit(bucketKey, maxRequests, windowSeconds) {
+  const windowMs = windowSeconds * 1000;
+  if (!supabaseAdmin) {
+    return checkSlidingRateLimit(bucketKey, maxRequests, windowMs);
+  }
+  try {
+    const rpcPromise = supabaseAdmin.rpc('check_rate_limit_yabi', {
+      p_bucket_key: String(bucketKey || '').slice(0, 180),
+      p_max_requests: maxRequests,
+      p_window_seconds: windowSeconds,
+    });
+    const timeoutPromise = new Promise((resolve) =>
+      setTimeout(() => resolve({data: null, error: {message: 'rate_limit_timeout'}}), 1200)
+    );
+    const {data, error} = await Promise.race([rpcPromise, timeoutPromise]);
+    if (!error && typeof data === 'boolean') {
+      return data;
+    }
+  } catch {
+    // Fallback al bucket en memoria si el RPC falla o tarda
+  }
+  return checkSlidingRateLimit(bucketKey, maxRequests, windowMs);
+}
+
 async function requireAdminUser(req, res, next) {
   if (!supabaseAdmin) {
     return res.status(503).json({
@@ -229,10 +263,35 @@ app.post('/api/employees', requireAdminUser, async (req, res) => {
     }
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = nombre.trim();
+    const requestedEmpresa = typeof empresaId === 'string' ? empresaId.trim() : '';
+    if (req.yabiUser.rol === 'superadmin' && requestedEmpresa && !EMPRESA_ID_REGEX.test(requestedEmpresa)) {
+      return res.status(400).json({error: 'Identificador de empresa inválido'});
+    }
     const targetEmpresa =
-      req.yabiUser.rol === 'superadmin' && typeof empresaId === 'string' && empresaId.trim()
-        ? empresaId.trim()
+      req.yabiUser.rol === 'superadmin' && requestedEmpresa
+        ? requestedEmpresa
         : req.yabiUser.empresa_id;
+    if (!EMPRESA_ID_REGEX.test(String(targetEmpresa || ''))) {
+      return res.status(400).json({error: 'Empresa destino inválida'});
+    }
+
+    if (req.yabiUser.rol !== 'superadmin') {
+      const subCheck = await checkEmpresaSubscriptionRender(targetEmpresa);
+      if (!subCheck.ok) {
+        return res.status(subCheck.status).json({error: subCheck.error});
+      }
+    }
+
+    const rateOk = await checkSharedRateLimit(
+      `emp_write:${targetEmpresa}:${req.yabiUser.uid}`,
+      20,
+      300
+    );
+    if (!rateOk) {
+      return res.status(429).json({
+        error: 'Demasiados cambios de equipo en poco tiempo. Espera unos minutos e intenta de nuevo.',
+      });
+    }
 
     const {data: existingProfile} = await supabaseAdmin
       .from('usuarios')
@@ -256,6 +315,13 @@ app.post('/api/employees', requireAdminUser, async (req, res) => {
     if (created?.user?.id) {
       targetUid = created.user.id;
     } else if (createErr && /already|exists|registered/i.test(createErr.message || '')) {
+      // Solo superadmin puede re-vincular una cuenta huérfana preexistente en Auth para evitar toma de cuenta entre empresas
+      if (req.yabiUser.rol !== 'superadmin') {
+        return res.status(409).json({
+          error:
+            'Ese correo ya está registrado en el sistema de autenticación. Usa otro correo para crear este empleado.',
+        });
+      }
       let page = 1;
       while (!targetUid && page <= 10) {
         const {data: listData, error: listErr} = await supabaseAdmin.auth.admin.listUsers({
@@ -312,8 +378,8 @@ app.post('/api/employees', requireAdminUser, async (req, res) => {
 app.patch('/api/employees/:uid', requireAdminUser, async (req, res) => {
   try {
     const targetUid = String(req.params.uid || '').trim();
-    if (!targetUid) {
-      return res.status(400).json({error: 'UID requerido'});
+    if (!UUID_REGEX.test(targetUid)) {
+      return res.status(400).json({error: 'UID de empleado inválido'});
     }
     const {nombre, email, rol, password} = req.body || {};
     if (typeof nombre !== 'string' || !nombre.trim() || typeof email !== 'string' || !email.includes('@')) {
@@ -336,6 +402,23 @@ app.patch('/api/employees/:uid', requireAdminUser, async (req, res) => {
     }
     if (targetProfile.rol === 'superadmin' && targetUid !== req.yabiUser.uid) {
       return res.status(403).json({error: 'No puedes editar la cuenta del propietario principal'});
+    }
+    if (req.yabiUser.rol !== 'superadmin') {
+      const subCheck = await checkEmpresaSubscriptionRender(targetProfile.empresa_id);
+      if (!subCheck.ok) {
+        return res.status(subCheck.status).json({error: subCheck.error});
+      }
+    }
+
+    const rateOk = await checkSharedRateLimit(
+      `emp_write:${targetProfile.empresa_id}:${req.yabiUser.uid}`,
+      20,
+      300
+    );
+    if (!rateOk) {
+      return res.status(429).json({
+        error: 'Demasiados cambios de equipo en poco tiempo. Espera unos minutos e intenta de nuevo.',
+      });
     }
 
     const validRoles = ['admin', 'vendedor', 'bodega'];
@@ -394,22 +477,44 @@ app.patch('/api/employees/:uid', requireAdminUser, async (req, res) => {
 app.delete('/api/employees/:uid', requireAdminUser, async (req, res) => {
   try {
     const targetUid = String(req.params.uid || '').trim();
-    if (!targetUid) {
-      return res.status(400).json({error: 'UID requerido'});
+    if (!UUID_REGEX.test(targetUid)) {
+      return res.status(400).json({error: 'UID de empleado inválido'});
     }
     if (targetUid === req.yabiUser.uid) {
       return res.status(400).json({error: 'No puedes eliminar tu propia cuenta'});
     }
 
+    const {data: targetProfile} = await supabaseAdmin
+      .from('usuarios')
+      .select('uid, empresa_id, rol')
+      .eq('uid', targetUid)
+      .maybeSingle();
+
+    if (!targetProfile) {
+      return res.status(404).json({error: 'Empleado no encontrado'});
+    }
+    if (targetProfile.rol === 'superadmin') {
+      return res.status(403).json({error: 'No se puede eliminar la cuenta del propietario principal'});
+    }
+    if (req.yabiUser.rol !== 'superadmin' && targetProfile.empresa_id !== req.yabiUser.empresa_id) {
+      return res.status(403).json({error: 'No autorizado para eliminar este empleado'});
+    }
     if (req.yabiUser.rol !== 'superadmin') {
-      const {data: targetProfile} = await supabaseAdmin
-        .from('usuarios')
-        .select('empresa_id')
-        .eq('uid', targetUid)
-        .single();
-      if (!targetProfile || targetProfile.empresa_id !== req.yabiUser.empresa_id) {
-        return res.status(403).json({error: 'No autorizado para eliminar este empleado'});
+      const subCheck = await checkEmpresaSubscriptionRender(targetProfile.empresa_id);
+      if (!subCheck.ok) {
+        return res.status(subCheck.status).json({error: subCheck.error});
       }
+    }
+
+    const rateOk = await checkSharedRateLimit(
+      `emp_write:${targetProfile.empresa_id}:${req.yabiUser.uid}`,
+      20,
+      300
+    );
+    if (!rateOk) {
+      return res.status(429).json({
+        error: 'Demasiados cambios de equipo en poco tiempo. Espera unos minutos e intenta de nuevo.',
+      });
     }
 
     const {error} = await supabaseAdmin.auth.admin.deleteUser(targetUid);
@@ -448,7 +553,8 @@ app.post('/api/emails/send', async (req, res) => {
   }
 
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-  if (!checkSlidingRateLimit(`email:${auth.uid || clientIp}`, 30, 5 * 60 * 1000)) {
+  const emailRateOk = await checkSharedRateLimit(`email:${auth.uid || clientIp}`, 30, 300);
+  if (!emailRateOk) {
     return res.status(429).json({error: 'Demasiados correos en poco tiempo. Espera unos minutos.'});
   }
 
@@ -993,7 +1099,12 @@ app.post('/api/ai-agent', async (req, res) => {
     }
 
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    if (!checkSlidingRateLimit(`ai_agent:${mode}:${clientIp}`, mode === 'storefront' ? 25 : 60, 5 * 60 * 1000)) {
+    const aiRateOk = await checkSharedRateLimit(
+      `ai_agent:${mode}:${clientIp}`,
+      mode === 'storefront' ? 25 : 60,
+      300
+    );
+    if (!aiRateOk) {
       return res.status(429).json({
         error: 'Demasiadas consultas en poco tiempo. Espera unos minutos antes de volver a intentar.',
       });
@@ -1046,7 +1157,7 @@ app.post('/api/ai-agent', async (req, res) => {
         });
       }
       ctx = cachedCtx;
-    } else if (effectiveEmpresaId && Object.keys(ctx).length > 0) {
+    } else if (mode !== 'storefront' && effectiveEmpresaId && Object.keys(ctx).length > 0) {
       const computedHash = incomingContextHash || hashPayload(ctx);
       storeTenantSnapshot(effectiveEmpresaId, `agent_${mode}_${computedHash}`, ctx);
     }
@@ -1058,7 +1169,7 @@ app.post('/api/ai-agent', async (req, res) => {
 
     if (mode === 'storefront') {
       if (supabaseAdmin) {
-        if (!/^[A-Za-z0-9_-]{2,32}$/.test(effectiveEmpresaId)) {
+        if (!EMPRESA_ID_REGEX.test(effectiveEmpresaId)) {
           return res.status(400).json({error: 'Se requiere un identificador de tienda válido.'});
         }
         const {data: empRow, error: empErr} = await supabaseAdmin
@@ -1082,6 +1193,7 @@ app.post('/api/ai-agent', async (req, res) => {
           return res.status(503).json({error: 'No se pudo consultar el catálogo de productos en este momento.'});
         }
         const shipCfg = empRow.shipping_config && typeof empRow.shipping_config === 'object' ? empRow.shipping_config : {};
+        const isCouponActive = typeof shipCfg.cuponActivo === 'boolean' ? shipCfg.cuponActivo : false;
         effectiveEmpresaId = String(empRow.id || effectiveEmpresaId);
         telemetryEmpresaId = effectiveEmpresaId;
         ctx = {
@@ -1125,16 +1237,16 @@ app.post('/api/ai-agent', async (req, res) => {
           tarifaMedia: sanitizeAiNum(shipCfg.tarifaMedia),
           tarifaLejana: sanitizeAiNum(shipCfg.tarifaLejana),
           tarifaEspecial: sanitizeAiNum(shipCfg.tarifaEspecial),
-          cuponActivo: typeof shipCfg.cuponActivo === 'boolean' ? shipCfg.cuponActivo : false,
-          cuponCodigo: typeof shipCfg.cuponCodigo === 'string' ? shipCfg.cuponCodigo : '',
-          cuponPorcentaje: sanitizeAiNum(shipCfg.cuponPorcentaje),
-          cuponMinimo: sanitizeAiNum(shipCfg.cuponMinimo),
+          cuponActivo: isCouponActive,
+          cuponCodigo: isCouponActive && typeof shipCfg.cuponCodigo === 'string' ? shipCfg.cuponCodigo : '',
+          cuponPorcentaje: isCouponActive ? sanitizeAiNum(shipCfg.cuponPorcentaje) : 0,
+          cuponMinimo: isCouponActive ? sanitizeAiNum(shipCfg.cuponMinimo) : 0,
           cuponSoloPrimeraCompra:
-            typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
+            isCouponActive && typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
               ? shipCfg.cuponSoloPrimeraCompra
-              : true,
+              : false,
           acumularCuponYEnvioGratis:
-            typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
+            isCouponActive && typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
               ? shipCfg.acumularCuponYEnvioGratis
               : false,
           productos: Array.isArray(prodRows)
@@ -1148,8 +1260,22 @@ app.post('/api/ai-agent', async (req, res) => {
               }))
             : [],
         };
+      } else {
+        const isCouponActive = ctx.cuponActivo === true;
+        ctx = {
+          ...ctx,
+          cuponActivo: isCouponActive,
+          cuponCodigo: isCouponActive && typeof ctx.cuponCodigo === 'string' ? ctx.cuponCodigo : '',
+          cuponPorcentaje: isCouponActive ? sanitizeAiNum(ctx.cuponPorcentaje) : 0,
+          cuponMinimo: isCouponActive ? sanitizeAiNum(ctx.cuponMinimo) : 0,
+          cuponSoloPrimeraCompra: isCouponActive ? Boolean(ctx.cuponSoloPrimeraCompra) : false,
+          acumularCuponYEnvioGratis: isCouponActive ? Boolean(ctx.acumularCuponYEnvioGratis) : false,
+        };
       }
       contextHash = contextHash || hashPayload(ctx);
+      if (effectiveEmpresaId) {
+        storeTenantSnapshot(effectiveEmpresaId, `agent_${mode}_${contextHash}`, ctx);
+      }
       const built = buildOptimizedStorefrontPrompt(ctx, message, history);
       systemInstruction = built.systemInstruction;
       validIds = built.validIds;

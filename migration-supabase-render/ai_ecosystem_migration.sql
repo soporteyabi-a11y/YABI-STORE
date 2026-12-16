@@ -106,6 +106,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_conv_empresa_fecha ON public.ai_conversations 
 CREATE OR REPLACE FUNCTION public.prevent_ai_audit_tampering()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   RAISE EXCEPTION 'Los registros de auditoría IA (ai_agent_logs) son estrictamente inmutables.';
@@ -154,17 +155,37 @@ CREATE POLICY "Lectura acciones pendientes IA empresa" ON public.ai_pending_acti
 
 DROP POLICY IF EXISTS "Proponer acciones IA empresa" ON public.ai_pending_actions;
 CREATE POLICY "Proponer acciones IA empresa" ON public.ai_pending_actions
-  FOR INSERT WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_subscription_active(empresa_id)
+      AND status = 'pendiente'
+      AND decided_by IS NULL
+      AND decided_at IS NULL
+      AND execution_result IS NULL
+    )
+  );
 
 DROP POLICY IF EXISTS "Aprobar acciones IA solo admin" ON public.ai_pending_actions;
 CREATE POLICY "Aprobar acciones IA solo admin" ON public.ai_pending_actions
   FOR UPDATE USING (
     public.is_superadmin()
-    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+      AND status = 'pendiente'
+    )
   )
   WITH CHECK (
     public.is_superadmin()
-    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+      AND status IN ('aprobada', 'rechazada', 'ejecutada')
+    )
   );
 
 DROP POLICY IF EXISTS "Lectura auditoria IA solo admin" ON public.ai_agent_logs;

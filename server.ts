@@ -66,6 +66,13 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+  next();
+});
+
 function normalizeCorsOrigin(raw: string | undefined): string {
   const clean = String(raw || '')
     .trim()
@@ -291,7 +298,7 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
         });
       }
       resolvedContext = cachedCtx;
-    } else if (effectiveEmpresaId && Object.keys(rawCtxObj).length > 0) {
+    } else if (mode !== 'storefront' && effectiveEmpresaId && Object.keys(rawCtxObj).length > 0) {
       const computedHash = incomingContextHash || hashPayload(rawCtxObj);
       storeTenantSnapshot(effectiveEmpresaId, `agent_${mode}_${computedHash}`, rawCtxObj);
     }
@@ -308,12 +315,36 @@ app.post('/api/ai-agent', async (req: Request, res: Response) => {
       if (!hydrated.ok) {
         return res.status(hydrated.status).json({error: hydrated.error});
       }
-      if (hydrated.context.empresaId) {
-        effectiveEmpresaId = hydrated.context.empresaId;
+      const isCouponActive = hydrated.context.cuponActivo === true;
+      const cleanStorefrontCtx: StorefrontContextPayload = {
+        ...hydrated.context,
+        cuponActivo: isCouponActive,
+        cuponCodigo:
+          isCouponActive && typeof hydrated.context.cuponCodigo === 'string'
+            ? hydrated.context.cuponCodigo
+            : '',
+        cuponPorcentaje: isCouponActive ? sanitizeNumber(hydrated.context.cuponPorcentaje) : 0,
+        cuponMinimo: isCouponActive ? sanitizeNumber(hydrated.context.cuponMinimo) : 0,
+        cuponSoloPrimeraCompra: isCouponActive
+          ? Boolean(hydrated.context.cuponSoloPrimeraCompra)
+          : false,
+        acumularCuponYEnvioGratis: isCouponActive
+          ? Boolean(hydrated.context.acumularCuponYEnvioGratis)
+          : false,
+      };
+      if (cleanStorefrontCtx.empresaId) {
+        effectiveEmpresaId = cleanStorefrontCtx.empresaId;
         telemetryEmpresaId = effectiveEmpresaId;
       }
-      contextHash = contextHash || hashPayload(hydrated.context);
-      const built = buildOptimizedStorefrontPrompt(hydrated.context, message, history);
+      contextHash = contextHash || hashPayload(cleanStorefrontCtx);
+      if (effectiveEmpresaId) {
+        storeTenantSnapshot(
+          effectiveEmpresaId,
+          `agent_${mode}_${contextHash}`,
+          cleanStorefrontCtx as unknown as Record<string, unknown>
+        );
+      }
+      const built = buildOptimizedStorefrontPrompt(cleanStorefrontCtx, message, history);
       systemInstruction = built.systemInstruction;
       validIds = built.validIds;
     } else {
@@ -989,15 +1020,19 @@ async function hydrateStorefrontContextFromSupabase(
         cuponActivo:
           typeof shipCfg.cuponActivo === 'boolean' ? shipCfg.cuponActivo : false,
         cuponCodigo:
-          typeof shipCfg.cuponCodigo === 'string' ? shipCfg.cuponCodigo : '',
-        cuponPorcentaje: sanitizeNumber(shipCfg.cuponPorcentaje),
-        cuponMinimo: sanitizeNumber(shipCfg.cuponMinimo),
+          shipCfg.cuponActivo === true && typeof shipCfg.cuponCodigo === 'string'
+            ? shipCfg.cuponCodigo
+            : '',
+        cuponPorcentaje:
+          shipCfg.cuponActivo === true ? sanitizeNumber(shipCfg.cuponPorcentaje) : 0,
+        cuponMinimo:
+          shipCfg.cuponActivo === true ? sanitizeNumber(shipCfg.cuponMinimo) : 0,
         cuponSoloPrimeraCompra:
-          typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
+          shipCfg.cuponActivo === true && typeof shipCfg.cuponSoloPrimeraCompra === 'boolean'
             ? shipCfg.cuponSoloPrimeraCompra
-            : true,
+            : false,
         acumularCuponYEnvioGratis:
-          typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
+          shipCfg.cuponActivo === true && typeof shipCfg.acumularCuponYEnvioGratis === 'boolean'
             ? shipCfg.acumularCuponYEnvioGratis
             : false,
         productos: Array.isArray(prodRows)

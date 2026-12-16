@@ -1174,6 +1174,25 @@ export async function commitSaleSupabase(
 
 export async function saveTicketSupabase(ticket: SupportTicket): Promise<void> {
   const sb = getClient();
+  const {data: sessionData} = await sb.auth.getSession();
+  const hasSession = Boolean(sessionData?.session?.user);
+
+  if (!hasSession) {
+    const {error} = await sb.from('soporte').insert({
+      id: ticket.id,
+      empresa_id: ticket.empresaId,
+      asunto: ticket.asunto,
+      mensaje: ticket.mensaje,
+      prioridad: ticket.prioridad,
+      estado: 'Abierto',
+      fecha: ticket.fecha,
+      creado_por: ticket.creadoPor || null,
+      respuesta: null,
+    });
+    if (error) throw error;
+    return;
+  }
+
   const {error} = await sb.from('soporte').upsert({
     id: ticket.id,
     empresa_id: ticket.empresaId,

@@ -761,7 +761,7 @@ CREATE OR REPLACE FUNCTION public.registrar_venta_pos(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid UUID := auth.uid();
@@ -923,9 +923,12 @@ BEGIN
       END IF;
     END IF;
   ELSE
-    -- Pedidos anónimos desde Tienda Online: validar empresa activa, suscripción, precios, stock y estado Pendiente
+    -- Pedidos anónimos desde Tienda Online: validar empresa activa, suscripción, precios, stock, topes y estado Pendiente
     IF v_origen <> 'Tienda Online' THEN
       RAISE EXCEPTION 'Autenticación requerida para ventas POS';
+    END IF;
+    IF v_venta_id !~ '^[A-Za-z0-9_-]{3,80}$' THEN
+      RAISE EXCEPTION 'Identificador de pedido inválido';
     END IF;
     IF v_empresa_activa IS NOT TRUE OR NOT public.is_company_subscription_active(v_empresa_id) THEN
       RAISE EXCEPTION 'Tienda no disponible para compras en línea';
@@ -936,18 +939,42 @@ BEGIN
     IF jsonb_typeof(v_items) <> 'array' OR jsonb_array_length(v_items) = 0 THEN
       RAISE EXCEPTION 'El carrito debe contener al menos un producto válido';
     END IF;
+    IF jsonb_array_length(v_items) > 25 THEN
+      RAISE EXCEPTION 'Límite máximo de 25 líneas de producto por pedido en línea';
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(v_items) AS elem
+      WHERE NULLIF(trim(COALESCE(elem->>'productoId', '')), '') IS NULL
+         OR COALESCE(elem->>'qty', '') !~ '^\d+$'
+         OR COALESCE((elem->>'qty')::integer, 0) < 1
+    ) THEN
+      RAISE EXCEPTION 'Producto o cantidad inválida en el pedido';
+    END IF;
 
     v_estado := 'Pendiente';
     v_descuento := 0;
     v_first_prod_id := NULL;
     v_first_prod_nombre := NULL;
 
-    FOR item IN SELECT * FROM jsonb_array_elements(v_items)
+    -- Orden determinístico por productoId y agrupación para evitar deadlocks bajo concurrencia
+    FOR item IN
+      SELECT jsonb_build_object(
+        'productoId', trim(elem->>'productoId'),
+        'qty', SUM((elem->>'qty')::integer)
+      )
+      FROM jsonb_array_elements(v_items) AS elem
+      GROUP BY trim(elem->>'productoId')
+      ORDER BY trim(elem->>'productoId') ASC
     LOOP
-      v_item_prod_id := NULLIF(trim(COALESCE(item->>'productoId', '')), '');
-      v_item_qty := COALESCE((item->>'qty')::integer, 0);
-      IF v_item_prod_id IS NULL OR v_item_qty < 1 THEN
-        RAISE EXCEPTION 'Producto o cantidad inválida en el pedido';
+      v_item_prod_id := item->>'productoId';
+      v_item_qty := (item->>'qty')::integer;
+      IF v_item_qty < 1 OR v_item_qty > 20 THEN
+        RAISE EXCEPTION 'Cantidad permitida por producto en línea: entre 1 y 20 unidades';
+      END IF;
+      IF v_total_qty + v_item_qty > 50 THEN
+        RAISE EXCEPTION 'Límite máximo de 50 unidades totales por pedido en línea';
       END IF;
 
       SELECT id, nombre, sku, precio, costo, stock, estado
@@ -1090,11 +1117,11 @@ BEGIN
       VALUES (
         v_cliente_id,
         v_empresa_id,
-        v_cliente_nombre,
-        v_cliente_email,
-        v_cliente_tel,
-        v_cliente_ciudad,
-        v_cliente_dir,
+        left(v_cliente_nombre, 120),
+        left(v_cliente_email, 180),
+        left(v_cliente_tel, 40),
+        left(v_cliente_ciudad, 100),
+        left(v_cliente_dir, 300),
         'Activo'
       )
       ON CONFLICT (id) DO NOTHING;
@@ -1110,9 +1137,9 @@ BEGIN
     ) VALUES (
       v_venta_id,
       v_empresa_id,
-      p_venta->>'orden',
+      left(NULLIF(trim(COALESCE(p_venta->>'orden', '')), ''), 64),
       v_cliente_id,
-      COALESCE(v_cliente_nombre, 'Comprador Tienda Online'),
+      left(COALESCE(v_cliente_nombre, 'Comprador Tienda Online'), 120),
       v_first_prod_id,
       COALESCE(v_first_prod_nombre, 'Pedido Tienda Online'),
       v_clean_items,
@@ -1120,18 +1147,18 @@ BEGIN
       GREATEST(1, v_total_qty),
       v_descuento,
       v_envio,
-      v_ciudad_destino,
+      left(v_ciudad_destino, 100),
       v_distancia_km,
       v_calc_total,
       v_calc_costo,
-      p_venta->>'pago',
+      left(NULLIF(trim(COALESCE(p_venta->>'pago', '')), ''), 60),
       CURRENT_DATE,
-      p_venta->>'hora',
+      left(NULLIF(trim(COALESCE(p_venta->>'hora', '')), ''), 20),
       'Pendiente',
-      p_venta->>'transportadora',
+      left(NULLIF(trim(COALESCE(p_venta->>'transportadora', '')), ''), 80),
       NULL,
       'Tienda Web',
-      p_venta->>'notas',
+      left(NULLIF(trim(COALESCE(p_venta->>'notas', '')), ''), 500),
       'Tienda Online'
     );
   ELSE
@@ -1188,6 +1215,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.registrar_venta_pos(JSONB, JSONB) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.registrar_venta_pos(JSONB, JSONB) TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.cambiar_estado_venta_yabi(
@@ -1200,7 +1228,7 @@ CREATE OR REPLACE FUNCTION public.cambiar_estado_venta_yabi(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid UUID := auth.uid();
@@ -1218,6 +1246,9 @@ DECLARE
 BEGIN
   IF v_uid IS NULL OR (NOT public.is_superadmin() AND p_empresa_id IS DISTINCT FROM public.current_user_empresa_id()) THEN
     RAISE EXCEPTION 'No autorizado para modificar ventas de esta empresa';
+  END IF;
+  IF NOT public.is_superadmin() AND NOT public.is_company_subscription_active(p_empresa_id) THEN
+    RAISE EXCEPTION 'Suscripción pausada o vencida. Renueva tu plan para actualizar ventas.';
   END IF;
 
   IF p_nuevo_estado NOT IN ('Pagada', 'Pendiente', 'Cancelada', 'Devuelta') THEN
@@ -1351,6 +1382,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.cambiar_estado_venta_yabi(TEXT, TEXT, TEXT, BOOLEAN, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.cambiar_estado_venta_yabi(TEXT, TEXT, TEXT, BOOLEAN, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.recibir_compra(
@@ -1362,7 +1394,7 @@ CREATE OR REPLACE FUNCTION public.recibir_compra(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_compra RECORD;
@@ -1410,6 +1442,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.recibir_compra(TEXT, TEXT, TEXT, INTEGER) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.recibir_compra(TEXT, TEXT, TEXT, INTEGER) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.registrar_dueno_yabi(
@@ -1425,7 +1458,7 @@ CREATE OR REPLACE FUNCTION public.registrar_dueno_yabi(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid UUID := auth.uid();
@@ -1486,6 +1519,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.registrar_dueno_yabi(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.registrar_dueno_yabi(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.registrar_suscriptor_yabi(
@@ -1501,7 +1535,7 @@ CREATE OR REPLACE FUNCTION public.registrar_suscriptor_yabi(
 RETURNS TEXT
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_uid UUID := auth.uid();
@@ -1537,6 +1571,8 @@ BEGIN
     RAISE EXCEPTION 'No se encontró el correo del usuario autenticado.';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtext('yabi_registrar_suscriptor_emp_seq'));
+
   SELECT COALESCE(MAX((regexp_match(id, '^EMP(\d+)$'))[1]::integer), 1) + 1
   INTO v_next_num
   FROM public.empresas
@@ -1569,6 +1605,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.registrar_suscriptor_yabi(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.registrar_suscriptor_yabi(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, NUMERIC) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.registrar_empleado_yabi(
@@ -1581,7 +1618,7 @@ CREATE OR REPLACE FUNCTION public.registrar_empleado_yabi(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, auth
+SET search_path = public, auth, pg_temp
 AS $$
 DECLARE
   v_caller_uid UUID := auth.uid();
@@ -1611,6 +1648,10 @@ BEGIN
 
   IF v_caller_rol <> 'superadmin' AND v_clean_emp IS DISTINCT FROM v_caller_emp THEN
     RAISE EXCEPTION 'No autorizado para agregar empleados en otra empresa.';
+  END IF;
+
+  IF v_caller_rol <> 'superadmin' AND NOT public.is_company_subscription_active(v_clean_emp) THEN
+    RAISE EXCEPTION 'Suscripción pausada o vencida. Renueva tu plan para gestionar equipo.';
   END IF;
 
   IF p_rol NOT IN ('admin', 'vendedor', 'bodega') THEN
@@ -1645,6 +1686,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.registrar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.registrar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.crear_o_vincular_empleado_yabi(
@@ -1657,7 +1699,7 @@ CREATE OR REPLACE FUNCTION public.crear_o_vincular_empleado_yabi(
 RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, auth, extensions
+SET search_path = public, auth, extensions, pg_temp
 AS $$
 DECLARE
   v_caller_uid UUID := auth.uid();
@@ -1699,6 +1741,10 @@ BEGIN
     RAISE EXCEPTION 'No autorizado para agregar empleados en otra empresa.';
   END IF;
 
+  IF v_caller_rol <> 'superadmin' AND NOT public.is_company_subscription_active(v_clean_emp) THEN
+    RAISE EXCEPTION 'Suscripción pausada o vencida. Renueva tu plan para gestionar equipo.';
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM public.empresas WHERE id = v_clean_emp) THEN
     RAISE EXCEPTION 'La empresa seleccionada no existe.';
   END IF;
@@ -1715,6 +1761,9 @@ BEGIN
   LIMIT 1;
 
   IF v_target_uid IS NOT NULL THEN
+    IF v_caller_rol <> 'superadmin' THEN
+      RAISE EXCEPTION 'Ese correo ya está registrado en el sistema de autenticación. Usa otro correo para crear este empleado.';
+    END IF;
     UPDATE auth.users
     SET encrypted_password = v_encrypted_pass,
         email_confirmed_at = COALESCE(email_confirmed_at, now()),
@@ -1804,6 +1853,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.crear_o_vincular_empleado_yabi(TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.crear_o_vincular_empleado_yabi(TEXT, TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.actualizar_empleado_yabi(
@@ -1816,7 +1866,7 @@ CREATE OR REPLACE FUNCTION public.actualizar_empleado_yabi(
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, auth, extensions
+SET search_path = public, auth, extensions, pg_temp
 AS $$
 DECLARE
   v_caller_uid UUID := auth.uid();
@@ -1855,6 +1905,10 @@ BEGIN
 
   IF v_caller_rol <> 'superadmin' AND v_target_emp IS DISTINCT FROM v_caller_emp THEN
     RAISE EXCEPTION 'No autorizado para editar empleados de otra empresa.';
+  END IF;
+
+  IF v_caller_rol <> 'superadmin' AND NOT public.is_company_subscription_active(v_target_emp) THEN
+    RAISE EXCEPTION 'Suscripción pausada o vencida. Renueva tu plan para gestionar equipo.';
   END IF;
 
   IF v_target_rol = 'superadmin' AND p_uid <> v_caller_uid THEN
@@ -1925,6 +1979,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.actualizar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.actualizar_empleado_yabi(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.verificar_cupon_primera_compra_yabi(
@@ -1936,7 +1991,7 @@ CREATE OR REPLACE FUNCTION public.verificar_cupon_primera_compra_yabi(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_empresa_activa BOOLEAN;
@@ -2010,6 +2065,7 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.verificar_cupon_primera_compra_yabi(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.verificar_cupon_primera_compra_yabi(TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
 
 -- ============================================================================
@@ -2418,17 +2474,17 @@ DROP POLICY IF EXISTS "Envio consulta publica tienda" ON public.soporte;
 CREATE POLICY "Envio consulta publica tienda" ON public.soporte
   FOR INSERT WITH CHECK (
     estado = 'Abierto'
-    AND EXISTS (
-      SELECT 1 FROM public.empresas e
-      WHERE e.id = empresa_id AND e.activa = true
-    )
+    AND respuesta IS NULL
+    AND length(trim(COALESCE(asunto, ''))) BETWEEN 2 AND 160
+    AND length(trim(COALESCE(mensaje, ''))) BETWEEN 3 AND 2000
+    AND public.is_company_subscription_active(empresa_id)
   );
 
 DROP POLICY IF EXISTS "Lectura publica resenas aprobadas" ON public.resenas;
 CREATE POLICY "Lectura publica resenas aprobadas" ON public.resenas
   FOR SELECT USING (
-    estado = 'Aprobada'
-    OR empresa_id = public.current_user_empresa_id()
+    (estado = 'Aprobada' AND public.is_company_subscription_active(empresa_id))
+    OR (auth.uid() IS NOT NULL AND empresa_id = public.current_user_empresa_id())
     OR public.is_superadmin()
   );
 
@@ -2436,11 +2492,11 @@ DROP POLICY IF EXISTS "Envio publico resena tienda" ON public.resenas;
 CREATE POLICY "Envio publico resena tienda" ON public.resenas
   FOR INSERT WITH CHECK (
     estado = 'Pendiente'
+    AND respuesta_admin IS NULL
     AND calificacion BETWEEN 1 AND 5
-    AND EXISTS (
-      SELECT 1 FROM public.empresas e
-      WHERE e.id = empresa_id AND e.activa = true
-    )
+    AND length(trim(COALESCE(cliente_nombre, ''))) BETWEEN 2 AND 100
+    AND length(trim(COALESCE(comentario, ''))) BETWEEN 3 AND 1500
+    AND public.is_company_subscription_active(empresa_id)
   );
 
 DROP POLICY IF EXISTS "Gestion resenas empresa" ON public.resenas;
@@ -2644,6 +2700,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_conv_empresa_fecha ON public.ai_conversations 
 CREATE OR REPLACE FUNCTION public.prevent_ai_audit_tampering()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SET search_path = public, pg_temp
 AS $$
 BEGIN
   RAISE EXCEPTION 'Los registros de auditoría IA (ai_agent_logs) son estrictamente inmutables.';
@@ -2691,17 +2748,37 @@ CREATE POLICY "Lectura acciones pendientes IA empresa" ON public.ai_pending_acti
 
 DROP POLICY IF EXISTS "Proponer acciones IA empresa" ON public.ai_pending_actions;
 CREATE POLICY "Proponer acciones IA empresa" ON public.ai_pending_actions
-  FOR INSERT WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+  FOR INSERT WITH CHECK (
+    public.is_superadmin()
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_subscription_active(empresa_id)
+      AND status = 'pendiente'
+      AND decided_by IS NULL
+      AND decided_at IS NULL
+      AND execution_result IS NULL
+    )
+  );
 
 DROP POLICY IF EXISTS "Aprobar acciones IA solo admin" ON public.ai_pending_actions;
 CREATE POLICY "Aprobar acciones IA solo admin" ON public.ai_pending_actions
   FOR UPDATE USING (
     public.is_superadmin()
-    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+      AND status = 'pendiente'
+    )
   )
   WITH CHECK (
     public.is_superadmin()
-    OR (empresa_id = public.current_user_empresa_id() AND public.is_company_admin())
+    OR (
+      empresa_id = public.current_user_empresa_id()
+      AND public.is_company_admin()
+      AND public.is_company_subscription_active(empresa_id)
+      AND status IN ('aprobada', 'rechazada', 'ejecutada')
+    )
   );
 
 DROP POLICY IF EXISTS "Lectura auditoria IA solo admin" ON public.ai_agent_logs;
@@ -2725,4 +2802,55 @@ DROP POLICY IF EXISTS "Acceso ejecuciones automaticas IA" ON public.ai_automatio
 CREATE POLICY "Acceso ejecuciones automaticas IA" ON public.ai_automation_runs
   FOR ALL USING (empresa_id = public.current_user_empresa_id() OR public.is_superadmin())
   WITH CHECK (empresa_id = public.current_user_empresa_id() OR public.is_superadmin());
+
+-- ============================================================================
+-- Rate Limiting Compartido y Persistente para API Render (solo service_role)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.api_rate_limits (
+  bucket_key TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL DEFAULT 1,
+  window_start TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+REVOKE ALL ON public.api_rate_limits FROM PUBLIC, anon, authenticated;
+ALTER TABLE public.api_rate_limits ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.check_rate_limit_yabi(
+  p_bucket_key TEXT,
+  p_max_requests INTEGER,
+  p_window_seconds INTEGER
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_now TIMESTAMPTZ := now();
+  v_hits INTEGER;
+BEGIN
+  IF NULLIF(trim(COALESCE(p_bucket_key, '')), '') IS NULL OR p_max_requests < 1 OR p_window_seconds < 1 THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO public.api_rate_limits (bucket_key, hits, window_start)
+  VALUES (p_bucket_key, 1, v_now)
+  ON CONFLICT (bucket_key) DO UPDATE SET
+    hits = CASE
+      WHEN public.api_rate_limits.window_start + make_interval(secs => p_window_seconds) <= v_now THEN 1
+      ELSE public.api_rate_limits.hits + 1
+    END,
+    window_start = CASE
+      WHEN public.api_rate_limits.window_start + make_interval(secs => p_window_seconds) <= v_now THEN v_now
+      ELSE public.api_rate_limits.window_start
+    END
+  RETURNING hits INTO v_hits;
+
+  RETURN v_hits <= p_max_requests;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.check_rate_limit_yabi(TEXT, INTEGER, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.check_rate_limit_yabi(TEXT, INTEGER, INTEGER) TO service_role;
 

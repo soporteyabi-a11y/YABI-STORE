@@ -489,12 +489,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       tarifaMedia: shippingCfg.tarifaMedia,
       tarifaLejana: shippingCfg.tarifaLejana,
       tarifaEspecial: shippingCfg.tarifaEspecial,
-      cuponActivo: shippingCfg.cuponActivo,
-      cuponCodigo: shippingCfg.cuponCodigo,
-      cuponPorcentaje: shippingCfg.cuponPorcentaje,
-      cuponMinimo: shippingCfg.cuponMinimo,
-      cuponSoloPrimeraCompra: shippingCfg.cuponSoloPrimeraCompra,
-      acumularCuponYEnvioGratis: shippingCfg.acumularCuponYEnvioGratis,
+      cuponActivo: Boolean(shippingCfg.cuponActivo),
+      cuponCodigo: shippingCfg.cuponActivo ? shippingCfg.cuponCodigo : '',
+      cuponPorcentaje: shippingCfg.cuponActivo ? shippingCfg.cuponPorcentaje : 0,
+      cuponMinimo: shippingCfg.cuponActivo ? shippingCfg.cuponMinimo : 0,
+      cuponSoloPrimeraCompra: shippingCfg.cuponActivo
+        ? shippingCfg.cuponSoloPrimeraCompra
+        : false,
+      acumularCuponYEnvioGratis: shippingCfg.cuponActivo
+        ? shippingCfg.acumularCuponYEnvioGratis
+        : false,
       productos: activeCatalogProducts.slice(0, 60).map((p) => ({
         id: p.id,
         nombre: p.nombre,

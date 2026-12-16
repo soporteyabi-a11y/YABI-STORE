@@ -356,8 +356,10 @@ export async function saveAiPendingAction(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from('ai_pending_actions').upsert(
-        {
+      const isPendingProposal =
+        action.status === 'pendiente' && !action.decidedBy && !action.decidedAt;
+      if (isPendingProposal) {
+        await supabase.from('ai_pending_actions').insert({
           id: action.id,
           empresa_id: action.empresaId,
           proposed_by_agent: action.proposedByAgent,
@@ -368,15 +370,25 @@ export async function saveAiPendingAction(
           target_id: action.targetId || null,
           target_label: action.targetLabel || null,
           payload: action.payload || {},
-          status: action.status,
+          status: 'pendiente',
           requested_by: action.requestedBy,
           created_at: action.createdAt,
-          decided_by: action.decidedBy || null,
-          decided_at: action.decidedAt || null,
-          execution_result: action.executionResult || null,
-        },
-        {onConflict: 'id'}
-      );
+          decided_by: null,
+          decided_at: null,
+          execution_result: null,
+        });
+      } else {
+        await supabase
+          .from('ai_pending_actions')
+          .update({
+            status: action.status,
+            decided_by: action.decidedBy || null,
+            decided_at: action.decidedAt || null,
+            execution_result: action.executionResult || null,
+          })
+          .eq('id', action.id)
+          .eq('empresa_id', action.empresaId);
+      }
     } catch {
       // ignore if table not yet migrated
     }
