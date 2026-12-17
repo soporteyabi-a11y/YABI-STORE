@@ -60,6 +60,8 @@ import {
   loadAiPendingActions,
   loadAiPolicies,
   loadAutomationRuns,
+  processVerifiedAiPendingActionDecision,
+  recoverInterruptedAiPendingAction,
   runIdempotentAutomation,
   saveAiConversation,
   saveAiPendingAction,
@@ -156,6 +158,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
   const [promptInput, setPromptInput] = useState('');
   const [sending, setSending] = useState(false);
   const [executingActionId, setExecutingActionId] = useState<string | null>(null);
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [runningTaskKey, setRunningTaskKey] = useState<string | null>(null);
   const [logAgentFilter, setLogAgentFilter] = useState<'all' | AiAgentId>('all');
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
@@ -225,6 +228,13 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
 
   const pendingCount = useMemo(
     () => pendingActions.filter((a) => a.status === 'pendiente').length,
+    [pendingActions]
+  );
+
+  const interruptedCount = useMemo(
+    () =>
+      pendingActions.filter((a) => a.status === 'en_ejecucion' || a.status === 'fallida')
+        .length,
     [pendingActions]
   );
 
@@ -374,78 +384,102 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
     if (action.status !== 'pendiente' || executingActionId) return;
 
     setExecutingActionId(action.id);
-    const nowIso = new Date().toISOString();
-    const actorEmail = userProfile?.email || 'propietario@local';
+    setActionErrors((prev) => {
+      if (!(action.id in prev)) return prev;
+      const next = {...prev};
+      delete next[action.id];
+      return next;
+    });
 
     try {
-      if (decision === 'reject') {
-        const rejected: AiPendingAction = {
-          ...action,
-          status: 'rechazada',
-          decidedBy: actorEmail,
-          decidedAt: nowIso,
-          executionResult: 'Rechazada por administrador autorizado.',
-        };
-        const nextList = await saveAiPendingAction(rejected);
-        setPendingActions(nextList);
-        const nextLogs = await appendAiAuditLog({
-          id: genId('ailog'),
-          empresaId: empresa.id,
-          agentId: action.proposedByAgent,
-          permissionLevel: action.permissionLevel,
-          actorUid: userProfile?.uid || 'local-operator',
-          actorEmail,
-          actorRole: userProfile?.rol || 'superadmin',
-          action: `action_rejected:${action.actionType}`,
-          summary: `Acción rechazada: ${action.title}`,
-          status: 'blocked',
-          promptTokens: 0,
-          outputTokens: 0,
-          totalTokens: 0,
-          estimatedCostUsd: 0,
-          createdAt: nowIso,
-        });
-        setAuditLogs(nextLogs);
-        onNotify('Solicitud rechazada y registrada en auditoría.', 'info');
-        return;
-      }
-
-      const resultText = await onExecuteApprovedAction(action);
-      const executed: AiPendingAction = {
-        ...action,
-        status: 'ejecutada',
-        decidedBy: actorEmail,
-        decidedAt: nowIso,
-        executionResult: resultText,
-      };
-      const nextList = await saveAiPendingAction(executed);
-      setPendingActions(nextList);
-      const nextLogs = await appendAiAuditLog({
-        id: genId('ailog'),
-        empresaId: empresa.id,
-        agentId: action.proposedByAgent,
-        permissionLevel: action.permissionLevel,
-        actorUid: userProfile?.uid || 'local-operator',
-        actorEmail,
-        actorRole: userProfile?.rol || 'superadmin',
-        action: `action_executed:${action.actionType}`,
-        summary: `Aprobado y ejecutado: ${action.title} → ${resultText}`,
-        status: 'ok',
-        promptTokens: 0,
-        outputTokens: 0,
-        totalTokens: 0,
-        estimatedCostUsd: 0,
-        createdAt: nowIso,
+      const result = await processVerifiedAiPendingActionDecision({
+        action,
+        decision,
+        expectedEmpresaId: empresa.id,
+        actorProfile: userProfile,
+        onExecuteApprovedAction,
       });
-      setAuditLogs(nextLogs);
-      onNotify(resultText, 'success');
+      setPendingActions(result.updatedActions);
+      setAuditLogs(result.auditLogs);
+      onNotify(result.resultText, result.outcome === 'rejected' ? 'info' : 'success');
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : 'No se pudo ejecutar la operación aprobada.';
+        err instanceof Error ? err.message : 'No se pudo verificar o ejecutar la operación.';
+      setActionErrors((prev) => ({...prev, [action.id]: msg}));
+      const [refreshedActions, refreshedLogs] = await Promise.all([
+        loadAiPendingActions(empresa.id),
+        loadAiAuditLogs(empresa.id),
+      ]);
+      setPendingActions(refreshedActions);
+      setAuditLogs(refreshedLogs);
       onNotify(msg, 'error');
     } finally {
       setExecutingActionId(null);
     }
+  };
+
+  const handleRecoverAction = async (
+    action: AiPendingAction,
+    manualResolution?: 'mark_executed' | 'mark_failed' | 'reopen_pending'
+  ) => {
+    if (!isAuthorizedAdmin) {
+      onNotify(
+        'Solo administradores o propietarios pueden verificar o recuperar acciones IA.',
+        'error'
+      );
+      return;
+    }
+    if ((action.status !== 'en_ejecucion' && action.status !== 'fallida') || executingActionId) {
+      return;
+    }
+
+    setExecutingActionId(action.id);
+    setActionErrors((prev) => {
+      if (!(action.id in prev)) return prev;
+      const next = {...prev};
+      delete next[action.id];
+      return next;
+    });
+
+    try {
+      const result = await recoverInterruptedAiPendingAction({
+        action,
+        expectedEmpresaId: empresa.id,
+        actorProfile: userProfile,
+        manualResolution,
+      });
+      setPendingActions(result.updatedActions);
+      setAuditLogs(result.auditLogs);
+      onNotify(
+        result.message,
+        result.resolution === 'mark_executed' ? 'success' : 'info'
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudo verificar o recuperar el estado comercial de la acción.';
+      setActionErrors((prev) => ({...prev, [action.id]: msg}));
+      const [refreshedActions, refreshedLogs] = await Promise.all([
+        loadAiPendingActions(empresa.id),
+        loadAiAuditLogs(empresa.id),
+      ]);
+      setPendingActions(refreshedActions);
+      setAuditLogs(refreshedLogs);
+      onNotify(msg, 'error');
+    } finally {
+      setExecutingActionId(null);
+    }
+  };
+
+  const handleRefreshApprovals = async () => {
+    const [refreshedActions, refreshedLogs] = await Promise.all([
+      loadAiPendingActions(empresa.id),
+      loadAiAuditLogs(empresa.id),
+    ]);
+    setPendingActions(refreshedActions);
+    setAuditLogs(refreshedLogs);
+    onNotify('Estado de solicitudes IA actualizado desde Supabase.', 'info');
   };
 
   const handleRunTask = async (
@@ -1055,15 +1089,30 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                 Tareas Pendientes de Autorización (Operaciones Nivel 2 y 3)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Ningún agente puede modificar precios, inventario, estados de pedido o finanzas automáticamente. Toda operación requiere aprobación explícita.
+                Ningún agente puede modificar precios, inventario, estados de pedido o finanzas automáticamente. Toda operación requiere aprobación explícita con bloqueo distribuido.
               </p>
             </div>
-            {!isAuthorizedAdmin && (
-              <span className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                Solo lectura para rol {userProfile?.rol}
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {interruptedCount > 0 && (
+                <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                  {interruptedCount} por verificar/recuperar
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={handleRefreshApprovals}
+                className="min-h-[34px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Sincronizar
+              </button>
+              {!isAuthorizedAdmin && (
+                <span className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5" />
+                  Solo lectura para rol {userProfile?.rol}
+                </span>
+              )}
+            </div>
           </div>
 
           {pendingActions.length === 0 ? (
@@ -1072,84 +1121,159 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              {pendingActions.map((act) => (
-                <div
-                  key={act.id}
-                  className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
-                >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          act.permissionLevel === 3
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                            : 'bg-sky-500/15 text-sky-700 dark:text-[#00C8FF]'
-                        }`}
-                      >
-                        Nivel {act.permissionLevel} · {act.actionType}
-                      </span>
-                      <span className="text-[11px] text-slate-400 font-mono">
-                        Agente: {act.proposedByAgent}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          act.status === 'pendiente'
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : act.status === 'ejecutada'
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-500'
-                        }`}
-                      >
-                        {act.status}
-                      </span>
+              {pendingActions.map((act) => {
+                const statusBadgeClass =
+                  act.status === 'pendiente'
+                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    : act.status === 'en_ejecucion' || act.status === 'aprobada'
+                    ? 'bg-sky-500/15 text-sky-700 dark:text-[#00C8FF]'
+                    : act.status === 'ejecutada'
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                    : act.status === 'fallida'
+                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500';
+                const statusLabel =
+                  act.status === 'en_ejecucion'
+                    ? 'EN EJECUCIÓN'
+                    : act.status.toUpperCase();
+                return (
+                  <div
+                    key={act.id}
+                    className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            act.permissionLevel === 3
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-sky-500/15 text-sky-700 dark:text-[#00C8FF]'
+                          }`}
+                        >
+                          Nivel {act.permissionLevel} · {act.actionType}
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          Agente: {act.proposedByAgent}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${statusBadgeClass}`}
+                        >
+                          {statusLabel}
+                        </span>
+                        {act.executionAttempts && act.executionAttempts > 0 ? (
+                          <span className="text-[10px] font-mono text-slate-400">
+                            Intentos: {act.executionAttempts}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                        {act.title}
+                      </p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        {act.rationale}
+                      </p>
+                      {act.targetLabel && (
+                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                          Objetivo: {act.targetLabel} ({act.targetId || 'N/A'}) · Valor/Cant:{' '}
+                          {String(act.payload?.numericValue ?? '-')}
+                        </p>
+                      )}
+                      {act.claimedBy && act.status === 'en_ejecucion' && (
+                        <p className="text-[11px] text-sky-700 dark:text-[#00C8FF] font-medium">
+                          Reclamada por: {act.claimedBy}
+                          {act.leaseExpiresAt
+                            ? ` · Lease hasta ${new Date(act.leaseExpiresAt).toLocaleTimeString()}`
+                            : ''}
+                        </p>
+                      )}
+                      {act.executionResult && (
+                        <p className="text-[11px] text-emerald-700 dark:text-[#00E87C] font-medium">
+                          Resultado: {act.executionResult}
+                          {act.decidedBy ? ` (${act.decidedBy})` : ''}
+                        </p>
+                      )}
+                      {act.executionError && (
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                          Último detalle de fallo: {act.executionError}
+                        </p>
+                      )}
+                      {actionErrors[act.id] && (
+                        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                          Error de validación/ejecución: {actionErrors[act.id]}
+                        </p>
+                      )}
                     </div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      {act.title}
-                    </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300">
-                      {act.rationale}
-                    </p>
-                    {act.targetLabel && (
-                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                        Objetivo: {act.targetLabel} ({act.targetId || 'N/A'}) · Valor/Cant:{' '}
-                        {String(act.payload?.numericValue ?? '-')}
-                      </p>
-                    )}
-                    {act.executionResult && (
-                      <p className="text-[11px] text-emerald-700 dark:text-[#00E87C] font-medium">
-                        Resultado: {act.executionResult} ({act.decidedBy})
-                      </p>
-                    )}
-                  </div>
 
-                  {act.status === 'pendiente' && isAuthorizedAdmin && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        disabled={executingActionId === act.id}
-                        onClick={() => handleDecision(act, 'reject')}
-                        className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5"
-                      >
-                        <XCircle className="w-4 h-4 text-rose-500" />
-                        Rechazar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={executingActionId === act.id}
-                        onClick={() => handleDecision(act, 'approve')}
-                        className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
-                      >
-                        {executingActionId === act.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="w-4 h-4" />
-                        )}
-                        Aprobar y Ejecutar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                    {act.status === 'pendiente' && isAuthorizedAdmin && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={executingActionId === act.id}
+                          onClick={() => handleDecision(act, 'reject')}
+                          className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5"
+                        >
+                          <XCircle className="w-4 h-4 text-rose-500" />
+                          Rechazar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={executingActionId === act.id}
+                          onClick={() => handleDecision(act, 'approve')}
+                          className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                        >
+                          {executingActionId === act.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4" />
+                          )}
+                          Aprobar y Ejecutar
+                        </button>
+                      </div>
+                    )}
+
+                    {(act.status === 'en_ejecucion' || act.status === 'fallida') &&
+                      isAuthorizedAdmin && (
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={executingActionId === act.id}
+                            onClick={() => handleRecoverAction(act)}
+                            className="min-h-[38px] px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                          >
+                            {executingActionId === act.id ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <RefreshCw className="w-4 h-4" />
+                            )}
+                            Verificar resultado y recuperar
+                          </button>
+                          {(act.status === 'fallida' || Boolean(actionErrors[act.id])) && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={executingActionId === act.id}
+                                onClick={() => handleRecoverAction(act, 'reopen_pending')}
+                                className="min-h-[36px] px-3 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                              >
+                                Reabrir a pendiente
+                              </button>
+                              {Boolean(actionErrors[act.id]) && (
+                                <button
+                                  type="button"
+                                  disabled={executingActionId === act.id}
+                                  onClick={() => handleRecoverAction(act, 'mark_executed')}
+                                  className="min-h-[36px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-[#00E87C]"
+                                >
+                                  Confirmar ejecutada
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

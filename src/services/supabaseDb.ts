@@ -1550,12 +1550,12 @@ export function warmUpRenderApi(): void {
   });
 }
 
-async function getAccessToken(): Promise<string> {
+async function getAccessToken(forceRefresh = false): Promise<string> {
   const sb = getClient();
   const {data} = await sb.auth.getSession();
   let session = data.session;
   const nowSec = Math.floor(Date.now() / 1000);
-  if (!session || (session.expires_at && session.expires_at - 60 <= nowSec)) {
+  if (forceRefresh || !session || (session.expires_at && session.expires_at - 60 <= nowSec)) {
     const {data: refreshed} = await sb.auth.refreshSession();
     if (refreshed.session) {
       session = refreshed.session;
@@ -1574,6 +1574,106 @@ async function parseJsonSafe(resp: Response): Promise<Record<string, unknown> | 
   } catch {
     return null;
   }
+}
+
+class EmployeeBackendUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EmployeeBackendUnavailableError';
+  }
+}
+
+function isMissingRpcFunctionError(err: {code?: string; message?: string} | null | undefined): boolean {
+  if (!err) return false;
+  const code = String(err.code || '').trim().toUpperCase();
+  const msg = String(err.message || '');
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    /could not find the function|function .* does not exist/i.test(msg)
+  );
+}
+
+async function fetchEmployeeBackendWithAuthRetry(
+  url: string,
+  buildInit: (token: string) => RequestInit
+): Promise<{resp: Response; data: Record<string, unknown> | null}> {
+  let token = await getAccessToken(false);
+  const runRequest = async (bearer: string) => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const resp = await fetch(url, {
+        ...buildInit(bearer),
+        signal: controller.signal,
+      });
+      const data = await parseJsonSafe(resp);
+      return {resp, data};
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error de red conectando con el servidor';
+      throw new EmployeeBackendUnavailableError(msg);
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+
+  let result = await runRequest(token);
+  if (result.resp.status === 401) {
+    try {
+      token = await getAccessToken(true);
+      result = await runRequest(token);
+    } catch (refreshErr: unknown) {
+      if (refreshErr instanceof EmployeeBackendUnavailableError) throw refreshErr;
+      throw new Error('Tu sesión expiró o no es válida. Inicia sesión nuevamente.');
+    }
+  }
+  return result;
+}
+
+function throwForEmployeeBackendError(
+  resp: Response,
+  data: Record<string, unknown> | null,
+  fallbackContextMessage: string
+): never {
+  const apiMsg = typeof data?.error === 'string' && data.error.trim() ? data.error.trim() : '';
+
+  if (resp.status === 429) {
+    throw new Error(
+      apiMsg ||
+        'Límite de solicitudes alcanzado para gestionar empleados. Espera unos minutos antes de volver a intentar.'
+    );
+  }
+  if (resp.status === 401) {
+    throw new Error(apiMsg || 'Tu sesión expiró o no es válida. Inicia sesión nuevamente.');
+  }
+  if (resp.status === 403) {
+    throw new Error(
+      apiMsg || 'No autorizado para realizar esta acción o tu suscripción está pausada o vencida.'
+    );
+  }
+  if (resp.status === 409) {
+    throw new Error(apiMsg || 'Conflicto de datos: ese correo ya está registrado en el sistema.');
+  }
+  if (resp.status === 400 || resp.status === 422) {
+    throw new Error(apiMsg || 'Datos de empleado inválidos o incompletos.');
+  }
+  if (resp.status === 404) {
+    const isRouteMissing = !data || apiMsg === 'Ruta de API no encontrada en Render.';
+    if (isRouteMissing) {
+      throw new EmployeeBackendUnavailableError('Ruta de empleados no disponible en el servidor.');
+    }
+    throw new Error(apiMsg || 'Empleado no encontrado.');
+  }
+  if (resp.status === 405 || resp.status >= 500 || !data) {
+    throw new EmployeeBackendUnavailableError(
+      apiMsg || `${fallbackContextMessage} (HTTP ${resp.status})`
+    );
+  }
+  if (resp.status >= 400 && resp.status < 500) {
+    throw new Error(apiMsg || `Solicitud rechazada por el servidor (HTTP ${resp.status}).`);
+  }
+
+  throw new EmployeeBackendUnavailableError(fallbackContextMessage);
 }
 
 async function createEmployeeDirectSupabase(payload: {
@@ -1606,18 +1706,12 @@ async function createEmployeeDirectSupabase(payload: {
     return rpcUid;
   }
 
-  if (directRpcErr) {
-    const msg = directRpcErr.message || '';
-    const isBusinessError =
-      /ya pertenece|solo administradores|no autorizado|rol inv[áa]lido|contrase[ñn]a|no existe|iniciar sesi[óo]n|requeridos/i.test(
-        msg
-      );
-    if (isBusinessError) {
-      throw new Error(msg);
-    }
+  if (directRpcErr && !isMissingRpcFunctionError(directRpcErr)) {
+    throw new Error(directRpcErr.message || 'No se pudo crear el empleado en Supabase.');
   }
 
-  // Attempt 2: Ephemeral auth.signUp fallback (keeps admin session intact) + registrar_empleado_yabi
+  // Attempt 2 (only if crear_o_vincular_empleado_yabi is not yet deployed):
+  // Ephemeral auth.signUp fallback (keeps admin session intact) + registrar_empleado_yabi
   const ephemeral = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       persistSession: false,
@@ -1638,7 +1732,7 @@ async function createEmployeeDirectSupabase(payload: {
     const lower = (signUpErr.message || '').toLowerCase();
     if (lower.includes('already registered') || lower.includes('already exists')) {
       throw new Error(
-        'Ese correo ya existe en Supabase Auth. Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) para vincularlo automáticamente o usa otro correo.'
+        'Ese correo ya existe en Supabase Auth. Usa otro correo o gestiona la vinculación desde el panel autorizado.'
       );
     }
     if (lower.includes('rate limit') || lower.includes('confirmation email') || lower.includes('smtp')) {
@@ -1655,7 +1749,7 @@ async function createEmployeeDirectSupabase(payload: {
   }
   if (Array.isArray(signUpData.user?.identities) && signUpData.user.identities.length === 0) {
     throw new Error(
-      'Ese correo ya existe en Supabase Auth. Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) para vincularlo o usa otro correo.'
+      'Ese correo ya existe en Supabase Auth. Usa otro correo para crear este empleado.'
     );
   }
 
@@ -1668,7 +1762,10 @@ async function createEmployeeDirectSupabase(payload: {
   });
 
   if (rpcErr) {
-    const {error: insertErr} = await sb.from('usuarios').upsert({
+    if (!isMissingRpcFunctionError(rpcErr)) {
+      throw new Error(rpcErr.message || 'No se pudo vincular el empleado en el equipo.');
+    }
+    const {error: insertErr} = await sb.from('usuarios').insert({
       uid: newUid,
       empresa_id: payload.empresaId,
       nombre: cleanName,
@@ -1677,7 +1774,8 @@ async function createEmployeeDirectSupabase(payload: {
     });
     if (insertErr) {
       throw new Error(
-        'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) en Supabase para guardar empleados en el equipo.'
+        insertErr.message ||
+          'Ejecuta el SQL actualizado (Configuración → Copiar Solo Tablas 20 KB) en Supabase para guardar empleados en el equipo.'
       );
     }
   }
@@ -1694,43 +1792,30 @@ export async function createEmployeeSupabase(payload: {
 }): Promise<string> {
   if (renderApiUrl) {
     try {
-      const token = await getAccessToken();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 20000);
-      const resp = await fetch(`${renderApiUrl}/api/employees`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          email: payload.email.trim(),
-          password: payload.pass,
-          nombre: payload.nombre.trim(),
-          rol: payload.rol,
-          empresaId: payload.empresaId,
-        }),
-        signal: controller.signal,
-      }).finally(() => clearTimeout(timeout));
+      const {resp, data} = await fetchEmployeeBackendWithAuthRetry(
+        `${renderApiUrl}/api/employees`,
+        (token) => ({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            email: payload.email.trim(),
+            password: payload.pass,
+            nombre: payload.nombre.trim(),
+            rol: payload.rol,
+            empresaId: payload.empresaId,
+          }),
+        })
+      );
 
-      const data = await parseJsonSafe(resp);
       if (resp.ok && typeof data?.uid === 'string') {
         return data.uid;
       }
-      // Surface genuine validation/duplicate/permission errors; fall back on 401 stale token or 5xx/non-JSON
-      if (
-        (resp.status === 400 || resp.status === 403 || resp.status === 409) &&
-        typeof data?.error === 'string'
-      ) {
-        throw new Error(data.error);
-      }
+      throwForEmployeeBackendError(resp, data, 'El servidor de empleados no está disponible');
     } catch (err: unknown) {
-      if (
-        err instanceof Error &&
-        !/Failed to fetch|NetworkError|AbortError|Load failed|CORS|Unexpected token/i.test(
-          err.message
-        )
-      ) {
+      if (!(err instanceof EmployeeBackendUnavailableError)) {
         throw err;
       }
     }
@@ -1739,7 +1824,7 @@ export async function createEmployeeSupabase(payload: {
   return createEmployeeDirectSupabase(payload);
 }
 
-export async function updateEmployeeSupabase(payload: {
+async function updateEmployeeDirectSupabase(payload: {
   uid: string;
   nombre: string;
   email: string;
@@ -1749,49 +1834,6 @@ export async function updateEmployeeSupabase(payload: {
   const cleanName = payload.nombre.trim();
   const cleanEmail = payload.email.trim().toLowerCase();
   const cleanPass = payload.pass && payload.pass.length > 0 ? payload.pass : undefined;
-
-  if (renderApiUrl) {
-    try {
-      const token = await getAccessToken();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 20000);
-      const resp = await fetch(
-        `${renderApiUrl}/api/employees/${encodeURIComponent(payload.uid)}`,
-        {
-          method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            nombre: cleanName,
-            email: cleanEmail,
-            rol: payload.rol,
-            ...(cleanPass ? {password: cleanPass} : {}),
-          }),
-          signal: controller.signal,
-        }
-      ).finally(() => clearTimeout(timeout));
-
-      const data = await parseJsonSafe(resp);
-      if (resp.ok) return;
-      if (
-        (resp.status === 400 || resp.status === 403 || resp.status === 404 || resp.status === 409) &&
-        typeof data?.error === 'string'
-      ) {
-        throw new Error(data.error);
-      }
-    } catch (err: unknown) {
-      if (
-        err instanceof Error &&
-        !/Failed to fetch|NetworkError|AbortError|Load failed|CORS|Unexpected token/i.test(
-          err.message
-        )
-      ) {
-        throw err;
-      }
-    }
-  }
 
   const sb = getClient();
   await getAccessToken();
@@ -1805,13 +1847,8 @@ export async function updateEmployeeSupabase(payload: {
 
   if (!rpcErr) return;
 
-  const msg = rpcErr.message || '';
-  const isBusinessError =
-    /ya pertenece|ya est[áa] en uso|solo administradores|no autorizado|rol inv[áa]lido|contrase[ñn]a|no encontrado|propietario principal|requeridos/i.test(
-      msg
-    );
-  if (isBusinessError) {
-    throw new Error(msg);
+  if (!isMissingRpcFunctionError(rpcErr)) {
+    throw new Error(rpcErr.message || 'No se pudo actualizar el empleado en Supabase.');
   }
 
   if (cleanPass) {
@@ -1836,37 +1873,85 @@ export async function updateEmployeeSupabase(payload: {
   }
 }
 
-export async function deleteEmployeeSupabase(uid: string): Promise<void> {
+export async function updateEmployeeSupabase(payload: {
+  uid: string;
+  nombre: string;
+  email: string;
+  rol: UserProfile['rol'];
+  pass?: string;
+}): Promise<void> {
+  const cleanName = payload.nombre.trim();
+  const cleanEmail = payload.email.trim().toLowerCase();
+  const cleanPass = payload.pass && payload.pass.length > 0 ? payload.pass : undefined;
+
   if (renderApiUrl) {
     try {
-      const token = await getAccessToken();
-      const resp = await fetch(`${renderApiUrl}/api/employees/${encodeURIComponent(uid)}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await parseJsonSafe(resp);
+      const {resp, data} = await fetchEmployeeBackendWithAuthRetry(
+        `${renderApiUrl}/api/employees/${encodeURIComponent(payload.uid)}`,
+        (token) => ({
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            nombre: cleanName,
+            email: cleanEmail,
+            rol: payload.rol,
+            ...(cleanPass ? {password: cleanPass} : {}),
+          }),
+        })
+      );
+
       if (resp.ok) return;
-      if (resp.status >= 400 && resp.status < 500 && typeof data?.error === 'string') {
-        throw new Error(data.error);
-      }
+      throwForEmployeeBackendError(resp, data, 'El servidor de empleados no está disponible');
     } catch (err: unknown) {
-      if (
-        err instanceof Error &&
-        !/Failed to fetch|NetworkError|AbortError|Load failed|CORS|Unexpected token/i.test(
-          err.message
-        )
-      ) {
+      if (!(err instanceof EmployeeBackendUnavailableError)) {
         throw err;
       }
     }
   }
 
-  const sb = getClient();
-  const {error} = await sb.from('usuarios').delete().eq('uid', uid);
-  if (error) {
-    throw new Error(error.message || 'No se pudo eliminar el empleado');
+  return updateEmployeeDirectSupabase({
+    uid: payload.uid,
+    nombre: cleanName,
+    email: cleanEmail,
+    rol: payload.rol,
+    pass: cleanPass,
+  });
+}
+
+export async function deleteEmployeeSupabase(uid: string): Promise<void> {
+  const cleanUid = String(uid || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanUid)) {
+    throw new Error('UID de empleado inválido.');
+  }
+  if (!renderApiUrl) {
+    throw new Error(
+      'La eliminación completa de la cuenta de empleado (autenticación y perfil) requiere conexión con el servidor backend autorizado (VITE_RENDER_API_URL).'
+    );
+  }
+
+  try {
+    const {resp, data} = await fetchEmployeeBackendWithAuthRetry(
+      `${renderApiUrl}/api/employees/${encodeURIComponent(cleanUid)}`,
+      (token) => ({
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+    );
+
+    if (resp.ok) return;
+    throwForEmployeeBackendError(resp, data, 'El servidor de empleados no está disponible');
+  } catch (err: unknown) {
+    if (err instanceof EmployeeBackendUnavailableError) {
+      throw new Error(
+        'No se pudo conectar con el servidor autorizado para eliminar completamente la cuenta (autenticación y perfil). No se realizaron cambios; intenta de nuevo en unos momentos.'
+      );
+    }
+    throw err;
   }
 }
 

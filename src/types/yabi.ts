@@ -295,12 +295,19 @@ export interface AiPendingAction {
   targetId?: string;
   targetLabel?: string;
   payload: Record<string, unknown>;
-  status: 'pendiente' | 'aprobada' | 'rechazada' | 'ejecutada';
+  status: 'pendiente' | 'aprobada' | 'en_ejecucion' | 'ejecutada' | 'fallida' | 'rechazada';
   requestedBy: string;
   createdAt: string;
   decidedBy?: string;
   decidedAt?: string;
   executionResult?: string;
+  operationKey?: string;
+  claimedBy?: string;
+  claimedAt?: string;
+  leaseExpiresAt?: string;
+  executionAttempts?: number;
+  commercialRefId?: string;
+  executionError?: string;
 }
 
 export interface AiAuditLog {

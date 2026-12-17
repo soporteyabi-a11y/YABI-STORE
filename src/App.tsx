@@ -40,7 +40,14 @@ import {AiAgentWidget} from './components/AiAgentWidget';
 import {StorefrontView} from './components/StorefrontView';
 import {useOnlineStatus, usePWAInstall} from './hooks/usePWAInstall';
 import type {AdminAiContext} from './services/aiAgent';
-import {invalidateAiEcosystemCache} from './services/aiEcosystem';
+import {
+  buildAiActionOperationKey,
+  buildDeterministicAiPurchaseId,
+  fetchFreshProductForAiAction,
+  fetchFreshSaleForAiAction,
+  findExistingPurchaseForAiAction,
+  invalidateAiEcosystemCache,
+} from './services/aiEcosystem';
 
 const AiControlCenterView = lazy(() =>
   import('./components/AiControlCenterView').then((m) => ({
@@ -1928,38 +1935,231 @@ export default function App() {
     notify(`Orden ${purchase.orden} creada`, 'success');
   };
 
+  const mapFreshProductRowForAi = (row: Record<string, unknown>): Product => {
+    const rawImgs = Array.isArray(row.imgs)
+      ? row.imgs.map((v) => String(v || '').trim()).filter(Boolean)
+      : [];
+    const primaryRowImg = row.img ? String(row.img).trim() : '';
+    const orderedImgs =
+      rawImgs.length > 0
+        ? Array.from(new Set([...rawImgs, ...(primaryRowImg ? [primaryRowImg] : [])]))
+        : Array.from(new Set(primaryRowImg ? [primaryRowImg] : []));
+    return {
+      id: String(row.id),
+      nombre: String(row.nombre || ''),
+      sku: String(row.sku || ''),
+      cat: String(row.cat || 'General'),
+      precio: Number(row.precio || 0),
+      costo: Number(row.costo || 0),
+      stock: Number(row.stock || 0),
+      minStock: Number(row.min_stock ?? 5),
+      proveedor: row.proveedor ? String(row.proveedor) : undefined,
+      img: orderedImgs[0] || undefined,
+      imgs: orderedImgs.length > 0 ? orderedImgs : undefined,
+      estado:
+        String(row.estado || '').trim().toLowerCase() === 'inactivo' ? 'Inactivo' : 'Activo',
+      desc: row.descripcion ? String(row.descripcion) : undefined,
+      destacado: Boolean(row.destacado),
+    };
+  };
+
+  const mapFreshSaleRowForAi = (row: Record<string, unknown>): Sale => {
+    const rawNotas = row.notas ? String(row.notas) : '';
+    const retMatch = rawNotas.match(/\[RET:([01])(?:\|([^\]]*))?\]/);
+    const envioMatch = rawNotas.match(/\[ENVIO:(\d+)\|([^|\]]*)\|(\d*)\]/);
+    const cleanNotas = rawNotas
+      .replace(/\s*\[RET:[01](?:\|[^\]]*)?\]/g, '')
+      .replace(/\s*\[ENVIO:\d+\|[^|\]]*\|\d*\]/g, '')
+      .trim();
+    const hasStockCol =
+      row.stock_reingresado !== undefined && row.stock_reingresado !== null;
+    const stockReingresado = hasStockCol
+      ? Boolean(row.stock_reingresado)
+      : retMatch
+      ? retMatch[1] === '1'
+      : false;
+    const motivoDevolucion = row.motivo_devolucion
+      ? String(row.motivo_devolucion)
+      : retMatch && retMatch[2]
+      ? retMatch[2].trim()
+      : undefined;
+    const envio =
+      row.envio !== undefined && row.envio !== null
+        ? Number(row.envio || 0)
+        : envioMatch
+        ? Number(envioMatch[1] || 0)
+        : undefined;
+    const ciudadDestino = row.ciudad_destino
+      ? String(row.ciudad_destino)
+      : envioMatch && envioMatch[2]
+      ? envioMatch[2].trim()
+      : undefined;
+    const distanciaKm =
+      row.distancia_km !== undefined && row.distancia_km !== null
+        ? Number(row.distancia_km)
+        : envioMatch && envioMatch[3]
+        ? Number(envioMatch[3])
+        : undefined;
+    return {
+      id: String(row.id),
+      orden: String(row.orden || ''),
+      clienteId: row.cliente_id ? String(row.cliente_id) : undefined,
+      cliente: String(row.cliente || 'Mostrador'),
+      productoId: String(row.producto_id || ''),
+      producto: String(row.producto || ''),
+      items: Array.isArray(row.items) ? (row.items as Sale['items']) : undefined,
+      precio: Number(row.precio || 0),
+      qty: Number(row.qty || 1),
+      desc: Number(row.descuento || 0),
+      envio,
+      ciudadDestino,
+      distanciaKm,
+      total: Number(row.total || 0),
+      costoTotal:
+        row.costo_total !== null && row.costo_total !== undefined
+          ? Number(row.costo_total)
+          : undefined,
+      pago: (row.pago as Sale['pago']) || 'Efectivo',
+      fecha: String(row.fecha || '').slice(0, 10),
+      hora: row.hora ? String(row.hora) : undefined,
+      estado: (row.estado as Sale['estado']) || 'Pagada',
+      motivoDevolucion,
+      stockReingresado,
+      transportadora: row.transportadora ? String(row.transportadora) : undefined,
+      guia: row.guia ? String(row.guia) : undefined,
+      vendedor: row.vendedor ? String(row.vendedor) : undefined,
+      notas: cleanNotas || undefined,
+      origen: (row.origen as Sale['origen']) || 'POS',
+    };
+  };
+
+  const mapFreshPurchaseRowForAi = (row: Record<string, unknown>): Purchase => ({
+    id: String(row.id),
+    orden: String(row.orden || ''),
+    proveedor: String(row.proveedor || ''),
+    productoId: String(row.producto_id || ''),
+    producto: String(row.producto || ''),
+    qty: Number(row.qty || 1),
+    costo: Number(row.costo || 0),
+    total: Number(row.total || 0),
+    fecha: String(row.fecha || '').slice(0, 10),
+    estado: (row.estado as Purchase['estado']) || 'Pendiente',
+    notas: row.notas ? String(row.notas) : undefined,
+  });
+
   const handleExecuteApprovedAiAction = async (
     action: AiPendingAction
   ): Promise<string> => {
     const canApprove =
-      !userProfile ||
-      userProfile.rol === 'superadmin' ||
-      userProfile.rol === 'admin';
+      (!isSupabaseConfigured && !userProfile) ||
+      userProfile?.rol === 'superadmin' ||
+      userProfile?.rol === 'admin';
     if (!canApprove) {
       throw new Error(
         'Solo administradores o el propietario pueden aprobar y ejecutar operaciones sensibles.'
       );
     }
 
+    const useCloudAuthority = Boolean(isSupabaseConfigured && userProfile);
+    if (useCloudAuthority && !isOnline) {
+      throw new Error(
+        'Sin conexión a internet. Las operaciones IA requieren confirmación directa en Supabase para evitar duplicados o divergencias.'
+      );
+    }
+
     const numVal = Number(action.payload?.numericValue || 0);
     const noteVal =
       typeof action.payload?.textNote === 'string' ? action.payload.textNote : '';
+    const opKey = action.operationKey || buildAiActionOperationKey(action.id);
+
+    const syncLocalProductState = (prod: Product) => {
+      setProducts((prev) => {
+        const exists = prev.some((p) => p.id === prod.id);
+        const next = exists
+          ? prev.map((p) => (p.id === prod.id ? prod : p))
+          : [prod, ...prev];
+        localStore.saveProducts(next, empresa.id);
+        return next;
+      });
+      void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
+    };
+
+    const syncLocalSaleState = (sale: Sale) => {
+      setSales((prev) => {
+        const exists = prev.some((s) => s.id === sale.id);
+        const next = exists ? prev.map((s) => (s.id === sale.id ? sale : s)) : [sale, ...prev];
+        localStore.saveSales(next, empresa.id);
+        return next;
+      });
+      void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
+    };
+
+    const syncLocalPurchaseState = (purchase: Purchase) => {
+      setPurchases((prev) => {
+        const exists = prev.some((p) => p.id === purchase.id);
+        const next = exists
+          ? prev.map((p) => (p.id === purchase.id ? purchase : p))
+          : [purchase, ...prev];
+        localStore.savePurchases(next, empresa.id);
+        return next;
+      });
+      void invalidateAiEcosystemCache(empresa.id, {syncServer: Boolean(userProfile)});
+    };
 
     if (action.actionType === 'update_product_price') {
-      const target = products.find((p) => p.id === action.targetId);
-      if (!target) throw new Error('Producto objetivo no encontrado en el catálogo.');
       if (!Number.isFinite(numVal) || numVal <= 0) {
         throw new Error('El nuevo precio sugerido debe ser mayor a $0.');
       }
-      await handleSaveProduct({...target, precio: Math.round(numVal)});
-      return `Precio de ${target.nombre} actualizado a ${formatCOP(Math.round(numVal))}.`;
+      const nextPrice = Math.round(numVal);
+      let target: Product | undefined;
+      if (useCloudAuthority && action.targetId) {
+        const freshRow = await fetchFreshProductForAiAction(empresa.id, action.targetId);
+        if (freshRow) target = mapFreshProductRowForAi(freshRow);
+      } else {
+        target = products.find((p) => p.id === action.targetId);
+      }
+      if (!target) throw new Error('Producto objetivo no encontrado en el catálogo.');
+
+      if (Math.round(target.precio) === nextPrice) {
+        syncLocalProductState(target);
+        return `Precio de ${target.nombre} ya estaba actualizado en ${formatCOP(nextPrice)} (verificado sin duplicar).`;
+      }
+
+      const updatedProduct: Product = {...target, precio: nextPrice};
+      if (useCloudAuthority) {
+        await saveProductCloud(empresa.id, updatedProduct);
+        syncLocalProductState(updatedProduct);
+        notify(`Precio de ${target.nombre} actualizado`, 'success');
+      } else {
+        await handleSaveProduct(updatedProduct);
+      }
+      return `Precio de ${target.nombre} actualizado a ${formatCOP(nextPrice)}.`;
     }
 
     if (action.actionType === 'adjust_product_stock') {
-      const target = products.find((p) => p.id === action.targetId);
-      if (!target) throw new Error('Producto objetivo no encontrado en inventario.');
       const nextStock = Math.max(0, Math.round(numVal));
-      await handleSaveProduct({...target, stock: nextStock});
+      let target: Product | undefined;
+      if (useCloudAuthority && action.targetId) {
+        const freshRow = await fetchFreshProductForAiAction(empresa.id, action.targetId);
+        if (freshRow) target = mapFreshProductRowForAi(freshRow);
+      } else {
+        target = products.find((p) => p.id === action.targetId);
+      }
+      if (!target) throw new Error('Producto objetivo no encontrado en inventario.');
+
+      if (Math.round(target.stock) === nextStock) {
+        syncLocalProductState(target);
+        return `Stock de ${target.nombre} ya se encontraba en ${nextStock} unidades (verificado sin duplicar).`;
+      }
+
+      const updatedProduct: Product = {...target, stock: nextStock};
+      if (useCloudAuthority) {
+        await saveProductCloud(empresa.id, updatedProduct);
+        syncLocalProductState(updatedProduct);
+        notify(`Stock de ${target.nombre} ajustado`, 'success');
+      } else {
+        await handleSaveProduct(updatedProduct);
+      }
       return `Stock de ${target.nombre} ajustado a ${nextStock} unidades.`;
     }
 
@@ -1968,47 +2168,257 @@ export default function App() {
       action.actionType === 'cancel_sale' ||
       action.actionType === 'mark_sale_returned'
     ) {
-      const targetSale = sales.find((s) => s.id === action.targetId);
+      let targetSale: Sale | undefined;
+      if (useCloudAuthority && action.targetId) {
+        const freshRow = await fetchFreshSaleForAiAction(empresa.id, action.targetId);
+        if (freshRow) targetSale = mapFreshSaleRowForAi(freshRow);
+      } else {
+        targetSale = sales.find((s) => s.id === action.targetId);
+      }
       if (!targetSale) throw new Error('Orden objetivo no encontrada en Ventas.');
-      const nextEstado =
+
+      const nextEstado: Sale['estado'] =
         action.actionType === 'confirm_sale_payment'
           ? 'Pagada'
           : action.actionType === 'cancel_sale'
           ? 'Cancelada'
           : 'Devuelta';
+
+      if (targetSale.estado === nextEstado) {
+        syncLocalSaleState(targetSale);
+        return `Orden ${targetSale.orden} ya se encuentra en estado ${nextEstado} (verificado sin re-ejecutar).`;
+      }
       if (action.actionType === 'confirm_sale_payment' && targetSale.estado !== 'Pendiente') {
         throw new Error(
           `La orden ${targetSale.orden} está en estado "${targetSale.estado}" y no requiere confirmación de pago.`
         );
       }
-      if (targetSale.estado === nextEstado) {
-        throw new Error(`La orden ${targetSale.orden} ya se encuentra en estado ${nextEstado}.`);
+
+      const motivo = noteVal || 'Autorizado desde Centro de IA';
+      const willBeReturned = nextEstado === 'Cancelada' || nextEstado === 'Devuelta';
+
+      if (!useCloudAuthority) {
+        await handleUpdateSale(
+          {
+            ...targetSale,
+            estado: nextEstado,
+            motivoDevolucion: willBeReturned ? motivo : targetSale.motivoDevolucion,
+          },
+          {
+            restock: willBeReturned,
+            motivo,
+          }
+        );
+        return `Orden ${targetSale.orden} actualizada a estado ${nextEstado}.`;
       }
-      await handleUpdateSale(
-        {
-          ...targetSale,
-          estado: nextEstado,
-          motivoDevolucion:
-            nextEstado === 'Devuelta' || nextEstado === 'Cancelada'
-              ? noteVal || 'Autorizado desde Centro de IA'
-              : targetSale.motivoDevolucion,
-        },
-        {
-          restock: nextEstado === 'Cancelada' || nextEstado === 'Devuelta',
-          motivo: noteVal || 'Autorizado desde Centro de IA',
+
+      const prevRestocked = Boolean(targetSale.stockReingresado);
+      const shouldRestock = willBeReturned;
+      const needsRestock = willBeReturned && shouldRestock && !prevRestocked;
+      const updatedStocks: {id: string; stock: number}[] = [];
+      const stockDeltas: SaleStockDelta[] = [];
+      const deltaByLocalProdId = new Map<string, number>();
+
+      if (needsRestock) {
+        const rawLineItems: {
+          productoId?: string;
+          sku?: string;
+          nombre?: string;
+          qty: number;
+        }[] =
+          targetSale.items && targetSale.items.length > 0
+            ? targetSale.items.map((it) => {
+                const raw = it as {
+                  productoId?: string;
+                  id?: string;
+                  sku?: string;
+                  nombre?: string;
+                  qty: number;
+                };
+                return {
+                  productoId: raw.productoId || raw.id || '',
+                  sku: raw.sku,
+                  nombre: raw.nombre,
+                  qty: Number(raw.qty || 0),
+                };
+              })
+            : [
+                {
+                  productoId: targetSale.productoId || '',
+                  nombre: targetSale.producto
+                    ? targetSale.producto.replace(/\s*\(\+\d+\)$/, '').trim()
+                    : undefined,
+                  qty: Number(targetSale.qty || 0),
+                },
+              ];
+
+        for (const item of rawLineItems) {
+          if (!item.qty || item.qty <= 0) continue;
+          const pid = (item.productoId || '').trim();
+          const sku = (item.sku || '').trim().toLowerCase();
+          const nom = (item.nombre || '').trim().toLowerCase();
+          const matched =
+            (pid ? products.find((p) => p.id === pid) : undefined) ||
+            (sku
+              ? products.find((p) => (p.sku || '').trim().toLowerCase() === sku)
+              : undefined) ||
+            (nom
+              ? products.find((p) => (p.nombre || '').trim().toLowerCase() === nom)
+              : undefined);
+          stockDeltas.push({
+            productoId: matched?.id || pid || undefined,
+            sku: matched?.sku || item.sku,
+            nombre: matched?.nombre || item.nombre,
+            delta: item.qty,
+          });
+          if (matched) {
+            deltaByLocalProdId.set(
+              matched.id,
+              (deltaByLocalProdId.get(matched.id) || 0) + item.qty
+            );
+          }
         }
+        deltaByLocalProdId.forEach((delta, prodId) => {
+          const cur = products.find((p) => p.id === prodId);
+          if (cur) {
+            updatedStocks.push({id: prodId, stock: Math.max(0, cur.stock + delta)});
+          }
+        });
+      }
+
+      const nextSale: Sale = {
+        ...targetSale,
+        estado: nextEstado,
+        stockReingresado: willBeReturned ? needsRestock || prevRestocked : false,
+        motivoDevolucion: willBeReturned ? motivo : undefined,
+      };
+
+      const res = await changeSaleStatusCloud(
+        empresa.id,
+        nextSale,
+        shouldRestock,
+        motivo,
+        updatedStocks,
+        stockDeltas
       );
-      return `Orden ${targetSale.orden} actualizada a estado ${nextEstado}.`;
+
+      const effectiveSale: Sale = res?.downgradedToCancel
+        ? {
+            ...nextSale,
+            estado: 'Cancelada',
+            stockReingresado: res.stockReingresado,
+          }
+        : {
+            ...nextSale,
+            stockReingresado: res?.stockReingresado ?? nextSale.stockReingresado,
+          };
+
+      if (deltaByLocalProdId.size > 0) {
+        setProducts((prev) => {
+          const nextProds = prev.map((p) => {
+            const delta = deltaByLocalProdId.get(p.id);
+            return delta ? {...p, stock: Math.max(0, p.stock + delta)} : p;
+          });
+          localStore.saveProducts(nextProds, empresa.id);
+          return nextProds;
+        });
+      }
+      syncLocalSaleState(effectiveSale);
+
+      if (
+        action.actionType === 'confirm_sale_payment' &&
+        targetSale.estado === 'Pendiente' &&
+        effectiveSale.estado === 'Pagada'
+      ) {
+        const phoneMatch = /Cel:\s*([+\d\s()-]{7,20})/i.exec(effectiveSale.notas || '');
+        const salePhoneDigits = phoneMatch ? phoneMatch[1].replace(/\D/g, '') : '';
+        const saleNameNorm = (effectiveSale.cliente || '').trim().toLowerCase();
+        const isGenericName =
+          !saleNameNorm ||
+          saleNameNorm === 'mostrador / cliente general' ||
+          saleNameNorm === 'comprador tienda online';
+        const matchedCustomer =
+          customers.find((c) => c.id === effectiveSale.clienteId) ||
+          (salePhoneDigits.length >= 7
+            ? customers.find((c) => (c.tel || '').replace(/\D/g, '') === salePhoneDigits)
+            : undefined) ||
+          (!isGenericName
+            ? customers.find((c) => (c.nombre || '').trim().toLowerCase() === saleNameNorm)
+            : undefined);
+        const customerEmail = matchedCustomer?.email?.trim();
+        if (customerEmail && customerEmail.includes('@')) {
+          appendEmailLog(
+            {
+              para: customerEmail,
+              asunto: `Pago confirmado ${effectiveSale.orden} — ${empresa.nombre}`,
+              tipo: 'Recibo',
+            },
+            {
+              textBody: [
+                `Hola ${effectiveSale.cliente},`,
+                '',
+                `Confirmamos la aprobación del pago de tu orden ${effectiveSale.orden} en ${empresa.nombre}.`,
+                `Total pagado: ${formatCOP(effectiveSale.total)} (${effectiveSale.pago}).`,
+                effectiveSale.transportadora
+                  ? `Transportadora: ${effectiveSale.transportadora}${
+                      effectiveSale.guia ? ` · Guía: ${effectiveSale.guia}` : ''
+                    }`
+                  : '',
+                '',
+                'Pronto recibirás actualizaciones de despacho.',
+              ]
+                .filter((line) => line !== '')
+                .join('\n'),
+            }
+          );
+        }
+      }
+
+      notify(`Orden ${effectiveSale.orden} actualizada a ${effectiveSale.estado}`, 'success');
+      return `Orden ${effectiveSale.orden} actualizada a estado ${effectiveSale.estado}.`;
     }
 
     if (action.actionType === 'create_purchase_draft') {
-      const targetProd = products.find((p) => p.id === action.targetId) || products[0];
+      const detPurchaseId = buildDeterministicAiPurchaseId(action.id);
+
+      if (useCloudAuthority) {
+        const existingCloud = await findExistingPurchaseForAiAction(
+          empresa.id,
+          action.id,
+          opKey
+        );
+        if (existingCloud) {
+          const mappedExisting = mapFreshPurchaseRowForAi(existingCloud);
+          syncLocalPurchaseState(mappedExisting);
+          return `Borrador de compra ${mappedExisting.orden} ya estaba registrado (idempotente, sin duplicar).`;
+        }
+      } else {
+        const existingLocal = purchases.find(
+          (p) => p.id === detPurchaseId || (p.notas || '').includes(`[ai_op:${opKey}]`)
+        );
+        if (existingLocal) {
+          return `Borrador de compra ${existingLocal.orden} ya estaba registrado (idempotente, sin duplicar).`;
+        }
+      }
+
+      let targetProd: Product | undefined;
+      if (useCloudAuthority && action.targetId) {
+        const freshProd = await fetchFreshProductForAiAction(empresa.id, action.targetId);
+        if (freshProd) targetProd = mapFreshProductRowForAi(freshProd);
+      }
+      if (!targetProd) {
+        targetProd = products.find((p) => p.id === action.targetId) || products[0];
+      }
       if (!targetProd) {
         throw new Error('No hay producto base para crear la orden de compra.');
       }
       const qty = Math.max(1, Math.round(numVal || targetProd.minStock * 2 || 5));
+      const baseNotes = (noteVal || 'Reposición sugerida por Inventario Inteligente IA').trim();
+      const taggedNotes = baseNotes.includes(`[ai_op:${opKey}]`)
+        ? baseNotes
+        : `${baseNotes} [ai_op:${opKey}]`;
       const newOrder: Purchase = {
-        id: genId('OC'),
+        id: detPurchaseId,
         orden: nextSequentialCode(
           'OC-',
           purchases.map((p) => p.orden),
@@ -2022,9 +2432,15 @@ export default function App() {
         total: Number(targetProd.costo || 0) * qty,
         fecha: todayISO(),
         estado: 'Pendiente',
-        notas: noteVal || 'Reposición sugerida por Inventario Inteligente IA',
+        notas: taggedNotes,
       };
-      await handleCreatePurchase(newOrder);
+      if (useCloudAuthority) {
+        await savePurchaseCloud(empresa.id, newOrder);
+        syncLocalPurchaseState(newOrder);
+        notify(`Orden ${newOrder.orden} creada`, 'success');
+      } else {
+        await handleCreatePurchase(newOrder);
+      }
       return `Borrador de compra ${newOrder.orden} creado (${qty} ud de ${targetProd.nombre}).`;
     }
 

@@ -163,26 +163,41 @@ if (hasValidSupabaseUrl && serviceRoleKey) {
   }
 }
 
+let lastSharedRateFallbackLogMs = 0;
+
 async function checkSharedRateLimit(bucketKey, maxRequests, windowSeconds) {
   const windowMs = windowSeconds * 1000;
   if (!supabaseAdmin) {
     return checkSlidingRateLimit(bucketKey, maxRequests, windowMs);
   }
+  let timer = null;
   try {
-    const rpcPromise = supabaseAdmin.rpc('check_rate_limit_yabi', {
-      p_bucket_key: String(bucketKey || '').slice(0, 180),
-      p_max_requests: maxRequests,
-      p_window_seconds: windowSeconds,
+    const rpcPromise = Promise.resolve(
+      supabaseAdmin.rpc('check_rate_limit_yabi', {
+        p_bucket_key: String(bucketKey || '').slice(0, 180),
+        p_max_requests: maxRequests,
+        p_window_seconds: windowSeconds,
+      })
+    ).catch((err) => ({data: null, error: {message: err instanceof Error ? err.message : 'rpc_error'}}));
+
+    const timeoutPromise = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({data: null, error: {message: 'rate_limit_timeout'}}), 1200);
     });
-    const timeoutPromise = new Promise((resolve) =>
-      setTimeout(() => resolve({data: null, error: {message: 'rate_limit_timeout'}}), 1200)
-    );
     const {data, error} = await Promise.race([rpcPromise, timeoutPromise]);
     if (!error && typeof data === 'boolean') {
       return data;
     }
+    if (Date.now() - lastSharedRateFallbackLogMs > 60_000) {
+      lastSharedRateFallbackLogMs = Date.now();
+      console.warn(
+        '[RateLimit] Fallback local en memoria por indisponibilidad/timeout de Supabase:',
+        error?.message || 'respuesta inválida'
+      );
+    }
   } catch {
     // Fallback al bucket en memoria si el RPC falla o tarda
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   return checkSlidingRateLimit(bucketKey, maxRequests, windowMs);
 }
@@ -545,7 +560,7 @@ app.post('/api/emails/send', async (req, res) => {
   if (!auth.localOperator && !['superadmin', 'admin', 'vendedor'].includes(auth.rol || '')) {
     return res.status(403).json({error: 'Rol sin permiso para enviar notificaciones por correo.'});
   }
-  if (!auth.localOperator && auth.rol !== 'superadmin' && auth.empresaId) {
+  if (!auth.localOperator && auth.rol !== 'superadmin') {
     const subCheck = await checkEmpresaSubscriptionRender(auth.empresaId);
     if (!subCheck.ok) {
       return res.status(subCheck.status).json({error: subCheck.error});
@@ -623,7 +638,8 @@ app.post('/api/emails/send', async (req, res) => {
 // Firma de integridad SHA-256 para checkout Wompi Colombia
 app.post('/api/wompi/signature', async (req, res) => {
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-  if (!checkSlidingRateLimit(`wompi_sig:${clientIp}`, 30, 5 * 60 * 1000)) {
+  const wompiSigRateOk = await checkSharedRateLimit(`wompi_sig:${clientIp}`, 45, 300);
+  if (!wompiSigRateOk) {
     return res.status(429).json({error: 'Demasiadas solicitudes de pago. Intenta en unos minutos.'});
   }
   if (!supabaseAdmin) {
@@ -699,7 +715,8 @@ app.post('/api/wompi/signature', async (req, res) => {
 // Verificación de estado de transacción Wompi al volver del checkout
 app.get('/api/wompi/transactions/:id', async (req, res) => {
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-  if (!checkSlidingRateLimit(`wompi_tx:${clientIp}`, 30, 5 * 60 * 1000)) {
+  const wompiTxRateOk = await checkSharedRateLimit(`wompi_tx:${clientIp}`, 45, 300);
+  if (!wompiTxRateOk) {
     return res.status(429).json({error: 'Demasiadas consultas de transacción. Espera unos minutos.'});
   }
   if (!supabaseAdmin) {
@@ -906,16 +923,64 @@ if (aiClientRender) {
 const sanitizeAiStr = sanitizeText;
 const sanitizeAiNum = sanitizeNumber;
 
-async function checkEmpresaSubscriptionRender(empresaId) {
-  if (!supabaseAdmin || !empresaId) return {ok: true};
+async function checkEmpresaSubscriptionRender(empresaId, timeoutMs = 4000) {
+  if (!supabaseAdmin) {
+    return {
+      ok: false,
+      status: 503,
+      error:
+        'Servicio de validación de suscripción temporalmente no disponible. Intenta de nuevo en unos instantes.',
+    };
+  }
+  const cleanEmpresaId = String(empresaId || '').trim();
+  if (!cleanEmpresaId) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'No se pudo identificar la empresa asociada para validar la suscripción.',
+    };
+  }
+  let timer = null;
   try {
-    const {data: empRow, error} = await supabaseAdmin
-      .from('empresas')
-      .select('id, activa, suscripcion_estado, prueba_fin, pagado_hasta, created_at')
-      .eq('id', empresaId)
-      .maybeSingle();
-    if (error) return {ok: true};
-    if (!empRow || !isEmpresaSubscriptionActiveRow(empRow)) {
+    const queryPromise = Promise.resolve(
+      supabaseAdmin
+        .from('empresas')
+        .select('id, activa, suscripcion_estado, prueba_fin, pagado_hasta, created_at')
+        .eq('id', cleanEmpresaId)
+        .maybeSingle()
+    ).catch((err) => ({
+      data: null,
+      error: {message: err instanceof Error ? err.message : 'subscription_query_error'},
+    }));
+
+    const timeoutPromise = new Promise((resolve) => {
+      timer = setTimeout(
+        () => resolve({data: null, error: {message: 'subscription_check_timeout'}}),
+        timeoutMs
+      );
+    });
+
+    const {data: empRow, error} = await Promise.race([queryPromise, timeoutPromise]);
+    if (error) {
+      console.warn(
+        '[SubscriptionCheck] Error o timeout verificando suscripción:',
+        error.message || 'error desconocido'
+      );
+      return {
+        ok: false,
+        status: 503,
+        error:
+          'No se pudo verificar el estado de la suscripción en este momento. Intenta de nuevo en unos instantes.',
+      };
+    }
+    if (!empRow) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Empresa no encontrada o sin suscripción habilitada para operar.',
+      };
+    }
+    if (!isEmpresaSubscriptionActiveRow(empRow)) {
       return {
         ok: false,
         status: 403,
@@ -923,8 +988,19 @@ async function checkEmpresaSubscriptionRender(empresaId) {
       };
     }
     return {ok: true};
-  } catch {
-    return {ok: true};
+  } catch (err) {
+    console.warn(
+      '[SubscriptionCheck] Excepción verificando suscripción:',
+      err instanceof Error ? err.message : 'error inesperado'
+    );
+    return {
+      ok: false,
+      status: 503,
+      error:
+        'No se pudo verificar el estado de la suscripción en este momento. Intenta de nuevo en unos instantes.',
+    };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -1099,26 +1175,41 @@ app.post('/api/ai-agent', async (req, res) => {
     }
 
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const aiRateOk = await checkSharedRateLimit(
-      `ai_agent:${mode}:${clientIp}`,
-      mode === 'storefront' ? 25 : 60,
-      300
-    );
-    if (!aiRateOk) {
-      return res.status(429).json({
-        error: 'Demasiadas consultas en poco tiempo. Espera unos minutos antes de volver a intentar.',
-      });
-    }
-
     let ctx = body.context && typeof body.context === 'object' ? body.context : {};
     let actor = null;
     let effectiveEmpresaId = sanitizeAiStr(ctx.empresaId || body.empresaId || '', 32);
     telemetryEmpresaId = effectiveEmpresaId;
 
+    if (mode === 'storefront') {
+      const sfBucketEmp = EMPRESA_ID_REGEX.test(effectiveEmpresaId) ? effectiveEmpresaId : 'global';
+      const sfRateOk = await checkSharedRateLimit(`ai_agent:sf:${sfBucketEmp}:${clientIp}`, 25, 300);
+      if (!sfRateOk) {
+        return res.status(429).json({
+          error: 'Demasiadas consultas en poco tiempo. Espera unos minutos antes de volver a intentar.',
+        });
+      }
+    }
+
     if (mode === 'admin') {
+      const admIpGuardOk = await checkSharedRateLimit(`ai_agent:adm_ip:${clientIp}`, 150, 300);
+      if (!admIpGuardOk) {
+        return res.status(429).json({
+          error: 'Demasiadas solicitudes desde esta red. Espera unos minutos antes de volver a intentar.',
+        });
+      }
       actor = await verifyTeamMember(req);
       if (!actor.ok) {
         return res.status(actor.status || 401).json({error: actor.error});
+      }
+      const admUserOk = await checkSharedRateLimit(
+        `ai_agent:adm_uid:${actor.uid || clientIp}`,
+        60,
+        300
+      );
+      if (!admUserOk) {
+        return res.status(429).json({
+          error: 'Demasiadas consultas en poco tiempo. Espera unos minutos antes de volver a intentar.',
+        });
       }
       const targetEmp = effectiveEmpresaId;
       if (
@@ -1138,7 +1229,7 @@ app.post('/api/ai-agent', async (req, res) => {
       if (effectiveEmpresaId) {
         ctx = {...ctx, empresaId: effectiveEmpresaId};
       }
-      if (!actor.localOperator && actor.rol !== 'superadmin' && effectiveEmpresaId) {
+      if (!actor.localOperator && actor.rol !== 'superadmin') {
         const subCheck = await checkEmpresaSubscriptionRender(effectiveEmpresaId);
         if (!subCheck.ok) {
           return res.status(subCheck.status).json({error: subCheck.error});
@@ -1521,12 +1612,25 @@ app.post('/api/ai-ecosystem', async (req, res) => {
       });
     }
 
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const ecoIpGuardOk = await checkSharedRateLimit(`ai_eco:ip_guard:${clientIp}`, 150, 300);
+    if (!ecoIpGuardOk) {
+      return res.status(429).json({
+        error: 'Demasiadas solicitudes al Ecosistema IA desde esta red. Espera unos minutos.',
+      });
+    }
+
     const actor = await verifyTeamMember(req);
     if (!actor.ok) {
       return res.status(actor.status || 401).json({error: actor.error});
     }
 
-    if (!checkSlidingRateLimit(`ai_eco:${actor.uid || req.ip || 'unknown'}`, 60, 5 * 60 * 1000)) {
+    const ecoUserKey =
+      actor.uid && actor.uid !== 'local-operator'
+        ? `ai_eco:${actor.empresaId || 'global'}:${actor.uid}`
+        : `ai_eco:ip:${clientIp}`;
+    const ecoRateOk = await checkSharedRateLimit(ecoUserKey, 60, 300);
+    if (!ecoRateOk) {
       return res.status(429).json({
         error: 'Límite temporal del Ecosistema IA alcanzado. Intenta nuevamente en unos minutos.',
       });
@@ -1556,7 +1660,7 @@ app.post('/api/ai-ecosystem', async (req, res) => {
         : targetEmp || actor.empresaId;
     telemetryEmpresaId = effectiveEmpresaId;
 
-    if (!actor.localOperator && actor.rol !== 'superadmin' && effectiveEmpresaId) {
+    if (!actor.localOperator && actor.rol !== 'superadmin') {
       const subCheck = await checkEmpresaSubscriptionRender(effectiveEmpresaId);
       if (!subCheck.ok) {
         return res.status(subCheck.status).json({error: subCheck.error});
