@@ -222,7 +222,7 @@ BEGIN
     END IF;
   END IF;
 
-  -- 0.8b Compatibilidad de public.ai_runtime_control si fue conservada tras rollback operativo
+  -- 0.8b Compatibilidad de public.ai_runtime_control si fue conservada tras rollback o versión previa (p. ej. Staging id='global' / required_client_tag)
   IF to_regclass('public.ai_runtime_control') IS NOT NULL THEN
     IF NOT EXISTS (
       SELECT 1 FROM pg_class c
@@ -234,17 +234,45 @@ BEGIN
 
     SELECT array_agg(req_col)
     INTO v_missing
-    FROM unnest(ARRAY[
-      'id','ai_maintenance_mode','min_client_tag','enforce_client_tag_on_direct_writes',
-      'maintenance_reason','updated_by','updated_at'
-    ]) AS req_col
+    FROM unnest(ARRAY['id', 'ai_maintenance_mode']) AS req_col
     WHERE NOT EXISTS (
       SELECT 1 FROM information_schema.columns ic
       WHERE ic.table_schema = 'public' AND ic.table_name = 'ai_runtime_control' AND ic.column_name = req_col
     );
     IF COALESCE(array_length(v_missing, 1), 0) > 0 THEN
-      RAISE EXCEPTION 'PRECONDICION FALLIDA: public.ai_runtime_control existente carece de columna(s): %', array_to_string(v_missing, ', ');
+      RAISE EXCEPTION 'PRECONDICION FALLIDA: public.ai_runtime_control existente carece de columna(s) base: %', array_to_string(v_missing, ', ');
     END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns ic
+      WHERE ic.table_schema = 'public'
+        AND ic.table_name = 'ai_runtime_control'
+        AND ic.column_name IN ('min_client_tag', 'required_client_tag')
+    ) THEN
+      RAISE EXCEPTION 'PRECONDICION FALLIDA: public.ai_runtime_control existente no contiene min_client_tag ni required_client_tag.';
+    END IF;
+
+    FOR v_col IN
+      SELECT req.col, req.expected_type, ic.data_type
+      FROM (VALUES
+        ('id', 'text'),
+        ('ai_maintenance_mode', 'boolean'),
+        ('min_client_tag', 'text'),
+        ('required_client_tag', 'text'),
+        ('enforce_client_tag_on_direct_writes', 'boolean'),
+        ('ai_execution_enabled', 'boolean'),
+        ('maintenance_reason', 'text'),
+        ('updated_by', 'text'),
+        ('updated_at', 'timestamp with time zone')
+      ) AS req(col, expected_type)
+      JOIN information_schema.columns ic
+        ON ic.table_schema = 'public' AND ic.table_name = 'ai_runtime_control' AND ic.column_name = req.col
+    LOOP
+      IF v_col.data_type <> v_col.expected_type THEN
+        RAISE EXCEPTION 'PRECONDICION FALLIDA: public.ai_runtime_control.% tiene tipo "%" y se esperaba "%".',
+          v_col.col, v_col.data_type, v_col.expected_type;
+      END IF;
+    END LOOP;
   END IF;
 
   -- 0.9 Compatibilidad de índices y triggers que la migración creará o reemplazará
@@ -318,7 +346,10 @@ BEGIN
       END IF;
     ELSIF v_fn.ret <> 'jsonb'
        OR NOT (
-         (v_fn.proname = 'set_ai_maintenance_mode_yabi' AND v_fn.args = 'p_maintenance boolean, p_reason text, p_min_client_tag text, p_enforce_client_tag_on_direct_writes boolean')
+         (v_fn.proname = 'set_ai_maintenance_mode_yabi' AND (
+           v_fn.args = 'p_maintenance boolean, p_reason text, p_min_client_tag text, p_enforce_client_tag_on_direct_writes boolean'
+           OR v_fn.args LIKE 'p_maintenance boolean, p_execution_enabled boolean%'
+         ))
          OR (v_fn.proname = 'claim_ai_pending_action_yabi' AND v_fn.args = 'p_action_id text, p_empresa_id text, p_decision text, p_lease_seconds integer')
          OR (v_fn.proname = 'finalize_ai_pending_action_yabi' AND v_fn.args = 'p_action_id text, p_empresa_id text, p_final_status text, p_execution_result text, p_execution_error text, p_commercial_ref_id text')
          OR (v_fn.proname = 'recover_ai_pending_action_yabi' AND v_fn.args IN (
@@ -477,28 +508,93 @@ CREATE TABLE IF NOT EXISTS public.ai_runtime_control (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Normalización idempotente si existía esquema previo (p. ej. id='global', required_client_tag, ai_execution_enabled)
+ALTER TABLE public.ai_runtime_control
+  ADD COLUMN IF NOT EXISTS ai_maintenance_mode BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS min_client_tag TEXT NOT NULL DEFAULT 'yabi-web-f3',
+  ADD COLUMN IF NOT EXISTS enforce_client_tag_on_direct_writes BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS maintenance_reason TEXT,
+  ADD COLUMN IF NOT EXISTS updated_by TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+DO $$
+DECLARE
+  v_chk RECORD;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_runtime_control' AND column_name = 'required_client_tag'
+  ) THEN
+    EXECUTE $u$
+      UPDATE public.ai_runtime_control
+      SET min_client_tag = COALESCE(NULLIF(trim(required_client_tag), ''), NULLIF(trim(min_client_tag), ''), 'yabi-web-f3')
+    $u$;
+    ALTER TABLE public.ai_runtime_control ALTER COLUMN required_client_tag DROP NOT NULL;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_runtime_control' AND column_name = 'ai_execution_enabled'
+  ) THEN
+    ALTER TABLE public.ai_runtime_control ALTER COLUMN ai_execution_enabled DROP NOT NULL;
+    EXECUTE 'UPDATE public.ai_runtime_control SET ai_execution_enabled = false';
+  END IF;
+
+  FOR v_chk IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.ai_runtime_control'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ~* '\mid\M'
+  LOOP
+    EXECUTE format('ALTER TABLE public.ai_runtime_control DROP CONSTRAINT %I', v_chk.conname);
+  END LOOP;
+
+  IF EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'global')
+     AND NOT EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'singleton') THEN
+    UPDATE public.ai_runtime_control
+    SET id = 'singleton'
+    WHERE id = 'global';
+  ELSIF EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'global')
+        AND EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'singleton') THEN
+    DELETE FROM public.ai_runtime_control WHERE id = 'global';
+  END IF;
+
+  ALTER TABLE public.ai_runtime_control
+    ADD CONSTRAINT ai_runtime_control_id_check CHECK (id = 'singleton');
+END $$;
+
 INSERT INTO public.ai_runtime_control (
   id,
   ai_maintenance_mode,
   min_client_tag,
   enforce_client_tag_on_direct_writes,
   maintenance_reason,
-  updated_by
+  updated_by,
+  updated_at
 ) VALUES (
   'singleton',
   true,
   'yabi-web-f3',
   true,
   'Ventana de mantenimiento Fase 3: actualizando esquema SQL y clientes PWA antes de reabrir acciones IA.',
-  'migration_fase3_init'
+  'migration_fase3_init',
+  now()
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE
+SET ai_maintenance_mode = true,
+    min_client_tag = COALESCE(NULLIF(trim(ai_runtime_control.min_client_tag), ''), 'yabi-web-f3'),
+    enforce_client_tag_on_direct_writes = true,
+    maintenance_reason = 'Ventana de mantenimiento Fase 3: actualizando esquema SQL y clientes PWA antes de reabrir acciones IA.',
+    updated_by = 'migration_fase3_init',
+    updated_at = now();
 
 ALTER TABLE public.ai_runtime_control ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.ai_runtime_control FROM PUBLIC, anon;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.ai_runtime_control FROM authenticated;
 GRANT SELECT ON public.ai_runtime_control TO authenticated;
 
+DROP POLICY IF EXISTS "Lectura control runtime IA" ON public.ai_runtime_control;
 DROP POLICY IF EXISTS "Lectura estado mantenimiento IA" ON public.ai_runtime_control;
 CREATE POLICY "Lectura estado mantenimiento IA" ON public.ai_runtime_control
   FOR SELECT TO authenticated USING (true);
@@ -671,6 +767,24 @@ $$;
 
 REVOKE ALL ON FUNCTION public.is_compatible_yabi_client_header() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_compatible_yabi_client_header() TO authenticated, service_role;
+
+-- Retirar cualquier sobrecarga previa de set_ai_maintenance_mode_yabi antes de instalar la firma canónica Fase 3
+DO $$
+DECLARE
+  v_old RECORD;
+BEGIN
+  FOR v_old IN
+    SELECT p.oid::regprocedure AS sig
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'set_ai_maintenance_mode_yabi'
+      AND pg_get_function_identity_arguments(p.oid) <> 'p_maintenance boolean, p_reason text, p_min_client_tag text, p_enforce_client_tag_on_direct_writes boolean'
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', v_old.sig);
+    EXECUTE format('DROP FUNCTION %s', v_old.sig);
+  END LOOP;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.set_ai_maintenance_mode_yabi(
   p_maintenance BOOLEAN,

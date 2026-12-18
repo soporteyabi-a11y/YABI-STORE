@@ -51,6 +51,61 @@ CREATE TABLE IF NOT EXISTS public.ai_runtime_control (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+ALTER TABLE public.ai_runtime_control
+  ADD COLUMN IF NOT EXISTS ai_maintenance_mode BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS min_client_tag TEXT NOT NULL DEFAULT 'yabi-web-f3',
+  ADD COLUMN IF NOT EXISTS enforce_client_tag_on_direct_writes BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS maintenance_reason TEXT,
+  ADD COLUMN IF NOT EXISTS updated_by TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+DO $$
+DECLARE
+  v_chk RECORD;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_runtime_control' AND column_name = 'required_client_tag'
+  ) THEN
+    EXECUTE $u$
+      UPDATE public.ai_runtime_control
+      SET min_client_tag = COALESCE(NULLIF(trim(required_client_tag), ''), NULLIF(trim(min_client_tag), ''), 'yabi-web-f3')
+    $u$;
+    ALTER TABLE public.ai_runtime_control ALTER COLUMN required_client_tag DROP NOT NULL;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_runtime_control' AND column_name = 'ai_execution_enabled'
+  ) THEN
+    ALTER TABLE public.ai_runtime_control ALTER COLUMN ai_execution_enabled DROP NOT NULL;
+    EXECUTE 'UPDATE public.ai_runtime_control SET ai_execution_enabled = false';
+  END IF;
+
+  FOR v_chk IN
+    SELECT conname
+    FROM pg_constraint
+    WHERE conrelid = 'public.ai_runtime_control'::regclass
+      AND contype = 'c'
+      AND pg_get_constraintdef(oid) ~* '\mid\M'
+  LOOP
+    EXECUTE format('ALTER TABLE public.ai_runtime_control DROP CONSTRAINT %I', v_chk.conname);
+  END LOOP;
+
+  IF EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'global')
+     AND NOT EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'singleton') THEN
+    UPDATE public.ai_runtime_control
+    SET id = 'singleton'
+    WHERE id = 'global';
+  ELSIF EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'global')
+        AND EXISTS (SELECT 1 FROM public.ai_runtime_control WHERE id = 'singleton') THEN
+    DELETE FROM public.ai_runtime_control WHERE id = 'global';
+  END IF;
+
+  ALTER TABLE public.ai_runtime_control
+    ADD CONSTRAINT ai_runtime_control_id_check CHECK (id = 'singleton');
+END $$;
+
 INSERT INTO public.ai_runtime_control (
   id,
   ai_maintenance_mode,
@@ -80,6 +135,7 @@ REVOKE ALL ON public.ai_runtime_control FROM PUBLIC, anon;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.ai_runtime_control FROM authenticated;
 GRANT SELECT ON public.ai_runtime_control TO authenticated;
 
+DROP POLICY IF EXISTS "Lectura control runtime IA" ON public.ai_runtime_control;
 DROP POLICY IF EXISTS "Lectura estado mantenimiento IA" ON public.ai_runtime_control;
 CREATE POLICY "Lectura estado mantenimiento IA" ON public.ai_runtime_control
   FOR SELECT TO authenticated USING (true);
@@ -312,6 +368,18 @@ BEGIN
       EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', v_sig);
       EXECUTE format('DROP FUNCTION %s', v_sig);
     END IF;
+  END LOOP;
+
+  -- Limpiar también cualquier sobrecarga previa de set_ai_maintenance_mode_yabi
+  FOR v_sig IN
+    SELECT p.oid::regprocedure::text
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'set_ai_maintenance_mode_yabi'
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', v_sig);
+    EXECUTE format('DROP FUNCTION %s', v_sig);
   END LOOP;
 
   -- Restaurar ejecución manual de cambiar_estado_venta_yabi para fallback de OrdersView tras retirar _con_resultado_yabi
