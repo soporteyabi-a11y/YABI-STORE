@@ -2,10 +2,15 @@
 -- YA'BI STORE — Migración Incremental Definitiva (H1–H7):
 -- Concurrencia Distribuida, Bloqueo RLS, Idempotencia Comercial Real y Permisos
 -- ESTADO: NO EJECUTADO AUTOMÁTICAMENTE (revisar y ejecutar manualmente en Supabase SQL Editor).
--- ORDEN DE DESPLIEGUE RECOMENDADO (H7):
+-- ORDEN DE DESPLIEGUE CONTROLADO (CON BARRERA CENTRALIZADA DE MANTENIMIENTO):
 --   1) Ejecutar esta migración en Supabase SQL Editor.
---   2) Verificar funciones, privilegios, políticas RLS y tabla ai_commercial_executions.
---   3) Desplegar frontend actualizado (PWA se actualizará automáticamente vía version.json / sw.js).
+--      * public.ai_runtime_control inicia en ai_maintenance_mode = true y
+--        enforce_client_tag_on_direct_writes = true (fail-closed: clientes antiguos no pueden
+--        ejecutar acciones IA ni escrituras directas legacy durante la ventana; POS/recibir_compra/
+--        órdenes manuales siguen operando).
+--   2) Desplegar frontend actualizado en Render (con cabecera X-Client-Info: yabi-web-f3).
+--   3) Verificar despliegue y ejecutar en Supabase SQL Editor (o como superadmin):
+--        SELECT public.set_ai_maintenance_mode_yabi(false, NULL, 'yabi-web-f3', true);
 -- DEPENDENCIAS: Requiere tablas y funciones previas de supabase_schema.sql / ai_ecosystem_migration.sql:
 --   public.ai_pending_actions, public.ai_agent_logs, public.usuarios, public.empresas,
 --   public.compras, public.productos, public.ventas,
@@ -217,6 +222,31 @@ BEGIN
     END IF;
   END IF;
 
+  -- 0.8b Compatibilidad de public.ai_runtime_control si fue conservada tras rollback operativo
+  IF to_regclass('public.ai_runtime_control') IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relname = 'ai_runtime_control' AND c.relkind IN ('r', 'p')
+    ) THEN
+      RAISE EXCEPTION 'PRECONDICION FALLIDA: public.ai_runtime_control existe pero no es una tabla.';
+    END IF;
+
+    SELECT array_agg(req_col)
+    INTO v_missing
+    FROM unnest(ARRAY[
+      'id','ai_maintenance_mode','min_client_tag','enforce_client_tag_on_direct_writes',
+      'maintenance_reason','updated_by','updated_at'
+    ]) AS req_col
+    WHERE NOT EXISTS (
+      SELECT 1 FROM information_schema.columns ic
+      WHERE ic.table_schema = 'public' AND ic.table_name = 'ai_runtime_control' AND ic.column_name = req_col
+    );
+    IF COALESCE(array_length(v_missing, 1), 0) > 0 THEN
+      RAISE EXCEPTION 'PRECONDICION FALLIDA: public.ai_runtime_control existente carece de columna(s): %', array_to_string(v_missing, ', ');
+    END IF;
+  END IF;
+
   -- 0.9 Compatibilidad de índices y triggers que la migración creará o reemplazará
   FOR v_idx IN
     SELECT c.relname AS idx_name, tbl.relname AS table_name
@@ -260,6 +290,10 @@ BEGIN
     JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public'
       AND p.proname IN (
+        'is_ai_module_operational',
+        'assert_ai_module_operational_yabi',
+        'is_compatible_yabi_client_header',
+        'set_ai_maintenance_mode_yabi',
         'claim_ai_pending_action_yabi',
         'finalize_ai_pending_action_yabi',
         'recover_ai_pending_action_yabi',
@@ -274,9 +308,18 @@ BEGIN
       IF v_fn.args <> '' OR v_fn.ret <> 'trigger' THEN
         RAISE EXCEPTION 'PRECONDICION FALLIDA: Función preexistente touch_productos_updated_at_yabi(%) RETURNS % incompatible.', v_fn.args, v_fn.ret;
       END IF;
+    ELSIF v_fn.proname IN ('is_ai_module_operational', 'is_compatible_yabi_client_header') THEN
+      IF v_fn.args <> '' OR v_fn.ret <> 'boolean' THEN
+        RAISE EXCEPTION 'PRECONDICION FALLIDA: Función preexistente %(%) RETURNS % incompatible.', v_fn.proname, v_fn.args, v_fn.ret;
+      END IF;
+    ELSIF v_fn.proname = 'assert_ai_module_operational_yabi' THEN
+      IF v_fn.args <> '' OR v_fn.ret <> 'void' THEN
+        RAISE EXCEPTION 'PRECONDICION FALLIDA: Función preexistente assert_ai_module_operational_yabi(%) RETURNS % incompatible.', v_fn.args, v_fn.ret;
+      END IF;
     ELSIF v_fn.ret <> 'jsonb'
        OR NOT (
-         (v_fn.proname = 'claim_ai_pending_action_yabi' AND v_fn.args = 'p_action_id text, p_empresa_id text, p_decision text, p_lease_seconds integer')
+         (v_fn.proname = 'set_ai_maintenance_mode_yabi' AND v_fn.args = 'p_maintenance boolean, p_reason text, p_min_client_tag text, p_enforce_client_tag_on_direct_writes boolean')
+         OR (v_fn.proname = 'claim_ai_pending_action_yabi' AND v_fn.args = 'p_action_id text, p_empresa_id text, p_decision text, p_lease_seconds integer')
          OR (v_fn.proname = 'finalize_ai_pending_action_yabi' AND v_fn.args = 'p_action_id text, p_empresa_id text, p_final_status text, p_execution_result text, p_execution_error text, p_commercial_ref_id text')
          OR (v_fn.proname = 'recover_ai_pending_action_yabi' AND v_fn.args IN (
               'p_action_id text, p_empresa_id text, p_resolution text, p_execution_result text, p_execution_error text, p_commercial_ref_id text',
@@ -423,26 +466,307 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_compras_empresa_ai_opkey
   ON public.compras (empresa_id, ai_operation_key)
   WHERE ai_operation_key IS NOT NULL;
 
--- 5. H2: Bloquear UPDATE/DELETE directos sobre public.ai_pending_actions (solo RPCs SECURITY DEFINER pueden mutar estado)
+-- 4b. Barrera centralizada de mantenimiento y compatibilidad de versión de cliente (fail-closed)
+CREATE TABLE IF NOT EXISTS public.ai_runtime_control (
+  id TEXT PRIMARY KEY CHECK (id = 'singleton'),
+  ai_maintenance_mode BOOLEAN NOT NULL DEFAULT true,
+  min_client_tag TEXT NOT NULL DEFAULT 'yabi-web-f3',
+  enforce_client_tag_on_direct_writes BOOLEAN NOT NULL DEFAULT true,
+  maintenance_reason TEXT,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.ai_runtime_control (
+  id,
+  ai_maintenance_mode,
+  min_client_tag,
+  enforce_client_tag_on_direct_writes,
+  maintenance_reason,
+  updated_by
+) VALUES (
+  'singleton',
+  true,
+  'yabi-web-f3',
+  true,
+  'Ventana de mantenimiento Fase 3: actualizando esquema SQL y clientes PWA antes de reabrir acciones IA.',
+  'migration_fase3_init'
+)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.ai_runtime_control ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.ai_runtime_control FROM PUBLIC, anon;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.ai_runtime_control FROM authenticated;
+GRANT SELECT ON public.ai_runtime_control TO authenticated;
+
+DROP POLICY IF EXISTS "Lectura estado mantenimiento IA" ON public.ai_runtime_control;
+CREATE POLICY "Lectura estado mantenimiento IA" ON public.ai_runtime_control
+  FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Bloquear insert directo control IA" ON public.ai_runtime_control;
+CREATE POLICY "Bloquear insert directo control IA" ON public.ai_runtime_control
+  AS RESTRICTIVE FOR INSERT WITH CHECK (false);
+
+DROP POLICY IF EXISTS "Bloquear update directo control IA" ON public.ai_runtime_control;
+CREATE POLICY "Bloquear update directo control IA" ON public.ai_runtime_control
+  AS RESTRICTIVE FOR UPDATE USING (false) WITH CHECK (false);
+
+DROP POLICY IF EXISTS "Bloquear delete directo control IA" ON public.ai_runtime_control;
+CREATE POLICY "Bloquear delete directo control IA" ON public.ai_runtime_control
+  AS RESTRICTIVE FOR DELETE USING (false);
+
+CREATE OR REPLACE FUNCTION public.is_ai_module_operational()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_ctrl RECORD;
+  v_raw_headers TEXT;
+  v_headers JSONB;
+  v_client_info TEXT;
+BEGIN
+  SELECT ai_maintenance_mode, min_client_tag
+  INTO v_ctrl
+  FROM public.ai_runtime_control
+  WHERE id = 'singleton'
+  LIMIT 1;
+
+  IF NOT FOUND OR v_ctrl.ai_maintenance_mode IS DISTINCT FROM false THEN
+    RETURN false;
+  END IF;
+
+  IF NULLIF(trim(COALESCE(v_ctrl.min_client_tag, '')), '') IS NOT NULL THEN
+    v_raw_headers := NULLIF(trim(COALESCE(current_setting('request.headers', true), '')), '');
+    IF v_raw_headers IS NULL THEN
+      RETURN false;
+    END IF;
+    BEGIN
+      v_headers := v_raw_headers::jsonb;
+    EXCEPTION WHEN OTHERS THEN
+      RETURN false;
+    END;
+    v_client_info := COALESCE(
+      NULLIF(trim(COALESCE(v_headers->>'x-client-info', '')), ''),
+      NULLIF(trim(COALESCE(v_headers->>'X-Client-Info', '')), ''),
+      ''
+    );
+    IF v_client_info = '' THEN
+      RETURN false;
+    END IF;
+    IF v_client_info <> v_ctrl.min_client_tag
+       AND v_client_info NOT LIKE v_ctrl.min_client_tag || '/%'
+       AND v_client_info NOT LIKE v_ctrl.min_client_tag || ';%'
+       AND v_client_info NOT LIKE v_ctrl.min_client_tag || '-%' THEN
+      RETURN false;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.is_ai_module_operational() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_ai_module_operational() TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.assert_ai_module_operational_yabi()
+RETURNS VOID
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_ctrl RECORD;
+BEGIN
+  IF public.is_ai_module_operational() THEN
+    RETURN;
+  END IF;
+
+  SELECT ai_maintenance_mode, min_client_tag, maintenance_reason
+  INTO v_ctrl
+  FROM public.ai_runtime_control
+  WHERE id = 'singleton'
+  LIMIT 1;
+
+  IF NOT FOUND OR v_ctrl.ai_maintenance_mode IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'MANTENIMIENTO_IA: %', COALESCE(
+      NULLIF(trim(COALESCE(v_ctrl.maintenance_reason, '')), ''),
+      'El módulo de acciones IA está en mantenimiento temporal mientras se sincroniza la base de datos y la aplicación.'
+    );
+  END IF;
+
+  RAISE EXCEPTION 'CLIENTE_DESACTUALIZADO: Tu navegador tiene una versión antigua de YA''BI Store (se requiere %). Recarga la aplicación para continuar.', COALESCE(
+    NULLIF(trim(COALESCE(v_ctrl.min_client_tag, '')), ''),
+    'yabi-web-f3'
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.assert_ai_module_operational_yabi() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.assert_ai_module_operational_yabi() TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.is_compatible_yabi_client_header()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_ctrl RECORD;
+  v_raw_headers TEXT;
+  v_headers JSONB;
+  v_client_info TEXT;
+BEGIN
+  SELECT enforce_client_tag_on_direct_writes, min_client_tag
+  INTO v_ctrl
+  FROM public.ai_runtime_control
+  WHERE id = 'singleton'
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  IF v_ctrl.enforce_client_tag_on_direct_writes = false THEN
+    RETURN true;
+  END IF;
+
+  IF NULLIF(trim(COALESCE(v_ctrl.min_client_tag, '')), '') IS NULL THEN
+    RETURN true;
+  END IF;
+
+  v_raw_headers := NULLIF(trim(COALESCE(current_setting('request.headers', true), '')), '');
+  IF v_raw_headers IS NULL THEN
+    RETURN false;
+  END IF;
+
+  BEGIN
+    v_headers := v_raw_headers::jsonb;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN false;
+  END;
+
+  v_client_info := COALESCE(
+    NULLIF(trim(COALESCE(v_headers->>'x-client-info', '')), ''),
+    NULLIF(trim(COALESCE(v_headers->>'X-Client-Info', '')), ''),
+    ''
+  );
+
+  IF v_client_info = '' THEN
+    RETURN false;
+  END IF;
+
+  RETURN (
+    v_client_info = v_ctrl.min_client_tag
+    OR v_client_info LIKE v_ctrl.min_client_tag || '/%'
+    OR v_client_info LIKE v_ctrl.min_client_tag || ';%'
+    OR v_client_info LIKE v_ctrl.min_client_tag || '-%'
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.is_compatible_yabi_client_header() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_compatible_yabi_client_header() TO authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.set_ai_maintenance_mode_yabi(
+  p_maintenance BOOLEAN,
+  p_reason TEXT DEFAULT NULL,
+  p_min_client_tag TEXT DEFAULT NULL,
+  p_enforce_client_tag_on_direct_writes BOOLEAN DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_user RECORD;
+  v_actor TEXT;
+  v_row public.ai_runtime_control%ROWTYPE;
+BEGIN
+  IF v_uid IS NOT NULL THEN
+    SELECT uid, rol, email INTO v_user FROM public.usuarios WHERE uid = v_uid LIMIT 1;
+    IF NOT FOUND OR v_user.rol <> 'superadmin' THEN
+      RAISE EXCEPTION 'No autorizado: solo superadmin puede cambiar el modo de mantenimiento IA.';
+    END IF;
+    v_actor := COALESCE(NULLIF(trim(v_user.email), ''), v_uid::text);
+  ELSE
+    IF current_user NOT IN ('postgres', 'supabase_admin', 'service_role') THEN
+      RAISE EXCEPTION 'No autorizado: requiere sesión superadmin o rol administrativo de servidor.';
+    END IF;
+    v_actor := current_user;
+  END IF;
+
+  INSERT INTO public.ai_runtime_control (
+    id,
+    ai_maintenance_mode,
+    min_client_tag,
+    enforce_client_tag_on_direct_writes,
+    maintenance_reason,
+    updated_by,
+    updated_at
+  ) VALUES (
+    'singleton',
+    COALESCE(p_maintenance, true),
+    COALESCE(NULLIF(trim(COALESCE(p_min_client_tag, '')), ''), 'yabi-web-f3'),
+    COALESCE(p_enforce_client_tag_on_direct_writes, true),
+    NULLIF(trim(COALESCE(p_reason, '')), ''),
+    v_actor,
+    now()
+  )
+  ON CONFLICT (id) DO UPDATE
+  SET ai_maintenance_mode = COALESCE(p_maintenance, ai_runtime_control.ai_maintenance_mode),
+      min_client_tag = COALESCE(NULLIF(trim(COALESCE(p_min_client_tag, '')), ''), ai_runtime_control.min_client_tag),
+      enforce_client_tag_on_direct_writes = COALESCE(p_enforce_client_tag_on_direct_writes, ai_runtime_control.enforce_client_tag_on_direct_writes),
+      maintenance_reason = CASE
+        WHEN COALESCE(p_maintenance, ai_runtime_control.ai_maintenance_mode) = false AND p_reason IS NULL THEN NULL
+        WHEN p_reason IS NOT NULL THEN NULLIF(trim(p_reason), '')
+        ELSE ai_runtime_control.maintenance_reason
+      END,
+      updated_by = v_actor,
+      updated_at = now()
+  RETURNING * INTO v_row;
+
+  RETURN jsonb_build_object(
+    'ok', true,
+    'control', to_jsonb(v_row)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.set_ai_maintenance_mode_yabi(BOOLEAN, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_ai_maintenance_mode_yabi(BOOLEAN, TEXT, TEXT, BOOLEAN) TO authenticated, service_role;
+
+-- 5. H2 + Barrera de versión/mantenimiento: Bloquear UPDATE/DELETE directos sobre public.ai_pending_actions
+--    y endurecer INSERT incluso para superadmin (sin falsificar estados ni metadatos ni evadir mantenimiento).
 ALTER TABLE public.ai_pending_actions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Proponer acciones IA empresa" ON public.ai_pending_actions;
 CREATE POLICY "Proponer acciones IA empresa" ON public.ai_pending_actions
   FOR INSERT WITH CHECK (
-    public.is_superadmin()
-    OR (
-      empresa_id = public.current_user_empresa_id()
-      AND public.is_company_subscription_active(empresa_id)
-      AND status = 'pendiente'
-      AND decided_by IS NULL
-      AND decided_at IS NULL
-      AND execution_result IS NULL
-      AND claimed_by IS NULL
-      AND claimed_by_uid IS NULL
-      AND claimed_at IS NULL
-      AND lease_expires_at IS NULL
-      AND COALESCE(execution_attempts, 0) = 0
-      AND commercial_ref_id IS NULL
-      AND execution_error IS NULL
+    public.is_ai_module_operational()
+    AND status = 'pendiente'
+    AND decided_by IS NULL
+    AND decided_at IS NULL
+    AND execution_result IS NULL
+    AND claimed_by IS NULL
+    AND claimed_by_uid IS NULL
+    AND claimed_at IS NULL
+    AND lease_expires_at IS NULL
+    AND COALESCE(execution_attempts, 0) = 0
+    AND commercial_ref_id IS NULL
+    AND execution_error IS NULL
+    AND (operation_key IS NULL OR operation_key = 'aiop_' || id)
+    AND (
+      public.is_superadmin()
+      OR (
+        empresa_id = public.current_user_empresa_id()
+        AND public.is_company_subscription_active(empresa_id)
+      )
     )
   );
 
@@ -472,6 +796,52 @@ CREATE POLICY "Bloquear delete directo acciones IA" ON public.ai_pending_actions
 REVOKE UPDATE, DELETE ON public.ai_pending_actions FROM authenticated, anon, PUBLIC;
 GRANT SELECT, INSERT ON public.ai_pending_actions TO authenticated;
 
+-- 5b. Bloquear RPC legacy de ventas y exigir cliente compatible en escrituras directas RLS
+--     (NO afecta RPCs SECURITY DEFINER: registrar_venta_pos, recibir_compra ni cambiar_estado_venta_con_resultado_yabi)
+DO $$
+BEGIN
+  IF to_regprocedure('public.cambiar_estado_venta_yabi(text,text,text,boolean,text)') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.cambiar_estado_venta_yabi(TEXT, TEXT, TEXT, BOOLEAN, TEXT) FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.cambiar_estado_venta_yabi(TEXT, TEXT, TEXT, BOOLEAN, TEXT) TO service_role;
+  END IF;
+END $$;
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 insert productos" ON public.productos;
+CREATE POLICY "Exigir cliente compatible Fase 3 insert productos" ON public.productos
+  AS RESTRICTIVE FOR INSERT WITH CHECK (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 update productos" ON public.productos;
+CREATE POLICY "Exigir cliente compatible Fase 3 update productos" ON public.productos
+  AS RESTRICTIVE FOR UPDATE USING (public.is_compatible_yabi_client_header()) WITH CHECK (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 delete productos" ON public.productos;
+CREATE POLICY "Exigir cliente compatible Fase 3 delete productos" ON public.productos
+  AS RESTRICTIVE FOR DELETE USING (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 insert compras" ON public.compras;
+CREATE POLICY "Exigir cliente compatible Fase 3 insert compras" ON public.compras
+  AS RESTRICTIVE FOR INSERT WITH CHECK (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 update compras" ON public.compras;
+CREATE POLICY "Exigir cliente compatible Fase 3 update compras" ON public.compras
+  AS RESTRICTIVE FOR UPDATE USING (public.is_compatible_yabi_client_header()) WITH CHECK (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 delete compras" ON public.compras;
+CREATE POLICY "Exigir cliente compatible Fase 3 delete compras" ON public.compras
+  AS RESTRICTIVE FOR DELETE USING (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 insert ventas" ON public.ventas;
+CREATE POLICY "Exigir cliente compatible Fase 3 insert ventas" ON public.ventas
+  AS RESTRICTIVE FOR INSERT WITH CHECK (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 update ventas" ON public.ventas;
+CREATE POLICY "Exigir cliente compatible Fase 3 update ventas" ON public.ventas
+  AS RESTRICTIVE FOR UPDATE USING (public.is_compatible_yabi_client_header()) WITH CHECK (public.is_compatible_yabi_client_header());
+
+DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 delete ventas" ON public.ventas;
+CREATE POLICY "Exigir cliente compatible Fase 3 delete ventas" ON public.ventas
+  AS RESTRICTIVE FOR DELETE USING (public.is_compatible_yabi_client_header());
+
 -- 6. RPC transaccional de reclamo exclusivo (Exclusión mutua distribuida con FOR UPDATE)
 CREATE OR REPLACE FUNCTION public.claim_ai_pending_action_yabi(
   p_action_id TEXT,
@@ -498,6 +868,8 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para autorizar acciones IA.';
   END IF;
+
+  PERFORM public.assert_ai_module_operational_yabi();
 
   IF v_clean_id IS NULL OR v_clean_emp IS NULL THEN
     RAISE EXCEPTION 'Identificador de acción IA y empresa requeridos.';
@@ -657,6 +1029,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para finalizar acciones IA.';
   END IF;
+  PERFORM public.assert_ai_module_operational_yabi();
   IF v_clean_id IS NULL OR v_clean_emp IS NULL THEN
     RAISE EXCEPTION 'Identificador de acción IA y empresa requeridos.';
   END IF;
@@ -855,6 +1228,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para recuperar acciones IA.';
   END IF;
+  PERFORM public.assert_ai_module_operational_yabi();
   IF v_clean_id IS NULL OR v_clean_emp IS NULL THEN
     RAISE EXCEPTION 'Identificador de acción IA y empresa requeridos.';
   END IF;
@@ -1102,6 +1476,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para ejecutar compras IA.';
   END IF;
+  PERFORM public.assert_ai_module_operational_yabi();
   IF v_clean_id IS NULL OR v_clean_emp IS NULL OR v_clean_pur_id IS NULL THEN
     RAISE EXCEPTION 'Identificador de acción IA, empresa y compra requeridos.';
   END IF;
@@ -1328,6 +1703,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para actualizar precios IA.';
   END IF;
+  PERFORM public.assert_ai_module_operational_yabi();
   IF v_clean_id IS NULL OR v_clean_emp IS NULL OR v_clean_prod IS NULL THEN
     RAISE EXCEPTION 'Acción IA, empresa y producto requeridos.';
   END IF;
@@ -1462,6 +1838,7 @@ BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Debes iniciar sesión para ajustar stock IA.';
   END IF;
+  PERFORM public.assert_ai_module_operational_yabi();
   IF v_clean_id IS NULL OR v_clean_emp IS NULL OR v_clean_prod IS NULL THEN
     RAISE EXCEPTION 'Acción IA, empresa y producto requeridos.';
   END IF;
@@ -1654,6 +2031,7 @@ BEGIN
     IF NOT FOUND OR v_user.rol NOT IN ('superadmin', 'admin') THEN
       RAISE EXCEPTION 'No autorizado: solo administradores pueden ejecutar cambios de orden desde IA.';
     END IF;
+    PERFORM public.assert_ai_module_operational_yabi();
     IF v_user.rol <> 'superadmin' AND v_user.empresa_id IS DISTINCT FROM v_clean_emp THEN
       RAISE EXCEPTION 'No autorizado para operar órdenes de otra empresa.';
     END IF;

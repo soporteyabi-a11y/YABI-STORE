@@ -96,7 +96,14 @@ export default defineConfig(() => {
           server.middlewares.use('/version.json', (_req, res) => {
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-            res.end(JSON.stringify({version: 'dev', builtAt: new Date().toISOString()}));
+            res.end(
+              JSON.stringify({
+                version: 'dev',
+                clientTag: 'yabi-web-f3',
+                forceReload: false,
+                builtAt: new Date().toISOString(),
+              })
+            );
           });
         },
         closeBundle(error?: Error): void {
@@ -105,7 +112,12 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir)) {
             fs.writeFileSync(
               path.join(distDir, 'version.json'),
-              JSON.stringify({version: buildVersion, builtAt: new Date().toISOString()}),
+              JSON.stringify({
+                version: buildVersion,
+                clientTag: 'yabi-web-f3',
+                forceReload: process.env.VITE_FORCE_CLIENT_RELOAD === 'true',
+                builtAt: new Date().toISOString(),
+              }),
               'utf-8'
             );
           }

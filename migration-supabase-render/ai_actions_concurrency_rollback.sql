@@ -1,19 +1,32 @@
 -- ============================================================================
--- YA'BI STORE — Rollback Operativo NO Destructivo (Concurrencia e Idempotencia IA)
+-- YA'BI STORE — Rollback Operativo NO Destructivo y Fail-Closed (Fase 3 IA)
 -- ESTADO: NO EJECUTADO AUTOMÁTICAMENTE.
 --
 -- SEPARACIÓN EXPLÍCITA:
---   A. REVERSIÓN OPERATIVA (ejecutada por este script):
+--   A. REVERSIÓN OPERATIVA FAIL-CLOSED (ejecutada por este script):
+--      0) Activa mantenimiento preventivo en public.ai_runtime_control
+--         (ai_maintenance_mode = true, enforce_client_tag_on_direct_writes = false)
+--         ANTES de retirar las RPCs Fase 3 para cerrar ventana de clientes antiguos.
 --      1) Normaliza filas en 'en_ejecucion' / 'fallida' hacia 'rechazada' (NUNCA 'pendiente'),
 --         preservando diagnóstico y dejando traza idempotente en ai_agent_logs.
---      2) Revoca y elimina únicamente el trigger trg_productos_touch_updated_at, su función
---         touch_productos_updated_at_yabi() y las 7 RPCs introducidas por esta migración.
---      3) Restaura los privilegios y políticas RLS originales de public.ai_pending_actions
---         y el CHECK original de 4 estados.
---      4) Elimina únicamente el índice operativo transitorio idx_ai_actions_en_ejecucion_lease.
+--      2) Revoca y elimina el trigger trg_productos_touch_updated_at, su función
+--         touch_productos_updated_at_yabi(), las 7 RPCs Fase 3 y las funciones auxiliares
+--         assert_ai_module_operational_yabi / is_compatible_yabi_client_header /
+--         set_ai_maintenance_mode_yabi; restaura EXECUTE en cambiar_estado_venta_yabi
+--         para órdenes manuales (OrdersView).
+--      3) Retira únicamente las políticas RESTRICTIVE de cabecera x-client-info en
+--         productos/compras/ventas (sin afectar POS, bodega ni ventas manuales), y
+--         MANTIENE BLOQUEADAS las mutaciones directas (UPDATE/DELETE) e inserciones
+--         mientras ai_maintenance_mode = true en public.ai_pending_actions (fail-closed:
+--         impide que un frontend legacy ejecute cambios comerciales sin ledger y protege
+--         las columnas históricas retenidas contra alteración directa).
+--      4) Restaura el CHECK original de 4 estados en public.ai_pending_actions y elimina
+--         únicamente el índice operativo transitorio idx_ai_actions_en_ejecucion_lease.
 --
 --   B. CONSERVACIÓN HISTÓRICA E IDEMPOTENCIA (NO eliminada por este script):
 --      * CONSERVA intactos:
+--          - public.ai_runtime_control (en modo mantenimiento ai_maintenance_mode = true)
+--            y public.is_ai_module_operational().
 --          - public.ai_commercial_executions (y su índice idx_ai_comm_exec_empresa_action),
 --            reafirmando RLS estricto de solo lectura para authenticated y bloqueo total a anon.
 --          - public.compras.ai_operation_key (y su índice único idx_compras_empresa_ai_opkey).
@@ -26,6 +39,118 @@
 --      * La PURGA HISTÓRICA definitiva es una operación administrativa separada, explícita
 --        y posterior a una conciliación contable y técnica autorizada.
 -- ============================================================================
+
+-- A.0 Activar mantenimiento preventivo en ai_runtime_control (fail-closed)
+CREATE TABLE IF NOT EXISTS public.ai_runtime_control (
+  id TEXT PRIMARY KEY CHECK (id = 'singleton'),
+  ai_maintenance_mode BOOLEAN NOT NULL DEFAULT true,
+  min_client_tag TEXT NOT NULL DEFAULT 'yabi-web-f3',
+  enforce_client_tag_on_direct_writes BOOLEAN NOT NULL DEFAULT false,
+  maintenance_reason TEXT,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.ai_runtime_control (
+  id,
+  ai_maintenance_mode,
+  min_client_tag,
+  enforce_client_tag_on_direct_writes,
+  maintenance_reason,
+  updated_by,
+  updated_at
+) VALUES (
+  'singleton',
+  true,
+  'yabi-web-f3',
+  false,
+  'Rollback operativo Fase 3 activo: acciones IA bloqueadas preventivamente.',
+  'rollback_operativo_seguro',
+  now()
+)
+ON CONFLICT (id) DO UPDATE
+SET ai_maintenance_mode = true,
+    enforce_client_tag_on_direct_writes = false,
+    maintenance_reason = 'Rollback operativo Fase 3 activo: acciones IA bloqueadas preventivamente.',
+    updated_by = 'rollback_operativo_seguro',
+    updated_at = now();
+
+ALTER TABLE public.ai_runtime_control ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.ai_runtime_control FROM PUBLIC, anon;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.ai_runtime_control FROM authenticated;
+GRANT SELECT ON public.ai_runtime_control TO authenticated;
+
+DROP POLICY IF EXISTS "Lectura estado mantenimiento IA" ON public.ai_runtime_control;
+CREATE POLICY "Lectura estado mantenimiento IA" ON public.ai_runtime_control
+  FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Bloquear insert directo control IA" ON public.ai_runtime_control;
+CREATE POLICY "Bloquear insert directo control IA" ON public.ai_runtime_control
+  AS RESTRICTIVE FOR INSERT WITH CHECK (false);
+
+DROP POLICY IF EXISTS "Bloquear update directo control IA" ON public.ai_runtime_control;
+CREATE POLICY "Bloquear update directo control IA" ON public.ai_runtime_control
+  AS RESTRICTIVE FOR UPDATE USING (false) WITH CHECK (false);
+
+DROP POLICY IF EXISTS "Bloquear delete directo control IA" ON public.ai_runtime_control;
+CREATE POLICY "Bloquear delete directo control IA" ON public.ai_runtime_control
+  AS RESTRICTIVE FOR DELETE USING (false);
+
+CREATE OR REPLACE FUNCTION public.is_ai_module_operational()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_ctrl RECORD;
+  v_raw_headers TEXT;
+  v_headers JSONB;
+  v_client_info TEXT;
+BEGIN
+  SELECT ai_maintenance_mode, min_client_tag
+  INTO v_ctrl
+  FROM public.ai_runtime_control
+  WHERE id = 'singleton'
+  LIMIT 1;
+
+  IF NOT FOUND OR v_ctrl.ai_maintenance_mode IS DISTINCT FROM false THEN
+    RETURN false;
+  END IF;
+
+  IF NULLIF(trim(COALESCE(v_ctrl.min_client_tag, '')), '') IS NOT NULL THEN
+    v_raw_headers := NULLIF(trim(COALESCE(current_setting('request.headers', true), '')), '');
+    IF v_raw_headers IS NULL THEN
+      RETURN false;
+    END IF;
+    BEGIN
+      v_headers := v_raw_headers::jsonb;
+    EXCEPTION WHEN OTHERS THEN
+      RETURN false;
+    END;
+    v_client_info := COALESCE(
+      NULLIF(trim(COALESCE(v_headers->>'x-client-info', '')), ''),
+      NULLIF(trim(COALESCE(v_headers->>'X-Client-Info', '')), ''),
+      ''
+    );
+    IF v_client_info = '' THEN
+      RETURN false;
+    END IF;
+    IF v_client_info <> v_ctrl.min_client_tag
+       AND v_client_info NOT LIKE v_ctrl.min_client_tag || '/%'
+       AND v_client_info NOT LIKE v_ctrl.min_client_tag || ';%'
+       AND v_client_info NOT LIKE v_ctrl.min_client_tag || '-%' THEN
+      RETURN false;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.is_ai_module_operational() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_ai_module_operational() TO authenticated, service_role;
 
 -- A.1 Normalizar estados operativos activos/fallidos hacia 'rechazada' preservando diagnóstico y columnas
 DO $$
@@ -138,7 +263,8 @@ BEGIN
   EXECUTE v_sql INTO v_affected;
 END $$;
 
--- A.2 Revocar y eliminar únicamente trigger y RPCs introducidos por esta migración (sin tocar productos.updated_at)
+-- A.2 Revocar y eliminar únicamente trigger, políticas transitorias en tablas comerciales y RPCs Fase 3
+--     (NO toca productos.updated_at y restaura permiso de ejecución en cambiar_estado_venta_yabi manual)
 DO $$
 DECLARE
   v_sig TEXT;
@@ -151,11 +277,33 @@ DECLARE
     'public.update_ai_product_price_yabi(text,text,text,numeric)',
     'public.adjust_ai_product_stock_yabi(text,text,text,integer,integer)',
     'public.cambiar_estado_venta_con_resultado_yabi(text,text,text,boolean,text,text)',
+    'public.assert_ai_module_operational_yabi()',
+    'public.set_ai_maintenance_mode_yabi(boolean,text,text,boolean)',
     'public.touch_productos_updated_at_yabi()'
   ];
 BEGIN
   IF to_regclass('public.productos') IS NOT NULL THEN
     DROP TRIGGER IF EXISTS trg_productos_touch_updated_at ON public.productos;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 insert productos" ON public.productos;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 update productos" ON public.productos;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 delete productos" ON public.productos;
+  END IF;
+
+  IF to_regclass('public.compras') IS NOT NULL THEN
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 insert compras" ON public.compras;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 update compras" ON public.compras;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 delete compras" ON public.compras;
+  END IF;
+
+  IF to_regclass('public.ventas') IS NOT NULL THEN
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 insert ventas" ON public.ventas;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 update ventas" ON public.ventas;
+    DROP POLICY IF EXISTS "Exigir cliente compatible Fase 3 delete ventas" ON public.ventas;
+  END IF;
+
+  IF to_regprocedure('public.is_compatible_yabi_client_header()') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION public.is_compatible_yabi_client_header() FROM PUBLIC, anon, authenticated, service_role;
+    DROP FUNCTION public.is_compatible_yabi_client_header();
   END IF;
 
   FOREACH v_sig IN ARRAY v_sigs
@@ -165,13 +313,21 @@ BEGIN
       EXECUTE format('DROP FUNCTION %s', v_sig);
     END IF;
   END LOOP;
+
+  -- Restaurar ejecución manual de cambiar_estado_venta_yabi para fallback de OrdersView tras retirar _con_resultado_yabi
+  IF to_regprocedure('public.cambiar_estado_venta_yabi(text,text,text,boolean,text)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION public.cambiar_estado_venta_yabi(TEXT, TEXT, TEXT, BOOLEAN, TEXT) TO authenticated;
+  END IF;
 END $$;
 
--- A.3 Restaurar privilegios y políticas RLS previas en public.ai_pending_actions (protegiendo columnas retenidas)
+-- A.3 Mantener fail-closed public.ai_pending_actions durante rollback
+--     (sin UPDATE/DELETE directos por authenticated, protegiendo columnas históricas retenidas
+--      y evitando ejecuciones legacy sin ledger comercial mientras se prepara la reaplicación).
 DO $$
 DECLARE
   v_col TEXT;
   v_extra_insert_guard TEXT := '';
+  v_pol RECORD;
 BEGIN
   IF to_regclass('public.ai_pending_actions') IS NULL THEN
     RETURN;
@@ -179,10 +335,18 @@ BEGIN
 
   ALTER TABLE public.ai_pending_actions ENABLE ROW LEVEL SECURITY;
 
-  DROP POLICY IF EXISTS "Bloquear update directo acciones IA" ON public.ai_pending_actions;
-  DROP POLICY IF EXISTS "Bloquear delete directo acciones IA" ON public.ai_pending_actions;
+  FOR v_pol IN
+    SELECT policyname
+    FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'ai_pending_actions'
+      AND cmd IN ('UPDATE', 'DELETE', 'ALL')
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.ai_pending_actions', v_pol.policyname);
+  END LOOP;
 
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.ai_pending_actions TO authenticated;
+  REVOKE UPDATE, DELETE ON public.ai_pending_actions FROM PUBLIC, anon, authenticated;
+  GRANT SELECT, INSERT ON public.ai_pending_actions TO authenticated;
 
   FOR v_col IN
     SELECT column_name
@@ -207,51 +371,47 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'ai_pending_actions' AND column_name = 'operation_key'
+  ) THEN
+    v_extra_insert_guard := v_extra_insert_guard || ' AND (operation_key IS NULL OR operation_key = ''aiop_'' || id)';
+  END IF;
+
   IF to_regprocedure('public.is_superadmin()') IS NOT NULL
      AND to_regprocedure('public.current_user_empresa_id()') IS NOT NULL
-     AND to_regprocedure('public.is_company_admin()') IS NOT NULL
      AND to_regprocedure('public.is_company_subscription_active(text)') IS NOT NULL THEN
     DROP POLICY IF EXISTS "Proponer acciones IA empresa" ON public.ai_pending_actions;
     EXECUTE format(
       $p$
       CREATE POLICY "Proponer acciones IA empresa" ON public.ai_pending_actions
         FOR INSERT WITH CHECK (
-          public.is_superadmin()
-          OR (
-            empresa_id = public.current_user_empresa_id()
-            AND public.is_company_subscription_active(empresa_id)
-            AND status = 'pendiente'
-            AND decided_by IS NULL
-            AND decided_at IS NULL
-            AND execution_result IS NULL
-            %s
+          public.is_ai_module_operational()
+          AND status = 'pendiente'
+          AND decided_by IS NULL
+          AND decided_at IS NULL
+          AND execution_result IS NULL
+          %s
+          AND (
+            public.is_superadmin()
+            OR (
+              empresa_id = public.current_user_empresa_id()
+              AND public.is_company_subscription_active(empresa_id)
+            )
           )
         )
       $p$,
       v_extra_insert_guard
     );
-
-    DROP POLICY IF EXISTS "Aprobar acciones IA solo admin" ON public.ai_pending_actions;
-    CREATE POLICY "Aprobar acciones IA solo admin" ON public.ai_pending_actions
-      FOR UPDATE USING (
-        public.is_superadmin()
-        OR (
-          empresa_id = public.current_user_empresa_id()
-          AND public.is_company_admin()
-          AND public.is_company_subscription_active(empresa_id)
-          AND status = 'pendiente'
-        )
-      )
-      WITH CHECK (
-        public.is_superadmin()
-        OR (
-          empresa_id = public.current_user_empresa_id()
-          AND public.is_company_admin()
-          AND public.is_company_subscription_active(empresa_id)
-          AND status IN ('aprobada', 'rechazada', 'ejecutada')
-        )
-      );
   END IF;
+
+  DROP POLICY IF EXISTS "Bloquear update directo acciones IA" ON public.ai_pending_actions;
+  CREATE POLICY "Bloquear update directo acciones IA" ON public.ai_pending_actions
+    AS RESTRICTIVE FOR UPDATE USING (false) WITH CHECK (false);
+
+  DROP POLICY IF EXISTS "Bloquear delete directo acciones IA" ON public.ai_pending_actions;
+  CREATE POLICY "Bloquear delete directo acciones IA" ON public.ai_pending_actions
+    AS RESTRICTIVE FOR DELETE USING (false);
 END $$;
 
 -- A.4 Restaurar CHECK original de 4 estados en public.ai_pending_actions
@@ -282,6 +442,7 @@ DROP INDEX IF EXISTS public.idx_ai_actions_en_ejecucion_lease;
 
 -- B. CONSERVACIÓN Y BLINDAJE DE SEGURIDAD DEL HISTORIAL CONSERVADO
 -- Se conservan intactos:
+--   * public.ai_runtime_control (en ai_maintenance_mode = true)
 --   * public.ai_commercial_executions + idx_ai_comm_exec_empresa_action
 --   * public.compras.ai_operation_key + idx_compras_empresa_ai_opkey
 --   * public.ai_pending_actions.operation_key (+ idx_ai_actions_empresa_opkey), claimed_by,
@@ -316,4 +477,5 @@ BEGIN
       AS RESTRICTIVE FOR DELETE USING (false);
   END IF;
 END $$;
+
 

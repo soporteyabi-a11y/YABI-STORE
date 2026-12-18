@@ -24,6 +24,7 @@ import type {
   UserProfile,
 } from '../types/yabi';
 import {optimizeImageForUpload} from '../utils/imageOptimizer';
+import {triggerImmediateUpdateCheck} from '../utils/appAutoUpdate';
 import {evaluateSubscriptionStatus} from '../utils/subscriptionTrial';
 import {createClient} from '@supabase/supabase-js';
 import {renderApiUrl, supabase, supabaseAnonKey, supabaseUrl} from './supabaseClient';
@@ -40,6 +41,23 @@ function getClient() {
     throw new Error('Supabase no configurado (faltan VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY)');
   }
   return supabase;
+}
+
+function normalizeCommercialRpcErrorMessage(
+  err: {code?: string; message?: string} | null | undefined,
+  fallbackMessage: string
+): string {
+  const msg = String(err?.message || '').trim();
+  const maintMatch = msg.match(/MANTENIMIENTO_IA:\s*(.+)/i);
+  if (maintMatch) {
+    return `Módulo de acciones IA en mantenimiento temporal: ${maintMatch[1].trim()}`;
+  }
+  const outdatedMatch = msg.match(/CLIENTE_DESACTUALIZADO:\s*(.+)/i);
+  if (outdatedMatch) {
+    void triggerImmediateUpdateCheck({forceReload: true});
+    return outdatedMatch[1].trim();
+  }
+  return msg || fallbackMessage;
 }
 
 function mapEmpresa(row: Record<string, unknown>): EmpresaConfig {
@@ -996,7 +1014,12 @@ export async function changeSaleStatusSupabase(
   }
 
   if (rpcResultErr && !isMissingRpcFunctionError(rpcResultErr)) {
-    throw rpcResultErr;
+    throw new Error(
+      normalizeCommercialRpcErrorMessage(
+        rpcResultErr,
+        'No se pudo actualizar el estado de la orden en Supabase.'
+      )
+    );
   }
 
   if (actionId) {
@@ -1614,7 +1637,12 @@ export async function createAiPurchaseDraftSupabase(params: {
         'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (create_ai_purchase_draft_yabi) para garantizar compras idempotentes.'
       );
     }
-    throw new Error(error.message || 'No se pudo registrar el borrador de compra IA en Supabase.');
+    throw new Error(
+      normalizeCommercialRpcErrorMessage(
+        error,
+        'No se pudo registrar el borrador de compra IA en Supabase.'
+      )
+    );
   }
 
   const res = (data || {}) as {
@@ -1653,7 +1681,12 @@ export async function updateAiProductPriceSupabase(params: {
         'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (update_ai_product_price_yabi) para actualizar precios de forma atómica.'
       );
     }
-    throw new Error(error.message || 'No se pudo actualizar el precio del producto en Supabase.');
+    throw new Error(
+      normalizeCommercialRpcErrorMessage(
+        error,
+        'No se pudo actualizar el precio del producto en Supabase.'
+      )
+    );
   }
 
   const res = (data || {}) as {
@@ -1697,7 +1730,12 @@ export async function adjustAiProductStockSupabase(params: {
         'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (adjust_ai_product_stock_yabi) para ajustar stock de forma atómica.'
       );
     }
-    throw new Error(error.message || 'No se pudo ajustar el stock del producto en Supabase.');
+    throw new Error(
+      normalizeCommercialRpcErrorMessage(
+        error,
+        'No se pudo ajustar el stock del producto en Supabase.'
+      )
+    );
   }
 
   const res = (data || {}) as {

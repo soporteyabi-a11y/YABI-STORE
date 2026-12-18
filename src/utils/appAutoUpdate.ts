@@ -15,6 +15,14 @@ export interface AutoUpdateOptions {
 }
 
 let initialized = false;
+let immediateCheckRunner: ((opts?: {forceReload?: boolean}) => Promise<void>) | null = null;
+
+export async function triggerImmediateUpdateCheck(
+  options: {forceReload?: boolean} = {}
+): Promise<void> {
+  if (!immediateCheckRunner || typeof window === 'undefined') return;
+  await immediateCheckRunner(options);
+}
 
 function canAutoReloadForVersion(targetVersion: string): boolean {
   try {
@@ -78,9 +86,9 @@ export function initAppAutoUpdate(options: AutoUpdateOptions = {}): void {
     window.location.reload();
   };
 
-  const notifyOrApplyUpdate = (targetVersion: string) => {
+  const notifyOrApplyUpdate = (targetVersion: string, forceImmediateReload = false) => {
     if (reloadScheduled) return;
-    if (options.shouldDeferReload?.() && options.onUpdateReady) {
+    if (!forceImmediateReload && options.shouldDeferReload?.() && options.onUpdateReady) {
       options.onUpdateReady(() => {
         void performReloadNow(targetVersion);
       });
@@ -113,7 +121,7 @@ export function initAppAutoUpdate(options: AutoUpdateOptions = {}): void {
     }
   }
 
-  const checkForUpdates = async (force = false) => {
+  const checkForUpdates = async (force = false, forceReloadOverride = false) => {
     if (!navigator.onLine) return;
     const now = Date.now();
     if (!force && now - lastCheckAt < CHECK_THROTTLE_MS) return;
@@ -134,13 +142,18 @@ export function initAppAutoUpdate(options: AutoUpdateOptions = {}): void {
       if (!resp.ok) return;
       const contentType = resp.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) return;
-      const data = (await resp.json()) as {version?: string};
+      const data = (await resp.json()) as {
+        version?: string;
+        forceReload?: boolean;
+        clientTag?: string;
+      };
       const remoteVersion = String(data?.version || '').trim();
-      if (
-        !remoteVersion ||
-        remoteVersion === 'dev' ||
-        remoteVersion === CURRENT_BUILD_VERSION
-      ) {
+      const versionChanged = Boolean(
+        remoteVersion &&
+          remoteVersion !== 'dev' &&
+          remoteVersion !== CURRENT_BUILD_VERSION
+      );
+      if (!versionChanged && !forceReloadOverride) {
         return;
       }
 
@@ -152,10 +165,15 @@ export function initAppAutoUpdate(options: AutoUpdateOptions = {}): void {
         }
       }
 
-      notifyOrApplyUpdate(remoteVersion);
+      const mustForceReload = Boolean(forceReloadOverride || data?.forceReload === true);
+      notifyOrApplyUpdate(remoteVersion || `forced_${now}`, mustForceReload);
     } catch {
       // offline or transient network error
     }
+  };
+
+  immediateCheckRunner = async (opts?: {forceReload?: boolean}) => {
+    await checkForUpdates(true, Boolean(opts?.forceReload));
   };
 
   window.setTimeout(() => {

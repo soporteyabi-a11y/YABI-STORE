@@ -6,6 +6,8 @@ export const supabaseAnonKey =
 export const renderApiUrl =
   ((import.meta.env.VITE_RENDER_API_URL as string | undefined)?.trim() || '').replace(/\/+$/, '');
 
+export const YABI_CLIENT_TAG = 'yabi-web-f3';
+
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
@@ -14,6 +16,11 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: true,
+      },
+      global: {
+        headers: {
+          'X-Client-Info': YABI_CLIENT_TAG,
+        },
       },
     })
   : null;

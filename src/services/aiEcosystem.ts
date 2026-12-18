@@ -11,6 +11,7 @@ import type {
   UserProfile,
 } from '../types/yabi';
 import type {EcosystemBusinessSnapshot} from '../utils/analyticsEngine';
+import {triggerImmediateUpdateCheck} from '../utils/appAutoUpdate';
 import {genId, todayISO} from '../utils/format';
 import {hashAiPayload, invalidateClientAiAgentCache} from './aiAgent';
 import {isSupabaseConfigured, renderApiUrl, supabase} from './supabaseClient';
@@ -405,6 +406,37 @@ export async function loadAiPendingActions(
   }
 }
 
+export interface AiRuntimeControlStatus {
+  aiMaintenanceMode: boolean;
+  minClientTag: string;
+  enforceClientTagOnDirectWrites: boolean;
+  maintenanceReason?: string;
+}
+
+export async function fetchAiRuntimeControlStatus(): Promise<AiRuntimeControlStatus | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const {data, error} = await supabase
+      .from('ai_runtime_control')
+      .select(
+        'ai_maintenance_mode, min_client_tag, enforce_client_tag_on_direct_writes, maintenance_reason'
+      )
+      .eq('id', 'singleton')
+      .maybeSingle();
+    if (error || !data) return null;
+    return {
+      aiMaintenanceMode: Boolean(data.ai_maintenance_mode),
+      minClientTag: String(data.min_client_tag || 'yabi-web-f3'),
+      enforceClientTagOnDirectWrites: Boolean(data.enforce_client_tag_on_direct_writes),
+      maintenanceReason: data.maintenance_reason
+        ? String(data.maintenance_reason)
+        : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function classifyAiActionSupabaseError(
   err: {code?: string; message?: string} | null | undefined,
   actionType: 'insert' | 'update'
@@ -412,6 +444,17 @@ function classifyAiActionSupabaseError(
   const code = String(err?.code || '').trim().toUpperCase();
   const msg = String(err?.message || '').trim();
   const lower = msg.toLowerCase();
+
+  const maintMatch = msg.match(/MANTENIMIENTO_IA:\s*(.+)/i);
+  if (maintMatch) {
+    return `Módulo de acciones IA en mantenimiento temporal: ${maintMatch[1].trim()}`;
+  }
+
+  const outdatedMatch = msg.match(/CLIENTE_DESACTUALIZADO:\s*(.+)/i);
+  if (outdatedMatch) {
+    void triggerImmediateUpdateCheck({forceReload: true});
+    return outdatedMatch[1].trim();
+  }
 
   if (code === 'PGRST301' || lower.includes('jwt') || lower.includes('token')) {
     return 'Tu sesión expiró. Inicia sesión nuevamente para sincronizar esta acción IA.';
@@ -422,7 +465,7 @@ function classifyAiActionSupabaseError(
     lower.includes('permission denied')
   ) {
     return actionType === 'insert'
-      ? 'No autorizado para proponer acciones IA o tu suscripción está pausada o vencida.'
+      ? 'No se pudo proponer la acción IA: el módulo puede estar en mantenimiento temporal, tu versión requiere recarga o tu suscripción está pausada/vencida.'
       : 'No autorizado o suscripción pausada/vencida: solo un administrador o propietario con plan activo puede aprobar o rechazar acciones IA.';
   }
   return msg || 'Error sincronizando la acción IA con Supabase.';
