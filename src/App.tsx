@@ -109,9 +109,11 @@ const TeamView = lazy(() =>
 import {sendTransactionalEmail} from './services/notifications';
 import {checkWompiTransactionStatus} from './services/wompiCheckout';
 import {
+  adjustAiProductStockCloud,
   changeSaleStatusCloud,
   cloneEmpresaStarterCloud,
   commitSaleCloud,
+  createAiPurchaseDraftCloud,
   createEmployeeCloud,
   deleteAllSalesCloud,
   deleteBannerCloud,
@@ -145,6 +147,7 @@ import {
   submitPublicReviewCloud,
   subscribeEmpresaRealtime,
   subscribeEmpresasListCloud,
+  updateAiProductPriceCloud,
   updateEmployeeCloud,
   wipeCompanyOperationsCloud,
   yabiAuth,
@@ -1646,6 +1649,9 @@ export default function App() {
 
     let cloudError = false;
     let downgradedToCancel = false;
+    let shouldSendPaymentReceiptEmail = Boolean(
+      prevSale?.estado === 'Pendiente' && nextSale.estado === 'Pagada'
+    );
 
     if (userProfile) {
       const enqueueOp = (saleForQueue: Sale) => {
@@ -1680,6 +1686,9 @@ export default function App() {
               updatedStocks,
               stockDeltas
             );
+            if (res?.alreadyInTargetState || res?.transitioned === false) {
+              shouldSendPaymentReceiptEmail = false;
+            }
             if (res?.downgradedToCancel) {
               downgradedToCancel = true;
               const syncedSale: Sale = {
@@ -1712,7 +1721,7 @@ export default function App() {
       }
     }
 
-    if (prevSale?.estado === 'Pendiente' && nextSale.estado === 'Pagada') {
+    if (shouldSendPaymentReceiptEmail) {
       const phoneMatch = /Cel:\s*([+\d\s()-]{7,20})/i.exec(nextSale.notas || '');
       const salePhoneDigits = phoneMatch ? phoneMatch[1].replace(/\D/g, '') : '';
       const saleNameNorm = (nextSale.cliente || '').trim().toLowerCase();
@@ -2120,19 +2129,31 @@ export default function App() {
       }
       if (!target) throw new Error('Producto objetivo no encontrado en el catálogo.');
 
+      if (useCloudAuthority) {
+        const rpcRes = await updateAiProductPriceCloud({
+          actionId: action.id,
+          empresaId: empresa.id,
+          productId: target.id,
+          newPrice: nextPrice,
+        });
+        const syncedProd = rpcRes.product || {...target, precio: nextPrice};
+        syncLocalProductState(syncedProd);
+        if (rpcRes.alreadyExecuted) {
+          return (
+            rpcRes.summary ||
+            `Precio de ${syncedProd.nombre} ya fue aplicado previamente en Supabase (idempotente).`
+          );
+        }
+        notify(`Precio de ${syncedProd.nombre} actualizado`, 'success');
+        return `Precio de ${syncedProd.nombre} actualizado a ${formatCOP(syncedProd.precio)}.`;
+      }
+
       if (Math.round(target.precio) === nextPrice) {
         syncLocalProductState(target);
         return `Precio de ${target.nombre} ya estaba actualizado en ${formatCOP(nextPrice)} (verificado sin duplicar).`;
       }
-
       const updatedProduct: Product = {...target, precio: nextPrice};
-      if (useCloudAuthority) {
-        await saveProductCloud(empresa.id, updatedProduct);
-        syncLocalProductState(updatedProduct);
-        notify(`Precio de ${target.nombre} actualizado`, 'success');
-      } else {
-        await handleSaveProduct(updatedProduct);
-      }
+      await handleSaveProduct(updatedProduct);
       return `Precio de ${target.nombre} actualizado a ${formatCOP(nextPrice)}.`;
     }
 
@@ -2147,19 +2168,47 @@ export default function App() {
       }
       if (!target) throw new Error('Producto objetivo no encontrado en inventario.');
 
+      if (useCloudAuthority) {
+        const rawBase = action.payload?.baselineStock;
+        const baselineStock =
+          rawBase !== undefined &&
+          rawBase !== null &&
+          String(rawBase).trim() !== '' &&
+          Number.isFinite(Number(rawBase))
+            ? Math.round(Number(rawBase))
+            : null;
+        const rpcRes = await adjustAiProductStockCloud({
+          actionId: action.id,
+          empresaId: empresa.id,
+          productId: target.id,
+          targetStock: nextStock,
+          baselineStock,
+        });
+        const syncedProd =
+          rpcRes.product ||
+          {
+            ...target,
+            stock: typeof rpcRes.newStock === 'number' ? rpcRes.newStock : nextStock,
+          };
+        syncLocalProductState(syncedProd);
+        if (rpcRes.alreadyExecuted) {
+          return (
+            rpcRes.summary ||
+            `Ajuste de stock para ${syncedProd.nombre} ya fue aplicado previamente en Supabase (idempotente).`
+          );
+        }
+        notify(`Stock de ${syncedProd.nombre} ajustado`, 'success');
+        return rpcRes.concurrentDriftDetected
+          ? `Stock de ${syncedProd.nombre} ajustado a ${syncedProd.stock} unidades (preservando ventas concurrentes).`
+          : `Stock de ${syncedProd.nombre} ajustado a ${syncedProd.stock} unidades.`;
+      }
+
       if (Math.round(target.stock) === nextStock) {
         syncLocalProductState(target);
         return `Stock de ${target.nombre} ya se encontraba en ${nextStock} unidades (verificado sin duplicar).`;
       }
-
       const updatedProduct: Product = {...target, stock: nextStock};
-      if (useCloudAuthority) {
-        await saveProductCloud(empresa.id, updatedProduct);
-        syncLocalProductState(updatedProduct);
-        notify(`Stock de ${target.nombre} ajustado`, 'success');
-      } else {
-        await handleSaveProduct(updatedProduct);
-      }
+      await handleSaveProduct(updatedProduct);
       return `Stock de ${target.nombre} ajustado a ${nextStock} unidades.`;
     }
 
@@ -2184,11 +2233,15 @@ export default function App() {
           ? 'Cancelada'
           : 'Devuelta';
 
-      if (targetSale.estado === nextEstado) {
+      if (!useCloudAuthority && targetSale.estado === nextEstado) {
         syncLocalSaleState(targetSale);
         return `Orden ${targetSale.orden} ya se encuentra en estado ${nextEstado} (verificado sin re-ejecutar).`;
       }
-      if (action.actionType === 'confirm_sale_payment' && targetSale.estado !== 'Pendiente') {
+      if (
+        action.actionType === 'confirm_sale_payment' &&
+        targetSale.estado !== nextEstado &&
+        targetSale.estado !== 'Pendiente'
+      ) {
         throw new Error(
           `La orden ${targetSale.orden} está en estado "${targetSale.estado}" y no requiere confirmación de pago.`
         );
@@ -2299,21 +2352,21 @@ export default function App() {
         shouldRestock,
         motivo,
         updatedStocks,
-        stockDeltas
+        stockDeltas,
+        action.id
       );
 
-      const effectiveSale: Sale = res?.downgradedToCancel
-        ? {
-            ...nextSale,
-            estado: 'Cancelada',
-            stockReingresado: res.stockReingresado,
-          }
-        : {
-            ...nextSale,
-            stockReingresado: res?.stockReingresado ?? nextSale.stockReingresado,
-          };
+      const effectiveEstado = res?.effectiveEstado || nextSale.estado;
+      const effectiveSale: Sale = {
+        ...nextSale,
+        estado: effectiveEstado,
+        stockReingresado: res?.stockReingresado ?? nextSale.stockReingresado,
+        motivoDevolucion: res?.motivo ?? nextSale.motivoDevolucion,
+      };
 
-      if (deltaByLocalProdId.size > 0) {
+      const didTransition = res?.transitioned !== false && !res?.alreadyInTargetState;
+
+      if (didTransition && deltaByLocalProdId.size > 0) {
         setProducts((prev) => {
           const nextProds = prev.map((p) => {
             const delta = deltaByLocalProdId.get(p.id);
@@ -2325,9 +2378,13 @@ export default function App() {
       }
       syncLocalSaleState(effectiveSale);
 
+      if (!didTransition) {
+        return `Orden ${effectiveSale.orden} ya se encontraba en estado ${effectiveSale.estado} (verificado sin re-ejecutar ni reenviar correo).`;
+      }
+
       if (
         action.actionType === 'confirm_sale_payment' &&
-        targetSale.estado === 'Pendiente' &&
+        (res?.previousEstado || targetSale.estado) === 'Pendiente' &&
         effectiveSale.estado === 'Pagada'
       ) {
         const phoneMatch = /Cel:\s*([+\d\s()-]{7,20})/i.exec(effectiveSale.notas || '');
@@ -2379,7 +2436,7 @@ export default function App() {
     }
 
     if (action.actionType === 'create_purchase_draft') {
-      const detPurchaseId = buildDeterministicAiPurchaseId(action.id);
+      const detPurchaseId = buildDeterministicAiPurchaseId(action.id, empresa.id);
 
       if (useCloudAuthority) {
         const existingCloud = await findExistingPurchaseForAiAction(
@@ -2390,7 +2447,7 @@ export default function App() {
         if (existingCloud) {
           const mappedExisting = mapFreshPurchaseRowForAi(existingCloud);
           syncLocalPurchaseState(mappedExisting);
-          return `Borrador de compra ${mappedExisting.orden} ya estaba registrado (idempotente, sin duplicar).`;
+          return `Borrador de compra ${mappedExisting.orden} ya estaba registrado (estado: ${mappedExisting.estado}; idempotente sin sobrescribir).`;
         }
       } else {
         const existingLocal = purchases.find(
@@ -2435,9 +2492,17 @@ export default function App() {
         notas: taggedNotes,
       };
       if (useCloudAuthority) {
-        await savePurchaseCloud(empresa.id, newOrder);
-        syncLocalPurchaseState(newOrder);
-        notify(`Orden ${newOrder.orden} creada`, 'success');
+        const rpcRes = await createAiPurchaseDraftCloud({
+          actionId: action.id,
+          empresaId: empresa.id,
+          purchase: newOrder,
+        });
+        syncLocalPurchaseState(rpcRes.purchase);
+        if (rpcRes.alreadyExists) {
+          return `Borrador de compra ${rpcRes.purchase.orden} ya estaba registrado (estado: ${rpcRes.purchase.estado}; idempotente sin sobrescribir).`;
+        }
+        notify(`Orden ${rpcRes.purchase.orden} creada`, 'success');
+        return `Borrador de compra ${rpcRes.purchase.orden} creado (${rpcRes.purchase.qty} ud de ${rpcRes.purchase.producto}).`;
       } else {
         await handleCreatePurchase(newOrder);
       }

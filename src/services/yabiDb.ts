@@ -14,9 +14,11 @@ import type {
 import {idbStore, type IdbEmpresaSnapshot} from './indexedDbStore';
 import {isSupabaseConfigured} from './supabaseClient';
 import {
+  adjustAiProductStockSupabase,
   changeSaleStatusSupabase,
   checkFirstPurchaseCouponSupabase,
   commitSaleSupabase,
+  createAiPurchaseDraftSupabase,
   createEmployeeSupabase,
   deleteAllSalesSupabase,
   deleteBannerSupabase,
@@ -45,6 +47,7 @@ import {
   subscribeEmpresaRealtimeSupabase,
   subscribeEmpresasListSupabase,
   supabaseAuth,
+  updateAiProductPriceSupabase,
   updateEmployeeSupabase,
   uploadImageToSupabaseStorage,
   warmUpRenderApi,
@@ -839,10 +842,19 @@ export async function changeSaleStatusCloud(
   restock: boolean,
   motivo?: string,
   updatedStocks?: {id: string; stock: number}[],
-  stockDeltas?: SaleStockDelta[]
+  stockDeltas?: SaleStockDelta[],
+  actionId?: string
 ): Promise<ChangeSaleStatusResult> {
   assertSupabaseConfigured();
-  return changeSaleStatusSupabase(empresaId, sale, restock, motivo, updatedStocks, stockDeltas);
+  return changeSaleStatusSupabase(
+    empresaId,
+    sale,
+    restock,
+    motivo,
+    updatedStocks,
+    stockDeltas,
+    actionId
+  );
 }
 
 export async function saveTicketCloud(ticket: SupportTicket): Promise<void> {
@@ -965,6 +977,42 @@ export async function receivePurchaseCloud(
 ): Promise<void> {
   assertSupabaseConfigured();
   return receivePurchaseSupabase(empresaId, purchaseId, productId, newStock);
+}
+
+export async function createAiPurchaseDraftCloud(params: {
+  actionId: string;
+  empresaId: string;
+  purchase: Purchase;
+}): Promise<{purchase: Purchase; alreadyExists: boolean}> {
+  assertSupabaseConfigured();
+  return createAiPurchaseDraftSupabase(params);
+}
+
+export async function updateAiProductPriceCloud(params: {
+  actionId: string;
+  empresaId: string;
+  productId: string;
+  newPrice: number;
+}): Promise<{product: Product | null; alreadyExecuted: boolean; summary?: string}> {
+  assertSupabaseConfigured();
+  return updateAiProductPriceSupabase(params);
+}
+
+export async function adjustAiProductStockCloud(params: {
+  actionId: string;
+  empresaId: string;
+  productId: string;
+  targetStock: number;
+  baselineStock?: number | null;
+}): Promise<{
+  product: Product | null;
+  alreadyExecuted: boolean;
+  concurrentDriftDetected?: boolean;
+  newStock?: number;
+  summary?: string;
+}> {
+  assertSupabaseConfigured();
+  return adjustAiProductStockSupabase(params);
 }
 
 export async function saveBannerCloud(empresaId: string, banner: StoreBanner): Promise<void> {

@@ -870,6 +870,10 @@ export interface SaleStockDelta {
 export interface ChangeSaleStatusResult {
   downgradedToCancel?: boolean;
   effectiveEstado: Sale['estado'];
+  previousEstado?: Sale['estado'];
+  transitioned?: boolean;
+  alreadyInTargetState?: boolean;
+  code?: string;
   motivo?: string;
   stockReingresado: boolean;
 }
@@ -950,11 +954,56 @@ export async function changeSaleStatusSupabase(
   restock: boolean,
   motivo?: string,
   updatedStocks?: {id: string; stock: number}[],
-  stockDeltas?: SaleStockDelta[]
+  stockDeltas?: SaleStockDelta[],
+  actionId?: string
 ): Promise<ChangeSaleStatusResult> {
   const sb = getClient();
   const isReturned = sale.estado === 'Cancelada' || sale.estado === 'Devuelta';
   const effectiveRestock = isReturned ? restock : false;
+
+  const {data: rpcResultData, error: rpcResultErr} = await sb.rpc(
+    'cambiar_estado_venta_con_resultado_yabi',
+    {
+      p_empresa_id: empresaId,
+      p_venta_id: sale.id,
+      p_nuevo_estado: sale.estado,
+      p_reingresar_stock: effectiveRestock,
+      p_motivo: motivo || null,
+      p_action_id: actionId || null,
+    }
+  );
+
+  if (!rpcResultErr && rpcResultData && typeof rpcResultData === 'object') {
+    const resObj = rpcResultData as Record<string, unknown>;
+    return {
+      downgradedToCancel: Boolean(resObj.downgradedToCancel),
+      effectiveEstado: ((resObj.effectiveEstado as Sale['estado']) || sale.estado),
+      previousEstado: resObj.previousEstado as Sale['estado'] | undefined,
+      transitioned: resObj.transitioned !== undefined ? Boolean(resObj.transitioned) : true,
+      alreadyInTargetState: Boolean(resObj.alreadyInTargetState),
+      code: resObj.code ? String(resObj.code) : undefined,
+      motivo:
+        typeof resObj.motivo === 'string'
+          ? resObj.motivo
+          : isReturned
+          ? motivo || sale.motivoDevolucion
+          : undefined,
+      stockReingresado:
+        resObj.stockReingresado !== undefined
+          ? Boolean(resObj.stockReingresado)
+          : effectiveRestock,
+    };
+  }
+
+  if (rpcResultErr && !isMissingRpcFunctionError(rpcResultErr)) {
+    throw rpcResultErr;
+  }
+
+  if (actionId) {
+    throw new Error(
+      'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (cambiar_estado_venta_con_resultado_yabi) para garantizar transiciones de órdenes IA idempotentes.'
+    );
+  }
 
   const {error: rpcErr} = await sb.rpc('cambiar_estado_venta_yabi', {
     p_empresa_id: empresaId,
@@ -968,6 +1017,8 @@ export async function changeSaleStatusSupabase(
     return {
       downgradedToCancel: false,
       effectiveEstado: sale.estado,
+      transitioned: true,
+      alreadyInTargetState: false,
       motivo: isReturned ? motivo || sale.motivoDevolucion : undefined,
       stockReingresado: effectiveRestock,
     };
@@ -1100,6 +1151,9 @@ export async function changeSaleStatusSupabase(
     return {
       downgradedToCancel: false,
       effectiveEstado: saleToPersist.estado,
+      previousEstado: currentSale?.estado,
+      transitioned: currentSale ? currentSale.estado !== saleToPersist.estado : true,
+      alreadyInTargetState: currentSale ? currentSale.estado === saleToPersist.estado : false,
       motivo: saleToPersist.motivoDevolucion,
       stockReingresado: effectiveRestock,
     };
@@ -1119,6 +1173,9 @@ export async function changeSaleStatusSupabase(
       return {
         downgradedToCancel: true,
         effectiveEstado: 'Cancelada',
+        previousEstado: currentSale?.estado,
+        transitioned: currentSale ? currentSale.estado !== 'Cancelada' : true,
+        alreadyInTargetState: false,
         motivo: canceledFallback.motivoDevolucion,
         stockReingresado: effectiveRestock,
       };
@@ -1387,6 +1444,7 @@ export async function saveProductSupabase(empresaId: string, product: Product): 
         .filter(Boolean)
     )
   );
+  const nowIso = new Date().toISOString();
   const coreRow = {
     id: product.id,
     empresa_id: empresaId,
@@ -1404,20 +1462,23 @@ export async function saveProductSupabase(empresaId: string, product: Product): 
   };
   const {error} = await sb.from('productos').upsert({
     ...coreRow,
+    updated_at: nowIso,
     destacado: Boolean(product.destacado),
     imgs: cleanImgs,
   });
   if (error) {
-    if (/imgs|destacado/i.test(error.message || '')) {
+    if (/imgs|destacado|updated_at/i.test(error.message || '')) {
       const hasImgs = !/imgs/i.test(error.message || '');
       const hasDestacado = !/destacado/i.test(error.message || '');
+      const hasUpdatedAt = !/updated_at/i.test(error.message || '');
       const {error: fallbackErr} = await sb.from('productos').upsert({
         ...coreRow,
+        ...(hasUpdatedAt ? {updated_at: nowIso} : {}),
         ...(hasDestacado ? {destacado: Boolean(product.destacado)} : {}),
         ...(hasImgs ? {imgs: cleanImgs} : {}),
       });
       if (fallbackErr) {
-        if (/imgs|destacado/i.test(fallbackErr.message || '')) {
+        if (/imgs|destacado|updated_at/i.test(fallbackErr.message || '')) {
           const {error: minimalErr} = await sb.from('productos').upsert(coreRow);
           if (minimalErr) throw minimalErr;
           return;
@@ -1523,6 +1584,136 @@ export async function receivePurchaseSupabase(
     p_nuevo_stock: newStock,
   });
   if (error) throw error;
+}
+
+export async function createAiPurchaseDraftSupabase(params: {
+  actionId: string;
+  empresaId: string;
+  purchase: Purchase;
+}): Promise<{purchase: Purchase; alreadyExists: boolean}> {
+  const sb = getClient();
+  const {actionId, empresaId, purchase} = params;
+  const {data, error} = await sb.rpc('create_ai_purchase_draft_yabi', {
+    p_action_id: actionId,
+    p_empresa_id: empresaId,
+    p_purchase_id: purchase.id,
+    p_orden: purchase.orden,
+    p_proveedor: purchase.proveedor,
+    p_producto_id: purchase.productoId || null,
+    p_producto: purchase.producto,
+    p_qty: purchase.qty,
+    p_costo: purchase.costo,
+    p_total: purchase.total,
+    p_fecha: purchase.fecha,
+    p_notas: purchase.notas || null,
+  });
+
+  if (error) {
+    if (isMissingRpcFunctionError(error)) {
+      throw new Error(
+        'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (create_ai_purchase_draft_yabi) para garantizar compras idempotentes.'
+      );
+    }
+    throw new Error(error.message || 'No se pudo registrar el borrador de compra IA en Supabase.');
+  }
+
+  const res = (data || {}) as {
+    alreadyExists?: boolean;
+    purchase?: Record<string, unknown> | null;
+  };
+  if (!res.purchase) {
+    throw new Error(
+      'La RPC create_ai_purchase_draft_yabi no devolvió una orden de compra válida desde Supabase.'
+    );
+  }
+  return {
+    alreadyExists: Boolean(res.alreadyExists),
+    purchase: mapPurchase(res.purchase),
+  };
+}
+
+export async function updateAiProductPriceSupabase(params: {
+  actionId: string;
+  empresaId: string;
+  productId: string;
+  newPrice: number;
+}): Promise<{product: Product | null; alreadyExecuted: boolean; summary?: string}> {
+  const sb = getClient();
+  const {actionId, empresaId, productId, newPrice} = params;
+  const {data, error} = await sb.rpc('update_ai_product_price_yabi', {
+    p_action_id: actionId,
+    p_empresa_id: empresaId,
+    p_producto_id: productId,
+    p_nuevo_precio: newPrice,
+  });
+
+  if (error) {
+    if (isMissingRpcFunctionError(error)) {
+      throw new Error(
+        'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (update_ai_product_price_yabi) para actualizar precios de forma atómica.'
+      );
+    }
+    throw new Error(error.message || 'No se pudo actualizar el precio del producto en Supabase.');
+  }
+
+  const res = (data || {}) as {
+    alreadyExecuted?: boolean;
+    summary?: string;
+    product?: Record<string, unknown>;
+  };
+  return {
+    alreadyExecuted: Boolean(res.alreadyExecuted),
+    summary: res.summary,
+    product: res.product ? mapProduct(res.product) : null,
+  };
+}
+
+export async function adjustAiProductStockSupabase(params: {
+  actionId: string;
+  empresaId: string;
+  productId: string;
+  targetStock: number;
+  baselineStock?: number | null;
+}): Promise<{
+  product: Product | null;
+  alreadyExecuted: boolean;
+  concurrentDriftDetected?: boolean;
+  newStock?: number;
+  summary?: string;
+}> {
+  const sb = getClient();
+  const {actionId, empresaId, productId, targetStock, baselineStock} = params;
+  const {data, error} = await sb.rpc('adjust_ai_product_stock_yabi', {
+    p_action_id: actionId,
+    p_empresa_id: empresaId,
+    p_producto_id: productId,
+    p_target_stock: targetStock,
+    p_baseline_stock: baselineStock !== undefined ? baselineStock : null,
+  });
+
+  if (error) {
+    if (isMissingRpcFunctionError(error)) {
+      throw new Error(
+        'Falta aplicar ai_actions_concurrency_migration.sql en Supabase (adjust_ai_product_stock_yabi) para ajustar stock de forma atómica.'
+      );
+    }
+    throw new Error(error.message || 'No se pudo ajustar el stock del producto en Supabase.');
+  }
+
+  const res = (data || {}) as {
+    alreadyExecuted?: boolean;
+    concurrentDriftDetected?: boolean;
+    newStock?: number;
+    summary?: string;
+    product?: Record<string, unknown>;
+  };
+  return {
+    alreadyExecuted: Boolean(res.alreadyExecuted),
+    concurrentDriftDetected: Boolean(res.concurrentDriftDetected),
+    newStock: typeof res.newStock === 'number' ? res.newStock : undefined,
+    summary: res.summary,
+    product: res.product ? mapProduct(res.product) : null,
+  };
 }
 
 export async function saveBannerSupabase(empresaId: string, banner: StoreBanner): Promise<void> {

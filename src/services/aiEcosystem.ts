@@ -310,7 +310,31 @@ export function buildAiActionOperationKey(actionId: string): string {
   return `aiop_${String(actionId || '').trim()}`;
 }
 
-export function buildDeterministicAiPurchaseId(actionId: string): string {
+function stableHex64(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b1;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= c + (i & 255);
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export function buildDeterministicAiPurchaseId(actionId: string, empresaId?: string): string {
+  const cleanId = String(actionId || '').trim();
+  const cleanEmp = String(empresaId || '')
+    .trim()
+    .replace(/[^A-Za-z0-9_-]/g, '')
+    .slice(0, 12);
+  const safe = cleanId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32);
+  const digest = stableHex64(`${String(empresaId || '').trim()}:${cleanId}`);
+  return cleanEmp ? `ai_oc_${cleanEmp}_${safe}_${digest}` : `ai_oc_${safe}_${digest}`;
+}
+
+function buildLegacyDeterministicAiPurchaseId(actionId: string): string {
   const safe = String(actionId || '')
     .trim()
     .replace(/[^A-Za-z0-9_-]/g, '_')
@@ -441,6 +465,8 @@ export async function saveAiPendingAction(
 
   const stableOpKey = action.operationKey || buildAiActionOperationKey(cleanId);
 
+  let serverCreatedAt: string | undefined;
+
   if (isSupabaseConfigured && supabase) {
     const {data: sessionData, error: sessionErr} = await supabase.auth.getSession();
     const session = sessionData?.session;
@@ -451,6 +477,7 @@ export async function saveAiPendingAction(
     }
 
     if (isPendingProposal) {
+      // Omitimos created_at del navegador para usar DEFAULT now() del servidor PostgreSQL y evitar desfase de reloj
       const baseInsert = {
         id: cleanId,
         empresa_id: cleanEmpresaId,
@@ -464,7 +491,6 @@ export async function saveAiPendingAction(
         payload: action.payload || {},
         status: 'pendiente',
         requested_by: action.requestedBy,
-        created_at: action.createdAt,
         decided_by: null,
         decided_at: null,
         execution_result: null,
@@ -472,14 +498,14 @@ export async function saveAiPendingAction(
       let {data: insertedRow, error: insertErr} = await supabase
         .from('ai_pending_actions')
         .insert({...baseInsert, operation_key: stableOpKey})
-        .select('id')
+        .select('id, created_at')
         .single();
 
       if (insertErr && /operation_key/i.test(insertErr.message || '')) {
         const retry = await supabase
           .from('ai_pending_actions')
           .insert(baseInsert)
-          .select('id')
+          .select('id, created_at')
           .single();
         insertedRow = retry.data;
         insertErr = retry.error;
@@ -488,74 +514,13 @@ export async function saveAiPendingAction(
       if (insertErr || !insertedRow?.id) {
         throw new Error(classifyAiActionSupabaseError(insertErr, 'insert'));
       }
+      if (insertedRow.created_at) {
+        serverCreatedAt = String(insertedRow.created_at);
+      }
     } else {
-      const {data: actorProf, error: profErr} = await supabase
-        .from('usuarios')
-        .select('rol, empresa_id')
-        .eq('uid', session.user.id)
-        .maybeSingle();
-
-      if (profErr) {
-        throw new Error(
-          'No se pudo verificar tu rol de administrador en Supabase para autorizar esta acción IA.'
-        );
-      }
-      if (!actorProf || !['superadmin', 'admin'].includes(String(actorProf.rol || ''))) {
-        throw new Error(
-          'No autorizado: solo administradores o el propietario pueden aprobar o rechazar acciones IA.'
-        );
-      }
-      if (
-        actorProf.rol !== 'superadmin' &&
-        String(actorProf.empresa_id || '').trim() !== cleanEmpresaId
-      ) {
-        throw new Error('No autorizado para aprobar o rechazar acciones IA de otra empresa.');
-      }
-
-      const {data: updatedRows, error: updateErr} = await supabase
-        .from('ai_pending_actions')
-        .update({
-          status: action.status,
-          decided_by: action.decidedBy || session.user.email || 'admin',
-          decided_at: action.decidedAt || new Date().toISOString(),
-          execution_result: action.executionResult || null,
-        })
-        .eq('id', cleanId)
-        .eq('empresa_id', cleanEmpresaId)
-        .eq('status', 'pendiente')
-        .select('id, status');
-
-      if (updateErr) {
-        throw new Error(classifyAiActionSupabaseError(updateErr, 'update'));
-      }
-
-      if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
-        const {data: existingRow, error: lookupErr} = await supabase
-          .from('ai_pending_actions')
-          .select('id, status')
-          .eq('id', cleanId)
-          .eq('empresa_id', cleanEmpresaId)
-          .maybeSingle();
-
-        if (lookupErr) {
-          throw new Error(
-            'No se confirmó la actualización de la acción IA en Supabase.'
-          );
-        }
-        if (!existingRow) {
-          throw new Error(
-            'La acción IA no existe en Supabase (pudo haberse creado sin conexión o en otra empresa) y no puede declararse aprobada o rechazada.'
-          );
-        }
-        if (existingRow.status !== 'pendiente') {
-          throw new Error(
-            `Esta acción IA ya fue procesada previamente en Supabase (estado actual: ${String(existingRow.status)}).`
-          );
-        }
-        throw new Error(
-          'No se pudo actualizar la acción IA en Supabase: verifica que la suscripción esté activa y tengas rol de administrador.'
-        );
-      }
+      throw new Error(
+        'Las transiciones de estado en ai_pending_actions (aprobación, rechazo, ejecución o recuperación) deben realizarse exclusivamente mediante las RPCs transaccionales en Supabase.'
+      );
     }
   }
 
@@ -563,6 +528,7 @@ export async function saveAiPendingAction(
     ...action,
     id: cleanId,
     empresaId: cleanEmpresaId,
+    createdAt: serverCreatedAt || action.createdAt,
     operationKey: stableOpKey,
   };
   return upsertLocalAiActionCache(cleanEmpresaId, normalizedAction);
@@ -660,19 +626,41 @@ export async function findExistingPurchaseForAiAction(
   operationKey?: string
 ): Promise<Record<string, unknown> | null> {
   if (!isSupabaseConfigured || !supabase || !empresaId || !actionId) return null;
-  const detId = buildDeterministicAiPurchaseId(actionId);
+  const opKey = operationKey || buildAiActionOperationKey(actionId);
+
+  const {data: byOpKey, error: opKeyErr} = await supabase
+    .from('compras')
+    .select('*')
+    .eq('empresa_id', empresaId)
+    .eq('ai_operation_key', opKey)
+    .limit(1);
+  if (opKeyErr) {
+    const missingCol =
+      opKeyErr.code === '42703' ||
+      opKeyErr.code === 'PGRST204' ||
+      /ai_operation_key|column .* does not exist/i.test(opKeyErr.message || '');
+    if (!missingCol) {
+      throw new Error(`No se pudo verificar la orden de compra en Supabase: ${opKeyErr.message}`);
+    }
+  } else if (Array.isArray(byOpKey) && byOpKey[0]) {
+    return byOpKey[0] as Record<string, unknown>;
+  }
+
+  const detId = buildDeterministicAiPurchaseId(actionId, empresaId);
+  const legacyDetId = buildLegacyDeterministicAiPurchaseId(actionId);
+  const candidateIds = Array.from(new Set([detId, legacyDetId]));
+
   const {data: byId, error: idErr} = await supabase
     .from('compras')
     .select('*')
-    .eq('id', detId)
     .eq('empresa_id', empresaId)
-    .maybeSingle();
+    .in('id', candidateIds)
+    .limit(1);
   if (idErr) {
     throw new Error(`No se pudo verificar la orden de compra en Supabase: ${idErr.message}`);
   }
-  if (byId) return byId as Record<string, unknown>;
+  if (Array.isArray(byId) && byId[0]) return byId[0] as Record<string, unknown>;
 
-  const opKey = operationKey || buildAiActionOperationKey(actionId);
   const {data: byNote, error: noteErr} = await supabase
     .from('compras')
     .select('*')
@@ -707,6 +695,31 @@ export async function inspectCommercialOutcomeForAiAction(
   }
 
   try {
+    // Fuente de verdad transaccional en PostgreSQL: ledger ai_commercial_executions
+    const {data: ledgerRow, error: ledgerErr} = await supabase
+      .from('ai_commercial_executions')
+      .select('commercial_ref_id, result_summary, created_at')
+      .eq('empresa_id', cleanEmpresaId)
+      .eq('operation_key', opKey)
+      .maybeSingle();
+
+    if (!ledgerErr && ledgerRow) {
+      const refId = ledgerRow.commercial_ref_id
+        ? String(ledgerRow.commercial_ref_id)
+        : resolveCommercialRefIdHint(action);
+      const summary = ledgerRow.result_summary
+        ? String(ledgerRow.result_summary)
+        : `Ejecución comercial confirmada en registro transaccional (${opKey}).`;
+      return {
+        outcome: 'confirmed_executed',
+        commercialRefId: refId,
+        suggestedResult: summary,
+        detail: summary,
+      };
+    }
+
+    const ledgerVerifiedAbsent = !ledgerErr && !ledgerRow;
+
     if (action.actionType === 'create_purchase_draft') {
       const existing = await findExistingPurchaseForAiAction(cleanEmpresaId, cleanId, opKey);
       if (existing) {
@@ -721,7 +734,7 @@ export async function inspectCommercialOutcomeForAiAction(
       }
       return {
         outcome: 'confirmed_not_executed',
-        commercialRefId: buildDeterministicAiPurchaseId(cleanId),
+        commercialRefId: buildDeterministicAiPurchaseId(cleanId, cleanEmpresaId),
         detail: `No existe orden de compra asociada a ${opKey} en Supabase.`,
       };
     }
@@ -745,6 +758,13 @@ export async function inspectCommercialOutcomeForAiAction(
           commercialRefId: String(prod.id),
           suggestedResult: `Precio de ${String(prod.nombre || prod.id)} confirmado en $${curPrice}.`,
           detail: `El precio actual en Supabase (${curPrice}) coincide con el solicitado.`,
+        };
+      }
+      if (ledgerVerifiedAbsent && Boolean(action.claimedBy)) {
+        return {
+          outcome: 'confirmed_not_executed',
+          commercialRefId: String(prod.id),
+          detail: `Sin registro en ledger transaccional (ai_commercial_executions) y el precio actual (${curPrice}) no coincide con el propuesto (${targetPrice}).`,
         };
       }
       return {
@@ -773,6 +793,13 @@ export async function inspectCommercialOutcomeForAiAction(
           commercialRefId: String(prod.id),
           suggestedResult: `Stock de ${String(prod.nombre || prod.id)} confirmado en ${curStock} unidades.`,
           detail: `El stock actual en Supabase (${curStock}) coincide con el solicitado.`,
+        };
+      }
+      if (ledgerVerifiedAbsent && Boolean(action.claimedBy)) {
+        return {
+          outcome: 'confirmed_not_executed',
+          commercialRefId: String(prod.id),
+          detail: `Sin registro en ledger transaccional (ai_commercial_executions) y el stock actual (${curStock}) no coincide con el propuesto (${targetStock}).`,
         };
       }
       return {
@@ -813,14 +840,15 @@ export async function inspectCommercialOutcomeForAiAction(
           detail: `La orden ${orden} ya tiene estado "${expectedEstado}" en Supabase.`,
         };
       }
-      if (action.actionType === 'confirm_sale_payment' && curEstado === 'Pendiente') {
+      if (ledgerVerifiedAbsent && action.actionType === 'confirm_sale_payment' && curEstado === 'Pendiente') {
         return {
           outcome: 'confirmed_not_executed',
           commercialRefId: String(sale.id),
-          detail: `La orden ${orden} continúa en estado "Pendiente" en Supabase.`,
+          detail: `La orden ${orden} continúa en estado "Pendiente" en Supabase y no existe registro en ai_commercial_executions.`,
         };
       }
       if (
+        ledgerVerifiedAbsent &&
         (action.actionType === 'cancel_sale' || action.actionType === 'mark_sale_returned') &&
         !Boolean(sale.stock_reingresado) &&
         curEstado !== 'Cancelada' &&
@@ -829,13 +857,22 @@ export async function inspectCommercialOutcomeForAiAction(
         return {
           outcome: 'confirmed_not_executed',
           commercialRefId: String(sale.id),
-          detail: `La orden ${orden} sigue en estado "${curEstado}" sin stock reingresado.`,
+          detail: `La orden ${orden} sigue en estado "${curEstado}" sin stock reingresado y sin registro en ai_commercial_executions.`,
+        };
+      }
+      if (ledgerVerifiedAbsent && Boolean(action.claimedBy)) {
+        return {
+          outcome: 'confirmed_not_executed',
+          commercialRefId: String(sale.id),
+          detail: `Sin registro en ledger transaccional (ai_commercial_executions); la orden ${orden} está en estado "${curEstado}" (esperado: "${expectedEstado}").`,
         };
       }
       return {
         outcome: 'unknown',
         commercialRefId: String(sale.id),
-        detail: `La orden ${orden} está en estado "${curEstado}" (esperado: "${expectedEstado}").`,
+        detail: ledgerErr
+          ? `No se pudo consultar el ledger transaccional (${ledgerErr.message}); la orden ${orden} está en estado "${curEstado}" (esperado: "${expectedEstado}").`
+          : `La orden ${orden} está en estado "${curEstado}" (esperado: "${expectedEstado}").`,
       };
     }
 
@@ -1175,7 +1212,7 @@ async function finalizeAiPendingActionDistributed(params: {
 function resolveCommercialRefIdHint(action: AiPendingAction): string | undefined {
   if (action.commercialRefId) return action.commercialRefId;
   if (action.actionType === 'create_purchase_draft') {
-    return buildDeterministicAiPurchaseId(action.id);
+    return buildDeterministicAiPurchaseId(action.id, action.empresaId);
   }
   return action.targetId || undefined;
 }
@@ -1185,13 +1222,14 @@ export async function recoverInterruptedAiPendingAction(params: {
   expectedEmpresaId: string;
   actorProfile: UserProfile | null;
   manualResolution?: 'mark_executed' | 'mark_failed' | 'reopen_pending';
+  superadminOverride?: boolean;
 }): Promise<{
   resolution: 'mark_executed' | 'mark_failed' | 'reopen_pending';
   updatedActions: AiPendingAction[];
   auditLogs: AiAuditLog[];
   message: string;
 }> {
-  const {action, expectedEmpresaId, actorProfile, manualResolution} = params;
+  const {action, expectedEmpresaId, actorProfile, manualResolution, superadminOverride} = params;
   const cleanId = String(action?.id || '').trim();
   const cleanEmpresaId = String(expectedEmpresaId || '').trim();
   if (!cleanId || !cleanEmpresaId) {
@@ -1210,6 +1248,25 @@ export async function recoverInterruptedAiPendingAction(params: {
   if (inspection.outcome === 'confirmed_executed') {
     targetResolution = 'mark_executed';
   } else if (manualResolution) {
+    if (manualResolution === 'mark_executed') {
+      throw new Error(
+        `No se puede confirmar como ejecutada sin verificación real de efecto comercial en PostgreSQL (${inspection.detail}).`
+      );
+    }
+    if (manualResolution === 'mark_failed' && inspection.outcome === 'unknown') {
+      throw new Error(
+        `No se puede marcar como fallida con resultado indeterminado (${inspection.detail}). Verifica primero en base de datos para evitar descartar un cambio ya aplicado.`
+      );
+    }
+    if (
+      manualResolution === 'reopen_pending' &&
+      inspection.outcome === 'unknown' &&
+      action.status === 'en_ejecucion'
+    ) {
+      throw new Error(
+        `No se puede reabrir a pendiente mientras el resultado comercial sea indeterminado (${inspection.detail}).`
+      );
+    }
     targetResolution = manualResolution;
   } else if (inspection.outcome === 'confirmed_not_executed') {
     targetResolution = 'reopen_pending';
@@ -1246,6 +1303,7 @@ export async function recoverInterruptedAiPendingAction(params: {
           ? inspection.detail
           : null,
       p_commercial_ref_id: inspection.commercialRefId || resolveCommercialRefIdHint(action) || null,
+      p_superadmin_override: Boolean(superadminOverride && actorProfile?.rol === 'superadmin'),
     });
 
     if (rpcErr) {

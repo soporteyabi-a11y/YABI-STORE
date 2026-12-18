@@ -296,6 +296,14 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
       const createdActionIds: string[] = [];
       let updatedActions = pendingActions;
       for (const prop of resp.proposedActions) {
+        const matchedProd =
+          prop.actionType === 'adjust_product_stock' && prop.targetId
+            ? products.find((p) => p.id === prop.targetId)
+            : undefined;
+        const enrichedPayload =
+          matchedProd && prop.payload?.baselineStock === undefined
+            ? {...prop.payload, baselineStock: matchedProd.stock}
+            : prop.payload;
         const newAct: AiPendingAction = {
           id: genId('aiact'),
           empresaId: empresa.id,
@@ -306,7 +314,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
           rationale: prop.rationale,
           targetId: prop.targetId,
           targetLabel: prop.targetLabel,
-          payload: prop.payload,
+          payload: enrichedPayload,
           status: 'pendiente',
           requestedBy: resp.actor.email || userProfile?.email || 'operador',
           createdAt: new Date().toISOString(),
@@ -420,7 +428,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
 
   const handleRecoverAction = async (
     action: AiPendingAction,
-    manualResolution?: 'mark_executed' | 'mark_failed' | 'reopen_pending'
+    manualResolution?: 'mark_executed' | 'mark_failed' | 'reopen_pending',
+    superadminOverride = false
   ) => {
     if (!isAuthorizedAdmin) {
       onNotify(
@@ -447,6 +456,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
         expectedEmpresaId: empresa.id,
         actorProfile: userProfile,
         manualResolution,
+        superadminOverride,
       });
       setPendingActions(result.updatedActions);
       setAuditLogs(result.auditLogs);
@@ -1247,28 +1257,28 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             )}
                             Verificar resultado y recuperar
                           </button>
-                          {(act.status === 'fallida' || Boolean(actionErrors[act.id])) && (
-                            <>
+                          {act.status === 'fallida' && (
+                            <button
+                              type="button"
+                              disabled={executingActionId === act.id}
+                              onClick={() => handleRecoverAction(act, 'reopen_pending')}
+                              className="min-h-[36px] px-3 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                            >
+                              Reabrir a pendiente
+                            </button>
+                          )}
+                          {userProfile?.rol === 'superadmin' &&
+                            act.status === 'en_ejecucion' &&
+                            /bloqueo activo|override/i.test(actionErrors[act.id] || '') && (
                               <button
                                 type="button"
                                 disabled={executingActionId === act.id}
-                                onClick={() => handleRecoverAction(act, 'reopen_pending')}
-                                className="min-h-[36px] px-3 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                                onClick={() => handleRecoverAction(act, undefined, true)}
+                                className="min-h-[36px] px-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300"
                               >
-                                Reabrir a pendiente
+                                Forzar verificación (Superadmin)
                               </button>
-                              {Boolean(actionErrors[act.id]) && (
-                                <button
-                                  type="button"
-                                  disabled={executingActionId === act.id}
-                                  onClick={() => handleRecoverAction(act, 'mark_executed')}
-                                  className="min-h-[36px] px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-[#00E87C]"
-                                >
-                                  Confirmar ejecutada
-                                </button>
-                              )}
-                            </>
-                          )}
+                            )}
                         </div>
                       )}
                   </div>
