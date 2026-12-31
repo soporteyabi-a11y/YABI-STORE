@@ -1,9 +1,10 @@
 import React, {useMemo, useState} from 'react';
-import {BarChart3, Download, Printer, Receipt, Trash2, TrendingUp, X} from 'lucide-react';
+import {BarChart3, Download, Flame, Printer, Receipt, Trash2, TrendingUp, X} from 'lucide-react';
 import type {Customer, EmpresaConfig, Product, Purchase, Sale} from '../types/yabi';
 import {downloadCSV, formatCOP} from '../utils/format';
 import {resolveEmpresaLogo} from '../utils/storeLogo';
 import {FlowTrendAnalyticsView} from './FlowTrendAnalyticsView';
+import {StorefrontHeatmapView} from './StorefrontHeatmapView';
 
 interface ReportsViewProps {
   empresa?: EmpresaConfig;
@@ -28,7 +29,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   onClearAllSales,
   onNotify,
 }) => {
-  const [subTab, setSubTab] = useState<'summary' | 'flow'>('summary');
+  const [subTab, setSubTab] = useState<'summary' | 'flow' | 'heatmap'>('summary');
   const [channelFilter, setChannelFilter] = useState<'all' | 'POS' | 'Tienda Online'>('all');
   const [confirmClearReports, setConfirmClearReports] = useState(false);
   const [clearingReports, setClearingReports] = useState(false);
@@ -197,7 +198,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
       {/* Sub-module Navigation inside Reportes */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           type="button"
           onClick={() => setSubTab('summary')}
@@ -241,9 +242,37 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </p>
           </div>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setSubTab('heatmap')}
+          className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
+            subTab === 'heatmap'
+              ? 'bg-white dark:bg-[#0F1E34] border-[#0057D9]/55 dark:border-[#41BEFD]/55 shadow-sm'
+              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-[#0057D9]/35 dark:hover:border-[#41BEFD]/35'
+          }`}
+        >
+          <div className="w-10 h-10 rounded-xl bg-[#0057D9]/10 text-[#0041A7] dark:text-[#41BEFD] flex items-center justify-center shrink-0">
+            <Flame className="w-5 h-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+              Mapa de calor Tienda
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Analítica UX · Clics, puntero y atención en Tienda Online
+            </p>
+          </div>
+        </button>
       </div>
 
-      {subTab === 'flow' ? (
+      {subTab === 'heatmap' ? (
+        <StorefrontHeatmapView
+          empresa={resolvedEmpresa}
+          products={products}
+          sales={sales}
+        />
+      ) : subTab === 'flow' ? (
         <FlowTrendAnalyticsView
           empresa={resolvedEmpresa}
           sales={sales}
