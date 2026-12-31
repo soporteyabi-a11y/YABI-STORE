@@ -437,7 +437,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     ? {
         value: 'Wompi' as PaymentMethod,
         label: 'Wompi en línea',
-        hint: 'Tarjeta, PSE, Nequi o Bancolombia al instante',
+        hint: 'Tarjeta, PSE o Nequi',
         badge: 'Inmediato',
         kind: 'online' as const,
       }
@@ -447,8 +447,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       ? /bold\.co/i.test(safePayLink)
         ? {
             value: 'Bold' as PaymentMethod,
-            label: 'Bold (Tarjeta / PSE / Nequi)',
-            hint: 'Abre enlace seguro Bold tras confirmar',
+            label: 'Bold en línea',
+            hint: 'Tarjeta, PSE o Nequi',
             badge: 'En línea',
             kind: 'online' as const,
           }
@@ -456,22 +456,22 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         ? {
             value: 'MercadoPago' as PaymentMethod,
             label: 'Mercado Pago',
-            hint: 'Tarjeta, PSE o Efecty tras confirmar',
+            hint: 'Tarjeta, PSE o Efecty',
             badge: 'En línea',
             kind: 'online' as const,
           }
         : /wompi/i.test(safePayLink)
         ? {
             value: 'Wompi' as PaymentMethod,
-            label: 'Wompi (Link de pago)',
-            hint: 'Tarjeta, Nequi o PSE mediante enlace',
+            label: 'Wompi (Link)',
+            hint: 'Tarjeta, Nequi o PSE',
             badge: 'En línea',
             kind: 'online' as const,
           }
         : {
             value: 'Tarjeta' as PaymentMethod,
-            label: 'Pago en línea (Tarjeta / PSE)',
-            hint: 'Abre botón de pago seguro al confirmar',
+            label: 'Pago en línea',
+            hint: 'Tarjeta o PSE seguro',
             badge: 'En línea',
             kind: 'online' as const,
           }
@@ -490,16 +490,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     ...(externalLinkOption ? [externalLinkOption] : []),
     {
       value: 'Nequi',
-      label: 'Nequi / Daviplata / Llave Bre-B',
-      hint: 'Reserva tu orden y envía soporte por WhatsApp',
-      badge: 'Manual',
+      label: 'Nequi / Bre-B',
+      hint: 'Envías soporte por WhatsApp',
+      badge: 'Por validar',
       kind: 'transfer',
     },
     {
       value: 'Transferencia',
-      label: 'Transferencia bancaria',
-      hint: 'Cuenta bancaria o llave Bre-B',
-      badge: 'Manual',
+      label: 'Transferencia',
+      hint: 'Cuenta bancaria o Bre-B',
+      badge: 'Por validar',
       kind: 'transfer',
     },
     ...(allowContraEntrega
@@ -508,13 +508,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             value: 'Efectivo' as PaymentMethod,
             label:
               deliveryType === 'Recoger en tienda física'
-                ? 'Pagar al recoger en tienda'
+                ? 'Pagar al retirar en tienda'
                 : 'Pago contra entrega',
             hint:
               deliveryType === 'Recoger en tienda física'
-                ? 'Pagas en caja al retirar tu pedido'
-                : 'Pagas en efectivo al recibir',
-            badge: 'Contra entrega',
+                ? 'Efectivo, Nequi o datáfono en caja al retirar'
+                : 'Pagas en efectivo al recibir tu pedido',
+            badge:
+              deliveryType === 'Recoger en tienda física' ? 'En tienda' : 'Al recibir',
             kind: 'cash' as const,
           },
         ]
@@ -3444,7 +3445,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             className="w-full sm:max-w-md bg-white h-full flex flex-col border-l border-[#C3C6D7] shadow-2xl"
           >
             {/* Drawer Header */}
-            <div className="px-5 py-4 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+            <div className="px-4 py-3 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 {cart.length > 0 && cartStep === 'checkout' ? (
                   <button
@@ -3654,41 +3655,38 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
               </>
             ) : (
-              /* Step 2: Dedicated Single-Scroll Finalizar Compra Form */
+              /* Step 2: Compact, Full-Readability Single-Scroll Finalizar Compra Form */
               <form
                 onSubmit={handleCheckout}
                 className="flex-1 flex flex-col min-h-0 bg-white"
               >
-                <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                  {/* Compact Order Recap Strip */}
-                  <div className="rounded-xl border border-[#C3C6D7] bg-[#F2F3FE] p-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#001848] truncate">
-                        {cart.map((i) => `${i.qty}× ${i.product.nombre}`).join(' · ')}
-                      </p>
-                      <p className="text-[11px] text-[#424654] font-mono tabular-nums">
-                        Subtotal productos: {formatCOP(cartTotal)}
-                      </p>
-                    </div>
+                <div className="flex-1 overflow-y-auto px-3.5 py-2.5 space-y-2.5">
+                  {/* Compact 1-line Order Recap Strip */}
+                  <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-[#001848] truncate">
+                      {cart.map((i) => `${i.qty}× ${i.product.nombre}`).join(' · ')}
+                    </p>
                     <button
                       type="button"
                       onClick={() => setCartStep('cart')}
-                      className="text-xs font-semibold text-[#0041A7] hover:underline whitespace-nowrap shrink-0"
+                      className="text-[11px] font-bold text-[#0041A7] hover:underline whitespace-nowrap shrink-0"
                     >
-                      Editar
+                      Editar ({formatCOP(cartTotal)})
                     </button>
                   </div>
 
                   {/* Section 1: Delivery & Buyer Data */}
-                  <div className="space-y-2.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#424654]">
-                      1. Entrega y tus datos
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#424654]">
+                        1. Entrega y datos
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => setDeliveryType('Envío a domicilio')}
-                        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                        className={`min-h-[36px] px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                           deliveryType === 'Envío a domicilio'
                             ? 'border-[#0041A7] bg-[#F2F3FE] text-[#0041A7]'
                             : 'border-[#C3C6D7] bg-white text-[#424654]'
@@ -3700,7 +3698,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setDeliveryType('Recoger en tienda física')}
-                        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                        className={`min-h-[36px] px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                           deliveryType === 'Recoger en tienda física'
                             ? 'border-[#22A875] bg-[#22A875]/10 text-[#177853]'
                             : 'border-[#C3C6D7] bg-white text-[#424654]'
@@ -3711,14 +3709,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <input
                         type="text"
                         required
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Nombre completo *"
-                        className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                       />
                       <input
                         type="tel"
@@ -3732,7 +3730,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           }
                         }}
                         placeholder="Celular / WhatsApp *"
-                        className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                       />
                     </div>
                     <input
@@ -3746,12 +3744,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         }
                       }}
                       placeholder="Correo electrónico (opcional, para recibo)"
-                      className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                     />
 
                     {deliveryType === 'Envío a domicilio' ? (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-2 gap-1.5">
                           <select
                             value={deliveryDepartment}
                             aria-label="Departamento de entrega"
@@ -3762,7 +3760,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               setDeliveryCity(cities[0]?.ciudad || '__otra__');
                               setCustomCity('');
                             }}
-                            className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                            className="w-full h-9 px-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                           >
                             {COLOMBIA_DEPARTMENTS.map((dept) => (
                               <option key={dept} value={dept}>
@@ -3774,14 +3772,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             value={deliveryCity}
                             aria-label="Ciudad o municipio de entrega"
                             onChange={(e) => setDeliveryCity(e.target.value)}
-                            className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                            className="w-full h-9 px-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                           >
                             {deptCities.map((c) => (
                               <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
                                 {c.ciudad}
                               </option>
                             ))}
-                            <option value="__otra__">Otro municipio de {deliveryDepartment}</option>
+                            <option value="__otra__">Otro municipio</option>
                           </select>
                         </div>
                         {deliveryCity === '__otra__' && (
@@ -3791,7 +3789,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             value={customCity}
                             onChange={(e) => setCustomCity(e.target.value)}
                             placeholder={`Escribe el municipio de ${deliveryDepartment}`}
-                            className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                            className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                           />
                         )}
                         <input
@@ -3800,9 +3798,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
                           placeholder="Dirección de entrega, barrio y referencias *"
-                          className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                          className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                         />
-                        <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                        <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
                           <span className="text-[#001848]">{shippingQuote.etiqueta}</span>
                           <span className="font-mono tabular-nums font-bold text-[#0041A7] shrink-0">
                             {shippingQuote.alCobro
@@ -3814,32 +3812,32 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <p className="text-xs text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-xl px-3 py-2.5">
-                        Retiro sin costo ($0 envío) en tienda física: {displayAddress}.
+                      <p className="text-[11px] leading-snug text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-lg px-2.5 py-1.5">
+                        Retiro sin costo ($0 envío) en tienda: {displayAddress}.
                       </p>
                     )}
                   </div>
 
-                  {/* Section 2: First-purchase web coupon */}
+                  {/* Section 2: Compact First-purchase web coupon */}
                   {shippingCfg.cuponActivo && couponPct > 0 && (
-                    <div className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-[#001848] inline-flex items-center gap-1.5">
-                          <Tag className="w-3.5 h-3.5 text-[#0041A7]" />
-                          Cupón {shippingCfg.cuponSoloPrimeraCompra !== false ? 'primera compra web' : 'de descuento'}
+                    <div className="rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] px-2.5 py-2 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[11px] font-semibold text-[#001848] inline-flex items-center gap-1">
+                          <Tag className="w-3 h-3 text-[#0041A7]" />
+                          Cupón {shippingCfg.cuponSoloPrimeraCompra !== false ? '1ra compra' : 'descuento'}
                         </span>
                         <span className="text-[10px] font-mono tabular-nums text-[#424654]">
-                          {shippingCfg.cuponCodigo || 'BIENVENIDO10'} · {couponPct}%{couponMin > 0 ? ` (min ${formatCOP(couponMin)})` : ''}
+                          {shippingCfg.cuponCodigo || 'BIENVENIDO10'} · {couponPct}%{couponMin > 0 ? ` (mín. ${formatCOP(couponMin)})` : ''}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <input
                           type="text"
                           value={couponInput}
                           onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                          placeholder={`Código (ej. ${shippingCfg.cuponCodigo || 'BIENVENIDO10'})`}
+                          placeholder={`Código (${shippingCfg.cuponCodigo || 'BIENVENIDO10'})`}
                           disabled={Boolean(appliedCouponCode)}
-                          className="flex-1 h-10 px-3 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs uppercase text-[#001848] disabled:opacity-70"
+                          className="flex-1 h-8 px-2.5 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs uppercase text-[#001848] disabled:opacity-70"
                         />
                         {appliedCouponCode ? (
                           <button
@@ -3849,7 +3847,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               setCouponFeedback(null);
                               setBenefitChoice('auto');
                             }}
-                            className="h-10 px-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 text-xs font-semibold shrink-0"
+                            className="h-8 px-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 text-[11px] font-semibold shrink-0"
                           >
                             Quitar
                           </button>
@@ -3858,7 +3856,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             type="button"
                             disabled={couponChecking}
                             onClick={handleApplyCoupon}
-                            className="h-10 px-3.5 rounded-lg bg-[#0041A7] text-white text-xs font-bold shrink-0 disabled:opacity-60"
+                            className="h-8 px-3 rounded-lg bg-[#0041A7] text-white text-[11px] font-bold shrink-0 disabled:opacity-60"
                           >
                             {couponChecking ? 'Validando…' : 'Aplicar'}
                           </button>
@@ -3879,15 +3877,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         </p>
                       )}
                       {conflictBothEligible && (
-                        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 space-y-1.5">
+                        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 space-y-1">
                           <p className="text-[11px] font-semibold text-amber-900">
-                            Solo aplica un beneficio por pedido. Elige el que prefieras:
+                            Elige un beneficio para este pedido:
                           </p>
                           <div className="grid grid-cols-2 gap-1.5">
                             <button
                               type="button"
                               onClick={() => setBenefitChoice('coupon')}
-                              className={`min-h-[36px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                              className={`min-h-[32px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
                                 resolvedBenefit === 'coupon'
                                   ? 'border-[#0041A7] bg-[#0041A7] text-white'
                                   : 'border-[#C3C6D7] bg-white text-[#001848]'
@@ -3898,7 +3896,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setBenefitChoice('free_shipping')}
-                              className={`min-h-[36px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                              className={`min-h-[32px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
                                 resolvedBenefit === 'free_shipping'
                                   ? 'border-[#22A875] bg-[#22A875] text-white'
                                   : 'border-[#C3C6D7] bg-white text-[#001848]'
@@ -3912,18 +3910,21 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     </div>
                   )}
 
-                  {/* Section 3: Payment Method */}
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#424654] mb-1.5">
+                  {/* Section 3: Compact 2-Column Payment Method Selector */}
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#424654]">
                       2. Forma de pago
                     </label>
                     <div
                       role="radiogroup"
                       aria-label="Seleccionar método de pago"
-                      className="grid grid-cols-1 gap-1.5"
+                      className="grid grid-cols-2 gap-1.5"
                     >
-                      {availablePaymentOptions.map((opt) => {
+                      {availablePaymentOptions.map((opt, idx) => {
                         const selected = effectivePaymentMethod === opt.value;
+                        const spanFull =
+                          availablePaymentOptions.length % 2 === 1 &&
+                          idx === availablePaymentOptions.length - 1;
                         return (
                           <button
                             key={opt.value}
@@ -3931,44 +3932,46 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             role="radio"
                             aria-checked={selected}
                             onClick={() => setPaymentMethod(opt.value)}
-                            className={`w-full px-3 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-colors ${
+                            className={`${
+                              spanFull ? 'col-span-2' : ''
+                            } px-2.5 py-2 rounded-xl border text-left flex flex-col justify-between gap-1 transition-colors ${
                               selected
                                 ? 'border-[#0041A7] bg-[#F2F3FE] shadow-xs'
                                 : 'border-[#C3C6D7] bg-white hover:border-[#0041A7]/50'
                             }`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex items-center justify-between gap-1.5 w-full">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
+                                    selected
+                                      ? 'bg-[#0041A7] text-white'
+                                      : 'bg-[#F2F3FE] text-[#424654]'
+                                  }`}
+                                >
+                                  {opt.kind === 'online' ? (
+                                    <CreditCard className="w-3.5 h-3.5" />
+                                  ) : opt.kind === 'transfer' ? (
+                                    <Smartphone className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Banknote className="w-3.5 h-3.5" />
+                                  )}
+                                </span>
+                                <span className="text-xs font-bold text-[#001848] leading-tight">
+                                  {opt.label}
+                                </span>
+                              </div>
                               <span
-                                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                  selected
-                                    ? 'bg-[#0041A7] text-white'
-                                    : 'bg-[#F2F3FE] text-[#424654]'
+                                className={`text-[10px] font-semibold whitespace-nowrap shrink-0 ${
+                                  selected ? 'text-[#0041A7]' : 'text-[#424654]'
                                 }`}
                               >
-                                {opt.kind === 'online' ? (
-                                  <CreditCard className="w-4 h-4" />
-                                ) : opt.kind === 'transfer' ? (
-                                  <Smartphone className="w-4 h-4" />
-                                ) : (
-                                  <Banknote className="w-4 h-4" />
-                                )}
+                                {opt.badge}
                               </span>
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-[#001848] truncate">
-                                  {opt.label}
-                                </p>
-                                <p className="text-[11px] text-[#424654] truncate">
-                                  {opt.hint}
-                                </p>
-                              </div>
                             </div>
-                            <span
-                              className={`text-[10px] font-semibold whitespace-nowrap shrink-0 ${
-                                selected ? 'text-[#0041A7]' : 'text-[#424654]'
-                              }`}
-                            >
-                              {opt.badge}
-                            </span>
+                            <p className="text-[11px] leading-snug text-[#424654]">
+                              {opt.hint}
+                            </p>
                           </button>
                         );
                       })}
@@ -3976,7 +3979,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                     {effectivePaymentMethod === 'Nequi' &&
                       (empresa.nequiNumero || empresa.llaveBreB) && (
-                        <div className="mt-2 rounded-xl border border-[#C3C6D7] bg-[#F2F3FE] p-2.5 text-[11px] text-[#001848] space-y-1.5">
+                        <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] p-2 text-[11px] text-[#001848] space-y-1">
                           {empresa.nequiNumero && (
                             <div className="flex items-center justify-between gap-2">
                               <span>
@@ -3992,7 +3995,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                     onNotify(empresa.nequiNumero || '', 'info');
                                   }
                                 }}
-                                className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                                className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
                               >
                                 Copiar
                               </button>
@@ -4001,7 +4004,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           {empresa.llaveBreB && (
                             <div className="flex items-center justify-between gap-2">
                               <span>
-                                <strong>Llave Nequi / Bre-B:</strong> {empresa.llaveBreB}
+                                <strong>Llave Bre-B:</strong> {empresa.llaveBreB}
                               </span>
                               <button
                                 type="button"
@@ -4013,30 +4016,30 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                     onNotify(empresa.llaveBreB || '', 'info');
                                   }
                                 }}
-                                className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                                className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
                               >
                                 Copiar
                               </button>
                             </div>
                           )}
-                          <p className="text-[11px] leading-relaxed text-[#B06000] font-medium">
-                            Al confirmar se reserva tu orden como Pendiente. Transfiere al número o llave y envía tu soporte por WhatsApp.
+                          <p className="text-[10px] leading-snug text-[#B06000] font-medium">
+                            Tu orden queda reservada. Transfiere y envía el soporte por WhatsApp.
                           </p>
                         </div>
                       )}
                     {effectivePaymentMethod === 'Nequi' &&
                       !empresa.nequiNumero &&
                       !empresa.llaveBreB && (
-                        <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-900">
-                          Pago manual: al confirmar se reserva tu pedido como Pendiente. Escríbenos por WhatsApp para recibir el número Nequi y enviar tu soporte.
+                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] leading-snug text-amber-900">
+                          Al confirmar se reserva tu orden. Escríbenos por WhatsApp para recibir el número Nequi y enviar tu comprobante.
                         </div>
                       )}
                     {effectivePaymentMethod === 'Transferencia' && (
-                      <div className="mt-2 rounded-xl border border-[#C3C6D7] bg-[#F2F3FE] p-2.5 text-[11px] text-[#001848] space-y-1.5">
+                      <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] p-2 text-[11px] text-[#001848] space-y-1">
                         {empresa.bancoInfo && (
                           <div className="flex items-center justify-between gap-2">
                             <span>
-                              <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
+                              <strong>Cuenta:</strong> {empresa.bancoInfo}
                             </span>
                             <button
                               type="button"
@@ -4048,7 +4051,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                   onNotify(empresa.bancoInfo || '', 'info');
                                 }
                               }}
-                              className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                              className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
                             >
                               Copiar
                             </button>
@@ -4069,22 +4072,29 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                   onNotify(empresa.llaveBreB || '', 'info');
                                 }
                               }}
-                              className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                              className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
                             >
                               Copiar
                             </button>
                           </div>
                         )}
-                        <p className="text-[11px] leading-relaxed text-[#B06000] font-medium">
-                          Al confirmar tu orden queda Pendiente; transfiere y envía el recibo por WhatsApp para validar el pago.
+                        <p className="text-[10px] leading-snug text-[#B06000] font-medium">
+                          Tu orden queda reservada; transfiere y envía el soporte por WhatsApp para validar.
                         </p>
                       </div>
+                    )}
+                    {effectivePaymentMethod === 'Efectivo' && (
+                      <p className="text-[11px] leading-snug text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-lg px-2.5 py-1.5 font-medium">
+                        {deliveryType === 'Recoger en tienda física'
+                          ? 'No pagas ahora: cancelas directamente en caja al retirar tu pedido.'
+                          : 'No pagas ahora: cancelas en efectivo al momento de recibir tu pedido en casa.'}
+                      </p>
                     )}
                     {(effectivePaymentMethod === 'Bold' ||
                       effectivePaymentMethod === 'MercadoPago' ||
                       effectivePaymentMethod === 'Wompi' ||
                       effectivePaymentMethod === 'Tarjeta') && (
-                      <div className="mt-1.5 space-y-1">
+                      <div>
                         {hasWompiCheckout && effectivePaymentMethod === 'Wompi' ? (
                           <p className="text-[11px] text-[#137333] px-1 font-medium">
                             Serás dirigido a la pasarela segura Wompi para pagar en línea.
@@ -4099,47 +4109,36 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   </div>
                 </div>
 
-                {/* Sticky Final Checkout Footer */}
-                <div className="p-4 border-t border-[#C3C6D7] bg-white space-y-2.5 shrink-0 pb-safe">
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-baseline text-xs text-[#424654]">
-                      <span>Subtotal productos</span>
-                      <span className="font-mono tabular-nums">{formatCOP(cartTotal)}</span>
-                    </div>
-                    {effectiveDiscount > 0 && effectiveCouponCode && (
-                      <div className="flex justify-between items-baseline text-xs text-[#137333] font-semibold">
-                        <span>Cupón {effectiveCouponCode} ({couponPct}%)</span>
-                        <span className="font-mono tabular-nums">-{formatCOP(effectiveDiscount)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between items-baseline text-xs text-[#424654]">
+                {/* Compact Sticky Final Checkout Footer */}
+                <div className="px-3.5 py-2.5 border-t border-[#C3C6D7] bg-white space-y-2 shrink-0 pb-safe">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-[#424654]">
+                    <span>
+                      Productos <strong className="font-mono tabular-nums text-[#001848]">{formatCOP(cartTotal)}</strong>
+                      {effectiveDiscount > 0 && effectiveCouponCode ? (
+                        <span className="text-[#137333] font-semibold">
+                          {' '}· {effectiveCouponCode} -{formatCOP(effectiveDiscount)}
+                        </span>
+                      ) : null}
                       <span>
+                        {' '}·{' '}
                         {deliveryType === 'Recoger en tienda física'
-                          ? 'Recogida en tienda'
-                          : shippingQuote.zona === 'local'
-                          ? `Domicilio (${shippingQuote.ciudadNormalizada})`
-                          : `Envío (${shippingQuote.ciudadNormalizada})`}
-                      </span>
-                      <span className="font-mono tabular-nums">
-                        {shippingQuote.alCobro
-                          ? 'Al cobro'
+                          ? 'Tienda $0'
+                          : shippingQuote.alCobro
+                          ? 'Envío al cobro'
                           : shippingQuote.costoEnvio === 0
-                          ? '$0'
-                          : formatCOP(shippingQuote.costoEnvio)}
+                          ? 'Envío $0'
+                          : `Envío ${formatCOP(shippingQuote.costoEnvio)}`}
                       </span>
-                    </div>
-                    <div className="flex justify-between items-baseline pt-1 border-t border-[#E7E7F2]">
-                      <span className="text-sm font-bold text-[#001848]">Total a pagar</span>
-                      <span className="text-xl font-bold font-mono tabular-nums text-[#0041A7]">
-                        {formatCOP(orderTotal)}
-                      </span>
-                    </div>
+                    </span>
+                    <span className="text-base font-bold font-mono tabular-nums text-[#0041A7] ml-auto">
+                      Total {formatCOP(orderTotal)}
+                    </span>
                   </div>
 
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full min-h-[46px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-sm font-bold transition-colors shadow-sm disabled:opacity-60 whitespace-nowrap"
+                    className="w-full min-h-[44px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-[13px] sm:text-sm font-bold transition-colors shadow-sm disabled:opacity-60 whitespace-nowrap"
                   >
                     {submitting
                       ? 'Confirmando pedido…'
@@ -4147,11 +4146,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       ? `Confirmar e ir a Wompi (${formatCOP(orderTotal)})`
                       : effectivePaymentMethod === 'Nequi' || effectivePaymentMethod === 'Transferencia'
                       ? `Reservar pedido (${formatCOP(orderTotal)})`
+                      : deliveryType === 'Recoger en tienda física' && effectivePaymentMethod === 'Efectivo'
+                      ? `Confirmar retiro en tienda (${formatCOP(orderTotal)})`
+                      : effectivePaymentMethod === 'Efectivo'
+                      ? `Confirmar contra entrega (${formatCOP(orderTotal)})`
                       : `Confirmar pedido (${formatCOP(orderTotal)})`}
                   </button>
-                  <p className="text-[11px] text-center text-[#424654]">
-                    Pedido respaldado · Recibirás código para seguimiento al confirmar
-                  </p>
                 </div>
               </form>
             )}
