@@ -180,3 +180,64 @@ export async function checkWompiTransactionStatus(
     return null;
   }
 }
+
+export interface PublicOrderTrackingResult {
+  id: string;
+  orden: string;
+  fecha: string;
+  hora?: string;
+  estado: 'Pagada' | 'Pendiente' | 'Cancelada' | 'Devuelta' | string;
+  pago: string;
+  total: number;
+  envio?: number;
+  ciudadDestino?: string;
+  transportadora?: string;
+  guia?: string;
+  entregaTipo?: 'tienda' | 'domicilio';
+  items: Array<{nombre: string; qty: number}>;
+}
+
+export async function lookupPublicOrderStatus(params: {
+  empresaId: string;
+  orden?: string;
+  saleId?: string;
+  phoneLast4?: string;
+}): Promise<{ok: true; order: PublicOrderTrackingResult} | {ok: false; error: string; unavailable?: boolean}> {
+  try {
+    const resp = await fetchWompiEndpoint('/api/public/order-status', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(params),
+    });
+    if (!resp) {
+      return {
+        ok: false,
+        unavailable: true,
+        error: 'Sin respuesta del servidor de seguimiento.',
+      };
+    }
+    const ct = resp.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) {
+      return {
+        ok: false,
+        unavailable: true,
+        error: 'El seguimiento en vivo requiere desplegar la actualización en el servidor.',
+      };
+    }
+    const data = (await resp.json().catch(() => ({}))) as PublicOrderTrackingResult & {error?: string};
+    if (!resp.ok) {
+      return {
+        ok: false,
+        unavailable: resp.status === 404 && /cannot post/i.test(data?.error || ''),
+        error: data?.error || 'No se pudo consultar el estado del pedido.',
+      };
+    }
+    return {ok: true, order: data};
+  } catch {
+    return {
+      ok: false,
+      unavailable: true,
+      error: 'Error de conexión al consultar el pedido.',
+    };
+  }
+}

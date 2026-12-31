@@ -71,7 +71,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     `Canal: ${sale.origen || 'POS'}`,
     `Cliente: ${sale.cliente}`,
     isPending
-      ? `Pago: ${sale.pago} (Pendiente - Enviar soporte)`
+      ? sale.pago === 'Efectivo'
+        ? 'Pago: Contra entrega / al recoger en tienda (Por cobrar)'
+        : `Pago: ${sale.pago} (Pendiente - Enviar soporte)`
       : `Pago: ${sale.pago} (${sale.estado})`,
     (isReturned || isCanceled) && sale.motivoDevolucion
       ? `Motivo: ${sale.motivoDevolucion}`
@@ -106,9 +108,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const rawWaDigits = (empresa.whatsapp || empresa.telefono || '').replace(/\D/g, '');
   const waDigits =
     rawWaDigits.length === 10 && rawWaDigits.startsWith('3') ? `57${rawWaDigits}` : rawWaDigits;
-  const waMessage = isPending
-    ? `Hola ${empresa.nombre}, adjunto soporte de pago para confirmar mi pedido:\n\n${receiptText}`
-    : `Hola ${empresa.nombre}, adjunto confirmación de mi pedido:\n\n${receiptText}`;
+  const waMessage =
+    isPending && sale.pago === 'Efectivo'
+      ? `Hola ${empresa.nombre}, confirmo mi pedido contra entrega / retiro en tienda:\n\n${receiptText}`
+      : isPending
+      ? `Hola ${empresa.nombre}, adjunto soporte de pago para confirmar mi pedido:\n\n${receiptText}`
+      : `Hola ${empresa.nombre}, adjunto confirmación de mi pedido:\n\n${receiptText}`;
   const waHref = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`
     : null;
@@ -345,6 +350,31 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             </div>
           </div>
 
+          <div className="rounded-xl border border-[#C3C6D7] dark:border-[#1B3357] bg-[#F2F3FE] dark:bg-[#0F1E34] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-[#424654] dark:text-slate-400">
+                Código para seguimiento del pedido
+              </p>
+              <p className="font-mono font-bold text-sm text-[#001848] dark:text-white tabular-nums">
+                {sale.orden}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(sale.orden);
+                  onNotify(`Código ${sale.orden} copiado`);
+                } catch {
+                  onNotify(sale.orden);
+                }
+              }}
+              className="min-h-[32px] px-3 rounded-lg bg-white dark:bg-[#0B1525] border border-[#C3C6D7] dark:border-[#1B3357] text-[11px] font-semibold text-[#0041A7] dark:text-[#41BEFD] hover:border-[#0041A7] shrink-0"
+            >
+              Copiar código
+            </button>
+          </div>
+
           {(isReturned || isCanceled) && (
             <div className="rounded-xl border border-purple-500/30 bg-purple-500/10 p-3.5 text-xs space-y-1">
               <p className="font-semibold text-purple-700 dark:text-purple-300">
@@ -359,13 +389,24 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
             </div>
           )}
 
-          {isPending && (
+          {isPending && sale.pago === 'Efectivo' && (
+            <div className="rounded-xl border border-[#22A875]/35 bg-[#22A875]/10 p-3.5 space-y-1.5 text-xs">
+              <p className="font-semibold text-[#177853] dark:text-[#00E87C]">
+                Pedido confirmado · Pago al recibir o retirar ({formatCOP(sale.total)})
+              </p>
+              <p className="text-[11px] leading-relaxed text-[#1E3A5F] dark:text-slate-200">
+                Pagarás <strong>{formatCOP(sale.total)}</strong> al momento de la entrega o retiro en tienda. Conserva el código <strong>{sale.orden}</strong> para consultar el estado de tu despacho en <strong>Seguir pedido</strong>.
+              </p>
+            </div>
+          )}
+
+          {isPending && sale.pago !== 'Efectivo' && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-2 text-xs">
               <p className="font-semibold text-amber-800 dark:text-amber-300">
                 Pago pendiente de validación ({formatCOP(sale.total)})
               </p>
               <p className="text-[11px] leading-relaxed text-[#1E3A5F] dark:text-slate-200">
-                Este pedido no descuenta dinero automáticamente de tu Nequi o cuenta. Realiza la transferencia con los datos de abajo y pulsa <strong>WhatsApp</strong> para enviar el comprobante y confirmar la entrega.
+                Este pedido no descuenta dinero automáticamente de tu Nequi o cuenta. Realiza la transferencia con los datos de abajo (o usa el enlace de pago si elegiste pasarela en línea) y pulsa <strong>WhatsApp</strong> para enviar el comprobante.
               </p>
               {empresa.nequiNumero && (
                 <div className="flex items-center justify-between gap-2 text-[#073568] dark:text-slate-200 pt-1">
@@ -472,7 +513,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               className="flex-1 min-w-[112px] min-h-[44px] px-3 py-2.5 rounded-xl bg-[#22A875] hover:bg-[#1C9164] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-4 h-4" />
-              {isPending ? 'Enviar soporte' : 'WhatsApp'}
+              {isPending && sale.pago !== 'Efectivo' ? 'Enviar soporte' : 'WhatsApp'}
             </a>
           )}
           <button

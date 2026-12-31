@@ -1925,6 +1925,142 @@ app.get('/api/wompi/transactions/:id', async (req: Request, res: Response) => {
   }
 });
 
+app.post('/api/public/order-status', async (req: Request, res: Response) => {
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+  if (!checkRateLimit(`order_track:${clientIp}`, 25, 5 * 60 * 1000)) {
+    return res.status(429).json({
+      error: 'Demasiadas consultas de seguimiento. Espera unos minutos e intenta de nuevo.',
+    });
+  }
+
+  const sbEnv = getSupabaseRestEnv();
+  if (!sbEnv || !sbEnv.serviceKey) {
+    return res.status(503).json({
+      error: 'Consulta en línea temporalmente no disponible.',
+    });
+  }
+
+  const {empresaId, orden, saleId, phoneLast4} = (req.body || {}) as {
+    empresaId?: unknown;
+    orden?: unknown;
+    saleId?: unknown;
+    phoneLast4?: unknown;
+  };
+
+  const cleanEmp = sanitizeText(typeof empresaId === 'string' ? empresaId : '', 32);
+  const cleanOrder = sanitizeText(typeof orden === 'string' ? orden : '', 48).toUpperCase();
+  const cleanSaleId = sanitizeText(typeof saleId === 'string' ? saleId : '', 64);
+  const cleanLast4 = (typeof phoneLast4 === 'string' ? phoneLast4 : '').replace(/\D/g, '').slice(-4);
+
+  if (!/^[A-Za-z0-9_-]{2,32}$/.test(cleanEmp)) {
+    return res.status(400).json({error: 'Tienda inválida.'});
+  }
+  if (!cleanOrder && !cleanSaleId) {
+    return res.status(400).json({error: 'Ingresa el número de orden para consultar.'});
+  }
+  if (!cleanSaleId && cleanLast4.length !== 4) {
+    return res.status(400).json({
+      error: 'Ingresa los últimos 4 dígitos del celular registrado en el pedido.',
+    });
+  }
+
+  try {
+    const srvHeaders = {
+      apikey: sbEnv.serviceKey,
+      Authorization: `Bearer ${sbEnv.serviceKey}`,
+    };
+
+    const filterQuery = cleanSaleId
+      ? `empresa_id=eq.${encodeURIComponent(cleanEmp)}&id=eq.${encodeURIComponent(cleanSaleId)}`
+      : `empresa_id=eq.${encodeURIComponent(cleanEmp)}&orden=ilike.${encodeURIComponent(cleanOrder)}`;
+
+    const saleResp = await fetch(
+      `${sbEnv.cleanUrl}/rest/v1/ventas?${filterQuery}&select=id,orden,cliente_id,fecha,hora,estado,pago,total,envio,ciudad_destino,transportadora,guia,items,producto,qty,notas&limit=1`,
+      {headers: srvHeaders}
+    );
+
+    if (!saleResp.ok) {
+      return res.status(503).json({error: 'No se pudo consultar el pedido en este momento.'});
+    }
+
+    const rows = (await saleResp.json()) as Array<Record<string, unknown>>;
+    const row = rows[0];
+    if (!row) {
+      return res.status(404).json({
+        error: 'No encontramos un pedido con ese número en esta tienda.',
+      });
+    }
+
+    if (cleanOrder && String(row.orden || '').trim().toUpperCase() !== cleanOrder) {
+      return res.status(404).json({
+        error: 'No encontramos un pedido con ese número en esta tienda.',
+      });
+    }
+
+    // Verify ownership either via matching local browser saleId OR last 4 digits of customer phone
+    let authorized = Boolean(cleanSaleId && String(row.id || '') === cleanSaleId);
+    if (!authorized && cleanLast4.length === 4) {
+      const notesRaw = String(row.notas || '');
+      const phoneMatch = /(?:Cel|Tel|WhatsApp)\s*[:#-]?\s*([+\d\s()-]{7,20})/i.exec(notesRaw);
+      const matchedPhoneDigits = (phoneMatch?.[1] || '').replace(/\D/g, '');
+      if (matchedPhoneDigits.length >= 4 && matchedPhoneDigits.slice(-4) === cleanLast4) {
+        authorized = true;
+      } else if (row.cliente_id && String(row.cliente_id) !== 'C005') {
+        const custResp = await fetch(
+          `${sbEnv.cleanUrl}/rest/v1/clientes?empresa_id=eq.${encodeURIComponent(cleanEmp)}&id=eq.${encodeURIComponent(String(row.cliente_id))}&select=tel&limit=1`,
+          {headers: srvHeaders}
+        );
+        if (custResp.ok) {
+          const custRows = (await custResp.json()) as Array<{tel?: string}>;
+          const telDigits = String(custRows[0]?.tel || '').replace(/\D/g, '');
+          if (telDigits.length >= 4 && telDigits.slice(-4) === cleanLast4) {
+            authorized = true;
+          }
+        }
+      }
+    }
+
+    if (!authorized) {
+      return res.status(403).json({
+        error: 'Los últimos 4 dígitos del celular no coinciden con este pedido.',
+      });
+    }
+
+    const rawItems = Array.isArray(row.items)
+      ? (row.items as Array<{nombre?: string; qty?: number}>).map((it) => ({
+          nombre: String(it.nombre || 'Producto'),
+          qty: Number(it.qty || 1),
+        }))
+      : [
+          {
+            nombre: String(row.producto || 'Producto'),
+            qty: Number(row.qty || 1),
+          },
+        ];
+
+    const notesStr = String(row.notas || '');
+    const entregaTipo = /recoger en tienda/i.test(notesStr) ? 'tienda' : 'domicilio';
+
+    return res.json({
+      id: String(row.id || ''),
+      orden: String(row.orden || ''),
+      fecha: String(row.fecha || ''),
+      hora: row.hora ? String(row.hora) : '',
+      estado: String(row.estado || 'Pendiente'),
+      pago: String(row.pago || ''),
+      total: Number(row.total || 0),
+      envio: Number(row.envio || 0),
+      ciudadDestino: row.ciudad_destino ? String(row.ciudad_destino) : '',
+      transportadora: row.transportadora ? String(row.transportadora) : '',
+      guia: row.guia ? String(row.guia) : '',
+      entregaTipo,
+      items: rawItems,
+    });
+  } catch {
+    return res.status(500).json({error: 'Error consultando el seguimiento del pedido.'});
+  }
+});
+
 app.post('/api/wompi/webhook', async (req: Request, res: Response) => {
   const sbEnv = getSupabaseRestEnv();
   if (!sbEnv || !sbEnv.serviceKey) {

@@ -1,10 +1,13 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   ArrowDownRight,
+  Banknote,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  CreditCard,
   Download,
   ExternalLink,
   Headphones,
@@ -15,19 +18,23 @@ import {
   MessageCircle,
   Minus,
   Moon,
+  PackageCheck,
   Phone,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
   Send,
   Share2,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
   Sparkles,
   Star,
   Store,
   Sun,
   Tag,
+  Trash2,
   Truck,
   User,
   UserCheck,
@@ -46,7 +53,13 @@ import type {
   UserProfile,
 } from '../types/yabi';
 import {checkFirstPurchaseCouponCloud} from '../services/yabiDb';
-import {isValidWompiPublicKey, sanitizePaymentUrl, startWompiWebCheckout} from '../services/wompiCheckout';
+import {
+  isValidWompiPublicKey,
+  lookupPublicOrderStatus,
+  sanitizePaymentUrl,
+  startWompiWebCheckout,
+  type PublicOrderTrackingResult,
+} from '../services/wompiCheckout';
 import {formatCOP} from '../utils/format';
 import {
   COLOMBIA_DEPARTMENTS,
@@ -233,7 +246,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [departmentFilter, setDepartmentFilter] = useState<DepartmentFilter>('all');
   const [onlyWishlist, setOnlyWishlist] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
+  const hydratedCartEmpRef = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartStep, setCartStep] = useState<'cart' | 'checkout'>('cart');
+  const [trackOpen, setTrackOpen] = useState(false);
+  const [trackedOrders, setTrackedOrders] = useState<PublicOrderTrackingResult[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(`yabi_storefront_orders_v1_${empresa.id}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [trackOrderInput, setTrackOrderInput] = useState('');
+  const [trackLast4Input, setTrackLast4Input] = useState('');
+  const [trackLookupResult, setTrackLookupResult] = useState<PublicOrderTrackingResult | null>(null);
+  const [trackLookupError, setTrackLookupError] = useState<string | null>(null);
+  const [trackSearching, setTrackSearching] = useState(false);
+  const [refreshingOrderId, setRefreshingOrderId] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -248,6 +280,77 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   );
   const [deliveryCity, setDeliveryCity] = useState(defaultOrigin?.ciudad || 'Cali');
   const [customCity, setCustomCity] = useState('');
+
+  // Reload saved local orders when switching store
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(`yabi_storefront_orders_v1_${empresa.id}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setTrackedOrders(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setTrackedOrders([]);
+    }
+    setTrackLookupResult(null);
+    setTrackLookupError(null);
+  }, [empresa.id]);
+
+  // Hydrate persistent cart per store once catalog is loaded
+  useEffect(() => {
+    if (typeof window === 'undefined' || products.length === 0) return;
+    if (hydratedCartEmpRef.current === empresa.id) return;
+    hydratedCartEmpRef.current = empresa.id;
+    try {
+      const raw = localStorage.getItem(`yabi_storefront_cart_v1_${empresa.id}`);
+      if (!raw) {
+        setCart([]);
+        return;
+      }
+      const saved = JSON.parse(raw) as Array<{productId?: string; qty?: number}>;
+      if (!Array.isArray(saved)) return;
+      const hydrated: CartItem[] = [];
+      for (const entry of saved) {
+        const prod = products.find(
+          (p) =>
+            p.id === entry.productId &&
+            (p.estado || 'Activo').trim().toLowerCase() !== 'inactivo' &&
+            p.stock > 0
+        );
+        if (prod) {
+          hydrated.push({
+            product: prod,
+            qty: Math.max(1, Math.min(prod.stock, Math.floor(Number(entry.qty || 1)))),
+          });
+        }
+      }
+      setCart(hydrated);
+    } catch {
+      // ignore storage errors
+    }
+  }, [empresa.id, products]);
+
+  // Persist cart changes for current store
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (hydratedCartEmpRef.current !== empresa.id) return;
+    try {
+      const minimal = cart.map((i) => ({productId: i.product.id, qty: i.qty}));
+      if (minimal.length === 0) {
+        localStorage.removeItem(`yabi_storefront_cart_v1_${empresa.id}`);
+      } else {
+        localStorage.setItem(`yabi_storefront_cart_v1_${empresa.id}`, JSON.stringify(minimal));
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [cart, empresa.id]);
+
+  useEffect(() => {
+    if (!cartOpen || cart.length === 0) {
+      setCartStep('cart');
+    }
+  }, [cartOpen, cart.length]);
+
   useEffect(() => {
     if (cartOpen || cart.length > 0) return;
     if (defaultOrigin) {
@@ -330,31 +433,89 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   const hasWompiCheckout = isValidWompiPublicKey(empresa.wompiPublicKey);
   const safePayLink = sanitizePaymentUrl(empresa.wompiLink);
-  const onlineLinkOption: {value: PaymentMethod; label: string} | null = safePayLink
-    ? /bold\.co/i.test(safePayLink)
-      ? {value: 'Bold', label: 'Bold (Tarjeta / PSE / Nequi)'}
-      : /mercadopago|mpago/i.test(safePayLink)
-      ? {value: 'MercadoPago', label: 'Mercado Pago (Tarjeta / PSE / Efecty)'}
-      : /wompi/i.test(safePayLink)
-      ? {value: 'Wompi', label: 'Wompi (Tarjeta / Nequi / PSE)'}
-      : {value: 'Tarjeta', label: 'Pago en línea (Tarjeta / PSE)'}
-    : hasWompiCheckout
-    ? {value: 'Wompi', label: 'Wompi (Tarjeta / Nequi / PSE)'}
+  const wompiOption = hasWompiCheckout
+    ? {
+        value: 'Wompi' as PaymentMethod,
+        label: 'Wompi en línea',
+        hint: 'Tarjeta, PSE, Nequi o Bancolombia al instante',
+        badge: 'Inmediato',
+        kind: 'online' as const,
+      }
     : null;
+  const externalLinkOption =
+    safePayLink && (!hasWompiCheckout || /bold\.co|mercadopago|mpago/i.test(safePayLink))
+      ? /bold\.co/i.test(safePayLink)
+        ? {
+            value: 'Bold' as PaymentMethod,
+            label: 'Bold (Tarjeta / PSE / Nequi)',
+            hint: 'Abre enlace seguro Bold tras confirmar',
+            badge: 'En línea',
+            kind: 'online' as const,
+          }
+        : /mercadopago|mpago/i.test(safePayLink)
+        ? {
+            value: 'MercadoPago' as PaymentMethod,
+            label: 'Mercado Pago',
+            hint: 'Tarjeta, PSE o Efecty tras confirmar',
+            badge: 'En línea',
+            kind: 'online' as const,
+          }
+        : /wompi/i.test(safePayLink)
+        ? {
+            value: 'Wompi' as PaymentMethod,
+            label: 'Wompi (Link de pago)',
+            hint: 'Tarjeta, Nequi o PSE mediante enlace',
+            badge: 'En línea',
+            kind: 'online' as const,
+          }
+        : {
+            value: 'Tarjeta' as PaymentMethod,
+            label: 'Pago en línea (Tarjeta / PSE)',
+            hint: 'Abre botón de pago seguro al confirmar',
+            badge: 'En línea',
+            kind: 'online' as const,
+          }
+      : null;
+
   const allowContraEntrega =
     deliveryType === 'Recoger en tienda física' || empresa.pagoContraEntrega !== false;
-  const availablePaymentOptions: {value: PaymentMethod; label: string}[] = [
-    ...(onlineLinkOption ? [onlineLinkOption] : []),
-    {value: 'Nequi', label: 'Nequi / Daviplata / Llave Bre-B'},
-    {value: 'Transferencia', label: 'Transferencia bancaria'},
+  const availablePaymentOptions: Array<{
+    value: PaymentMethod;
+    label: string;
+    hint: string;
+    badge: string;
+    kind: 'online' | 'transfer' | 'cash';
+  }> = [
+    ...(wompiOption ? [wompiOption] : []),
+    ...(externalLinkOption ? [externalLinkOption] : []),
+    {
+      value: 'Nequi',
+      label: 'Nequi / Daviplata / Llave Bre-B',
+      hint: 'Reserva tu orden y envía soporte por WhatsApp',
+      badge: 'Manual',
+      kind: 'transfer',
+    },
+    {
+      value: 'Transferencia',
+      label: 'Transferencia bancaria',
+      hint: 'Cuenta bancaria o llave Bre-B',
+      badge: 'Manual',
+      kind: 'transfer',
+    },
     ...(allowContraEntrega
       ? [
           {
             value: 'Efectivo' as PaymentMethod,
             label:
               deliveryType === 'Recoger en tienda física'
-                ? 'Pagar al recoger en tienda física'
-                : 'Pago contra entrega (Efectivo)',
+                ? 'Pagar al recoger en tienda'
+                : 'Pago contra entrega',
+            hint:
+              deliveryType === 'Recoger en tienda física'
+                ? 'Pagas en caja al retirar tu pedido'
+                : 'Pagas en efectivo al recibir',
+            badge: 'Contra entrega',
+            kind: 'cash' as const,
           },
         ]
       : []),
@@ -1049,6 +1210,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0) return;
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 7) {
+      onNotify('Ingresa un número de celular / WhatsApp válido (mínimo 7 dígitos).', 'error');
+      return;
+    }
+    if (
+      deliveryType === 'Envío a domicilio' &&
+      deliveryCity === '__otra__' &&
+      customCity.trim().length < 2
+    ) {
+      onNotify('Escribe el nombre del municipio de destino.', 'error');
+      return;
+    }
+    if (deliveryType === 'Envío a domicilio' && deliveryAddress.trim().length < 5) {
+      onNotify('Ingresa una dirección de entrega completa con barrio o referencias.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       if (effectiveCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
@@ -1126,6 +1304,39 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           dir: cleanDir || undefined,
         },
       });
+      if (createdSale) {
+        const summary: PublicOrderTrackingResult = {
+          id: createdSale.id,
+          orden: createdSale.orden,
+          fecha: createdSale.fecha,
+          hora: createdSale.hora,
+          estado: createdSale.estado,
+          pago: createdSale.pago,
+          total: createdSale.total,
+          envio: createdSale.envio,
+          ciudadDestino: createdSale.ciudadDestino || cleanCity,
+          transportadora: createdSale.transportadora,
+          guia: createdSale.guia,
+          entregaTipo: deliveryType === 'Recoger en tienda física' ? 'tienda' : 'domicilio',
+          items: (createdSale.items || []).map((it) => ({
+            nombre: it.nombre,
+            qty: it.qty,
+          })),
+        };
+        setTrackedOrders((prev) => {
+          const next = [summary, ...prev.filter((o) => o.id !== summary.id)].slice(0, 15);
+          try {
+            localStorage.setItem(
+              `yabi_storefront_orders_v1_${empresa.id}`,
+              JSON.stringify(next)
+            );
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+
       setCart([]);
       setAppliedCouponCode(null);
       setCouponInput('');
@@ -1577,23 +1788,36 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('web-contacto')}
-                className={`min-h-[36px] px-3 rounded-lg whitespace-nowrap shrink-0 transition-colors ${
-                  isAzul
-                    ? 'text-[#073568] hover:bg-[#8DD8FF]/40'
-                    : 'text-[#073568]/80 hover:text-[#1266C5] hover:bg-[#F3F7FC]'
-                }`}
+                className="min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 text-[#191B23] hover:text-[#0041A7] hover:bg-[#F2F3FE] transition-colors"
               >
                 Contacto
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTrackLookupError(null);
+                  setTrackOpen(true);
+                }}
+                className="min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 text-[#0041A7] bg-[#F2F3FE] hover:bg-[#E1E6FA] border border-[#C3C6D7] transition-colors"
+              >
+                <PackageCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Seguir pedido</span>
+                {trackedOrders.length > 0 && (
+                  <span className="font-mono text-[11px] font-bold tabular-nums">
+                    ({trackedOrders.length})
+                  </span>
+                )}
               </button>
             </div>
 
             {/* Subtle right indicator */}
-            <div className={`hidden lg:flex items-center gap-3 text-xs shrink-0 ${isAzul ? 'text-[#073568]/85' : 'text-[#556E8A]'}`}>
+            <div className="hidden lg:flex items-center gap-3 text-xs shrink-0 text-[#424654]">
               {!isOnline && (
                 <span className="text-amber-700 font-semibold">Modo offline activo</span>
               )}
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <Truck className={`w-3.5 h-3.5 ${isAzul ? 'text-[#1266C5]' : 'text-[#22A875]'}`} />
+                <Truck className="w-3.5 h-3.5 text-[#0041A7]" />
                 Envíos a toda Colombia
               </span>
             </div>
@@ -2719,6 +2943,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <button type="button" onClick={() => setCartOpen(true)} className="text-left font-semibold hover:underline">
                   Carrito ({cartCount})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTrackLookupError(null);
+                    setTrackOpen(true);
+                  }}
+                  className="text-left font-semibold hover:underline col-span-2"
+                >
+                  Seguir pedido
+                </button>
               </div>
             </div>
 
@@ -3199,412 +3433,622 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         );
       })()}
 
-      {/* Online Store Cart Drawer */}
+      {/* Online Store Cart & Checkout Drawer */}
       {cartOpen && (
         <div
           onClick={() => setCartOpen(false)}
-          className="fixed inset-0 z-50 flex justify-end bg-[#073568]/55 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex justify-end bg-[#001848]/55 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md bg-white h-full flex flex-col border-l border-[#DCE5F0] shadow-2xl"
+            className="w-full sm:max-w-md bg-white h-full flex flex-col border-l border-[#C3C6D7] shadow-2xl"
           >
-            <div className="px-5 py-4 border-b border-[#DCE5F0] bg-[#F3F7FC] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#1266C5] text-white flex items-center justify-center">
-                  <ShoppingCart className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-[#073568]">
-                    Tu carrito de compras
+            {/* Drawer Header */}
+            <div className="px-5 py-4 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {cart.length > 0 && cartStep === 'checkout' ? (
+                  <button
+                    type="button"
+                    onClick={() => setCartStep('cart')}
+                    aria-label="Volver al carrito"
+                    className="w-9 h-9 rounded-xl border border-[#C3C6D7] bg-white text-[#001848] hover:border-[#0041A7] flex items-center justify-center shrink-0 transition-colors"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <div className="w-9 h-9 rounded-xl bg-[#0041A7] text-white flex items-center justify-center shrink-0">
+                    <ShoppingCart className="w-4 h-4" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#001848] truncate">
+                    {cart.length > 0 && cartStep === 'checkout'
+                      ? 'Finalizar compra'
+                      : 'Tu carrito de compras'}
                   </h3>
-                  <p className="text-[11px] text-[#556E8A]">
-                    {cartCount} {cartCount === 1 ? 'artículo' : 'artículos'} · {displayStoreName}
+                  <p className="text-[11px] text-[#424654] truncate">
+                    {cart.length > 0 && cartStep === 'checkout'
+                      ? `Paso 2 de 2 · ${cartCount} ${cartCount === 1 ? 'artículo' : 'artículos'}`
+                      : `${cartCount} ${cartCount === 1 ? 'artículo' : 'artículos'} · ${displayStoreName}`}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setCartOpen(false)}
-                aria-label="Cerrar carrito"
-                className="min-h-[42px] min-w-[42px] rounded-xl border border-[#DCE5F0] bg-white flex items-center justify-center text-[#556E8A] hover:text-[#073568]"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Cart Items List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-              {cart.length === 0 ? (
-                <div className="text-center py-14 space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[#F3F7FC] border border-[#DCE5F0] mx-auto flex items-center justify-center text-[#1266C5]">
-                    <ShoppingCart className="w-6 h-6" />
-                  </div>
-                  <p className="text-sm font-semibold text-[#073568]">
-                    Tu carrito está vacío
-                  </p>
-                  <p className="text-xs text-[#556E8A] max-w-xs mx-auto">
-                    Agrega productos de tecnología, hogar o limpieza para cotizar envío o confirmar tu pedido.
-                  </p>
-                </div>
-              ) : (
-                cart.map((item) => (
-                  <div
-                    key={item.product.id}
-                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[#DCE5F0] bg-[#F8FBFF]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-12 h-12 rounded-lg overflow-hidden border border-[#DCE5F0] bg-white shrink-0">
-                        <ProductImage
-                          src={getProductGallery(item.product)[0]}
-                          alt={item.product.nombre}
-                          category={item.product.cat}
-                          fit="contain"
-                          tone="studio"
-                          flush
-                          className="w-full h-full"
-                        />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs sm:text-sm font-semibold text-[#073568] truncate">
-                          {item.product.nombre}
-                        </p>
-                        <p className="text-xs font-mono tabular-nums font-bold text-[#1266C5]">
-                          {formatCOP(item.product.precio * item.qty)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => changeQty(item.product.id, -1)}
-                        aria-label="Disminuir cantidad"
-                        className="w-8 h-8 rounded-lg border border-[#DCE5F0] bg-white flex items-center justify-center text-[#073568]"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="w-6 text-center text-xs font-mono font-bold text-[#073568]">
-                        {item.qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => changeQty(item.product.id, 1)}
-                        disabled={item.qty >= item.product.stock}
-                        aria-label="Aumentar cantidad"
-                        className="w-8 h-8 rounded-lg bg-[#1266C5] text-white flex items-center justify-center disabled:opacity-40"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            {cart.length > 0 && (
-              <form
-                onSubmit={handleCheckout}
-                className="p-4 border-t border-[#DCE5F0] bg-white space-y-2.5 max-h-[64vh] overflow-y-auto pb-safe"
-              >
-                {/* Omnichannel delivery toggle */}
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#556E8A] mb-1.5">
-                    Forma de entrega
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDeliveryType('Envío a domicilio')}
-                      className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-                        deliveryType === 'Envío a domicilio'
-                          ? 'border-[#1266C5] bg-[#1266C5]/10 text-[#1266C5]'
-                          : 'border-[#DCE5F0] bg-[#F3F7FC] text-[#556E8A]'
-                      }`}
-                    >
-                      <Truck className="w-3.5 h-3.5 shrink-0" />
-                      Envío / Domicilio
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeliveryType('Recoger en tienda física')}
-                      className={`min-h-[40px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-                        deliveryType === 'Recoger en tienda física'
-                          ? 'border-[#22A875] bg-[#22A875]/10 text-[#177853]'
-                          : 'border-[#DCE5F0] bg-[#F3F7FC] text-[#556E8A]'
-                      }`}
-                    >
-                      <Store className="w-3.5 h-3.5 shrink-0" />
-                      Recoger en tienda
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Nombre completo"
-                    className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] focus:bg-white focus:border-[#1266C5] outline-none"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => {
-                      setCustomerPhone(e.target.value);
-                      if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
-                        setAppliedCouponCode(null);
-                        setCouponFeedback(null);
-                      }
-                    }}
-                    placeholder="Celular / WhatsApp"
-                    className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] focus:bg-white focus:border-[#1266C5] outline-none"
-                  />
-                </div>
-                <input
-                  type="email"
-                  value={customerEmail}
-                  onChange={(e) => {
-                    setCustomerEmail(e.target.value);
-                    if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
+              <div className="flex items-center gap-1.5 shrink-0">
+                {cart.length > 0 && cartStep === 'cart' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCart([]);
                       setAppliedCouponCode(null);
                       setCouponFeedback(null);
-                    }
-                  }}
-                  placeholder="Correo electrónico (opcional)"
-                  className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] focus:bg-white focus:border-[#1266C5] outline-none"
-                />
+                      onNotify('Carrito vaciado', 'info');
+                    }}
+                    title="Vaciar carrito"
+                    className="min-h-[36px] px-2.5 rounded-lg border border-[#C3C6D7] bg-white text-[11px] font-semibold text-[#424654] hover:text-[#BA1A1A] hover:border-rose-300 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Vaciar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCartOpen(false)}
+                  aria-label="Cerrar carrito"
+                  className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C3C6D7] bg-white flex items-center justify-center text-[#424654] hover:text-[#001848] shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
 
-                {deliveryType === 'Envío a domicilio' ? (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <select
-                        value={deliveryDepartment}
-                        aria-label="Departamento de entrega"
-                        onChange={(e) => {
-                          const nextDept = e.target.value;
-                          setDeliveryDepartment(nextDept);
-                          const cities = getCitiesByDepartment(nextDept);
-                          setDeliveryCity(cities[0]?.ciudad || '__otra__');
-                          setCustomCity('');
-                        }}
-                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-xs sm:text-sm text-[#073568]"
-                      >
-                        {COLOMBIA_DEPARTMENTS.map((dept) => (
-                          <option key={dept} value={dept}>
-                            {dept}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={deliveryCity}
-                        aria-label="Ciudad o municipio de entrega"
-                        onChange={(e) => setDeliveryCity(e.target.value)}
-                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-xs sm:text-sm text-[#073568]"
-                      >
-                        {deptCities.map((c) => (
-                          <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
-                            {c.ciudad}
-                          </option>
-                        ))}
-                        <option value="__otra__">Otro municipio de {deliveryDepartment}</option>
-                      </select>
+            {cart.length === 0 ? (
+              <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center text-center space-y-3">
+                <div className="w-12 h-12 rounded-2xl bg-[#F2F3FE] border border-[#C3C6D7] flex items-center justify-center text-[#0041A7]">
+                  <ShoppingCart className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-semibold text-[#001848]">
+                  Tu carrito está vacío
+                </p>
+                <p className="text-xs text-[#424654] max-w-xs">
+                  Agrega productos del catálogo para cotizar envío nacional o confirmar tu pedido.
+                </p>
+                {trackedOrders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCartOpen(false);
+                      setTrackOpen(true);
+                    }}
+                    className="min-h-[40px] px-4 rounded-full border border-[#C3C6D7] bg-[#F2F3FE] text-xs font-semibold text-[#0041A7] hover:border-[#0041A7] inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <PackageCheck className="w-3.5 h-3.5" />
+                    Ver mis pedidos ({trackedOrders.length})
+                  </button>
+                )}
+              </div>
+            ) : cartStep === 'cart' ? (
+              <>
+                {/* Step 1: Spacious Cart Items Review */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                  {cart.map((item) => (
+                    <div
+                      key={item.product.id}
+                      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-14 h-14 rounded-lg overflow-hidden border border-[#C3C6D7] bg-white shrink-0">
+                          <ProductImage
+                            src={getProductGallery(item.product)[0]}
+                            alt={item.product.nombre}
+                            category={item.product.cat}
+                            fit="contain"
+                            tone="studio"
+                            flush
+                            className="w-full h-full"
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-xs sm:text-sm font-semibold text-[#191B23] truncate">
+                            {item.product.nombre}
+                          </p>
+                          <p className="text-[11px] text-[#424654] font-mono tabular-nums">
+                            {formatCOP(item.product.precio)} c/u
+                            {item.qty >= item.product.stock ? ` · Máx. stock (${item.product.stock})` : ''}
+                          </p>
+                          <p className="text-xs font-mono tabular-nums font-bold text-[#0041A7]">
+                            {formatCOP(item.product.precio * item.qty)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => changeQty(item.product.id, -1)}
+                          aria-label={item.qty === 1 ? 'Quitar producto' : 'Disminuir cantidad'}
+                          className="w-9 h-9 rounded-lg border border-[#C3C6D7] bg-white flex items-center justify-center text-[#001848] hover:border-[#0041A7]"
+                        >
+                          {item.qty === 1 ? (
+                            <Trash2 className="w-3.5 h-3.5 text-[#BA1A1A]" />
+                          ) : (
+                            <Minus className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <span className="w-7 text-center text-xs font-mono font-bold text-[#001848] tabular-nums">
+                          {item.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => changeQty(item.product.id, 1)}
+                          disabled={item.qty >= item.product.stock}
+                          aria-label="Aumentar cantidad"
+                          className="w-9 h-9 rounded-lg bg-[#0041A7] text-white flex items-center justify-center disabled:opacity-40"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    {deliveryCity === '__otra__' && (
+                  ))}
+
+                  {(shippingCfg.envioGratisDesde || 0) > 0 && (
+                    <div className="rounded-xl border border-[#22A875]/30 bg-[#22A875]/8 px-3.5 py-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-[#177853]">
+                          {cartTotal >= (shippingCfg.envioGratisDesde || 0)
+                            ? 'Tu carrito ya alcanza el mínimo para envío gratis en zona habilitada'
+                            : `Te faltan ${formatCOP((shippingCfg.envioGratisDesde || 0) - cartTotal)} para envío gratis`}
+                        </span>
+                        <span className="font-mono tabular-nums text-[10px] text-[#424654]">
+                          {Math.min(
+                            100,
+                            Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
+                          )}
+                          %
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-[#DCE5F0] overflow-hidden">
+                        <div
+                          className="h-full bg-[#22A875] transition-all duration-300"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {shippingCfg.cuponActivo && couponPct > 0 && (
+                    <p className="text-[11px] text-[#424654] px-1">
+                      Cupón disponible: <span className="font-mono font-semibold text-[#0041A7]">{shippingCfg.cuponCodigo || 'BIENVENIDO10'}</span> ({couponPct}% dto.) — podrás aplicarlo al finalizar compra.
+                    </p>
+                  )}
+                </div>
+
+                {/* Step 1 Sticky Footer */}
+                <div className="p-4 border-t border-[#C3C6D7] bg-white space-y-3 shrink-0 pb-safe">
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-baseline text-xs text-[#424654]">
+                      <span>Subtotal ({cartCount} {cartCount === 1 ? 'artículo' : 'artículos'})</span>
+                      <span className="font-mono tabular-nums font-semibold text-[#001848]">
+                        {formatCOP(cartTotal)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-baseline text-[11px] text-[#424654]">
+                      <span>Envío y forma de pago</span>
+                      <span>Se seleccionan en el siguiente paso</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      recordStorefrontUxEvent(empresa.id, 'click', 'cart');
+                      setCartStep('checkout');
+                    }}
+                    className="w-full min-h-[46px] px-5 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    <span>Finalizar compra ({formatCOP(cartTotal)})</span>
+                    <ChevronRight className="w-4 h-4 shrink-0" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              /* Step 2: Dedicated Single-Scroll Finalizar Compra Form */
+              <form
+                onSubmit={handleCheckout}
+                className="flex-1 flex flex-col min-h-0 bg-white"
+              >
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  {/* Compact Order Recap Strip */}
+                  <div className="rounded-xl border border-[#C3C6D7] bg-[#F2F3FE] p-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#001848] truncate">
+                        {cart.map((i) => `${i.qty}× ${i.product.nombre}`).join(' · ')}
+                      </p>
+                      <p className="text-[11px] text-[#424654] font-mono tabular-nums">
+                        Subtotal productos: {formatCOP(cartTotal)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCartStep('cart')}
+                      className="text-xs font-semibold text-[#0041A7] hover:underline whitespace-nowrap shrink-0"
+                    >
+                      Editar
+                    </button>
+                  </div>
+
+                  {/* Section 1: Delivery & Buyer Data */}
+                  <div className="space-y-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#424654]">
+                      1. Entrega y tus datos
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryType('Envío a domicilio')}
+                        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                          deliveryType === 'Envío a domicilio'
+                            ? 'border-[#0041A7] bg-[#F2F3FE] text-[#0041A7]'
+                            : 'border-[#C3C6D7] bg-white text-[#424654]'
+                        }`}
+                      >
+                        <Truck className="w-3.5 h-3.5 shrink-0" />
+                        Envío / Domicilio
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryType('Recoger en tienda física')}
+                        className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                          deliveryType === 'Recoger en tienda física'
+                            ? 'border-[#22A875] bg-[#22A875]/10 text-[#177853]'
+                            : 'border-[#C3C6D7] bg-white text-[#424654]'
+                        }`}
+                      >
+                        <Store className="w-3.5 h-3.5 shrink-0" />
+                        Recoger en tienda
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <input
                         type="text"
                         required
-                        value={customCity}
-                        onChange={(e) => setCustomCity(e.target.value)}
-                        placeholder={`Escribe el municipio de ${deliveryDepartment}`}
-                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568]"
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Nombre completo *"
+                        className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                       />
-                    )}
-                    <input
-                      type="text"
-                      required
-                      value={deliveryAddress}
-                      onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="Dirección de entrega, barrio y referencias"
-                      className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568]"
-                    />
-                    <div className="rounded-lg border border-[#1266C5]/25 bg-[#1266C5]/8 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="text-[#073568]">{shippingQuote.etiqueta}</span>
-                      <span className="font-mono font-bold text-[#1266C5] shrink-0">
-                        {shippingQuote.alCobro
-                          ? 'Al cobro'
-                          : shippingQuote.costoEnvio === 0
-                          ? 'Gratis'
-                          : formatCOP(shippingQuote.costoEnvio)}
-                      </span>
-                    </div>
-                    {(shippingCfg.envioGratisDesde || 0) > 0 &&
-                      shippingQuote.envioGratisDisponibleEnZona &&
-                      !(effectiveDiscount > 0 && !shippingCfg.acumularCuponYEnvioGratis) && (
-                        <div className="rounded-lg border border-[#22A875]/30 bg-[#22A875]/8 px-3 py-2 space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-medium text-[#177853]">
-                              {cartTotal >= (shippingCfg.envioGratisDesde || 0)
-                                ? `Envío gratis desbloqueado en ${shippingQuote.ciudadNormalizada}`
-                                : `Te faltan ${formatCOP((shippingCfg.envioGratisDesde || 0) - cartTotal)} para envío gratis`}
-                            </span>
-                            <span className="font-mono tabular-nums text-[10px] text-[#556E8A]">
-                              {Math.min(
-                                100,
-                                Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
-                              )}
-                              %
-                            </span>
-                          </div>
-                          <div className="w-full h-1.5 rounded-full bg-[#DCE5F0] overflow-hidden">
-                            <div
-                              className="h-full bg-[#22A875] transition-all duration-300"
-                              style={{
-                                width: `${Math.min(
-                                  100,
-                                  Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
-                                )}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-lg px-3 py-2">
-                    Retiro sin costo ($0 envío) en tienda física: {displayAddress}.
-                  </p>
-                )}
-
-                {/* First-purchase web coupon */}
-                {shippingCfg.cuponActivo && couponPct > 0 && (
-                  <div className="rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] p-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#073568] inline-flex items-center gap-1.5">
-                        <Tag className="w-3.5 h-3.5 text-[#1266C5]" />
-                        Cupón {shippingCfg.cuponSoloPrimeraCompra !== false ? 'primera compra web' : 'de descuento'}
-                      </span>
-                      <span className="text-[10px] font-mono text-[#556E8A]">
-                        {shippingCfg.cuponCodigo || 'BIENVENIDO10'} · {couponPct}%{couponMin > 0 ? ` (min ${formatCOP(couponMin)})` : ''}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
                       <input
-                        type="text"
-                        value={couponInput}
-                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                        placeholder={`Código (ej. ${shippingCfg.cuponCodigo || 'BIENVENIDO10'})`}
-                        disabled={Boolean(appliedCouponCode)}
-                        className="flex-1 h-9 px-3 rounded-lg border border-[#DCE5F0] bg-white font-mono text-xs uppercase text-[#073568] disabled:opacity-70"
-                      />
-                      {appliedCouponCode ? (
-                        <button
-                          type="button"
-                          onClick={() => {
+                        type="tel"
+                        required
+                        value={customerPhone}
+                        onChange={(e) => {
+                          setCustomerPhone(e.target.value);
+                          if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
                             setAppliedCouponCode(null);
                             setCouponFeedback(null);
-                            setBenefitChoice('auto');
-                          }}
-                          className="h-9 px-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 text-xs font-semibold shrink-0"
-                        >
-                          Quitar
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={couponChecking}
-                          onClick={handleApplyCoupon}
-                          className="h-9 px-3.5 rounded-lg bg-[#1266C5] text-white text-xs font-bold shrink-0 disabled:opacity-60"
-                        >
-                          {couponChecking ? 'Validando…' : 'Aplicar'}
-                        </button>
-                      )}
+                          }
+                        }}
+                        placeholder="Celular / WhatsApp *"
+                        className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                      />
                     </div>
-                    {couponFeedback && (
-                      <p
-                        className={`text-[11px] font-medium ${
-                          couponFeedback.tone === 'success' ? 'text-[#177853]' : 'text-rose-600'
-                        }`}
-                      >
-                        {couponFeedback.text}
-                      </p>
-                    )}
-                    {appliedCouponCode && !couponValidByAmount && (
-                      <p className="text-[11px] text-amber-700">
-                        Te faltan {formatCOP(Math.max(0, couponMin - cartTotal))} en productos para activar este cupón.
-                      </p>
-                    )}
-                    {conflictBothEligible && (
-                      <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 space-y-1.5">
-                        <p className="text-[11px] font-semibold text-amber-900">
-                          Solo aplica un beneficio por pedido. Elige el que prefieras:
-                        </p>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setBenefitChoice('coupon')}
-                            className={`min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
-                              resolvedBenefit === 'coupon'
-                                ? 'border-[#1266C5] bg-[#1266C5] text-white'
-                                : 'border-[#DCE5F0] bg-white text-[#073568]'
-                            }`}
+                    <input
+                      type="email"
+                      value={customerEmail}
+                      onChange={(e) => {
+                        setCustomerEmail(e.target.value);
+                        if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
+                          setAppliedCouponCode(null);
+                          setCouponFeedback(null);
+                        }
+                      }}
+                      placeholder="Correo electrónico (opcional, para recibo)"
+                      className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                    />
+
+                    {deliveryType === 'Envío a domicilio' ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <select
+                            value={deliveryDepartment}
+                            aria-label="Departamento de entrega"
+                            onChange={(e) => {
+                              const nextDept = e.target.value;
+                              setDeliveryDepartment(nextDept);
+                              const cities = getCitiesByDepartment(nextDept);
+                              setDeliveryCity(cities[0]?.ciudad || '__otra__');
+                              setCustomCity('');
+                            }}
+                            className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                           >
-                            Cupón -{formatCOP(couponSavings)}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBenefitChoice('free_shipping')}
-                            className={`min-h-[34px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
-                              resolvedBenefit === 'free_shipping'
-                                ? 'border-[#22A875] bg-[#22A875] text-white'
-                                : 'border-[#DCE5F0] bg-white text-[#073568]'
-                            }`}
+                            {COLOMBIA_DEPARTMENTS.map((dept) => (
+                              <option key={dept} value={dept}>
+                                {dept}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={deliveryCity}
+                            aria-label="Ciudad o municipio de entrega"
+                            onChange={(e) => setDeliveryCity(e.target.value)}
+                            className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                           >
-                            Envío gratis (-{formatCOP(shippingSavings)})
-                          </button>
+                            {deptCities.map((c) => (
+                              <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
+                                {c.ciudad}
+                              </option>
+                            ))}
+                            <option value="__otra__">Otro municipio de {deliveryDepartment}</option>
+                          </select>
+                        </div>
+                        {deliveryCity === '__otra__' && (
+                          <input
+                            type="text"
+                            required
+                            value={customCity}
+                            onChange={(e) => setCustomCity(e.target.value)}
+                            placeholder={`Escribe el municipio de ${deliveryDepartment}`}
+                            className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                          />
+                        )}
+                        <input
+                          type="text"
+                          required
+                          value={deliveryAddress}
+                          onChange={(e) => setDeliveryAddress(e.target.value)}
+                          placeholder="Dirección de entrega, barrio y referencias *"
+                          className="w-full h-11 px-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] text-sm text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                        />
+                        <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-[#001848]">{shippingQuote.etiqueta}</span>
+                          <span className="font-mono tabular-nums font-bold text-[#0041A7] shrink-0">
+                            {shippingQuote.alCobro
+                              ? 'Al cobro'
+                              : shippingQuote.costoEnvio === 0
+                              ? 'Gratis'
+                              : formatCOP(shippingQuote.costoEnvio)}
+                          </span>
                         </div>
                       </div>
+                    ) : (
+                      <p className="text-xs text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-xl px-3 py-2.5">
+                        Retiro sin costo ($0 envío) en tienda física: {displayAddress}.
+                      </p>
                     )}
                   </div>
-                )}
 
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#556E8A] mb-1">
-                    Forma de pago
-                  </label>
-                  <select
-                    value={effectivePaymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568]"
-                  >
-                    {availablePaymentOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  {/* Section 2: First-purchase web coupon */}
+                  {shippingCfg.cuponActivo && couponPct > 0 && (
+                    <div className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#001848] inline-flex items-center gap-1.5">
+                          <Tag className="w-3.5 h-3.5 text-[#0041A7]" />
+                          Cupón {shippingCfg.cuponSoloPrimeraCompra !== false ? 'primera compra web' : 'de descuento'}
+                        </span>
+                        <span className="text-[10px] font-mono tabular-nums text-[#424654]">
+                          {shippingCfg.cuponCodigo || 'BIENVENIDO10'} · {couponPct}%{couponMin > 0 ? ` (min ${formatCOP(couponMin)})` : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                          placeholder={`Código (ej. ${shippingCfg.cuponCodigo || 'BIENVENIDO10'})`}
+                          disabled={Boolean(appliedCouponCode)}
+                          className="flex-1 h-10 px-3 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs uppercase text-[#001848] disabled:opacity-70"
+                        />
+                        {appliedCouponCode ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedCouponCode(null);
+                              setCouponFeedback(null);
+                              setBenefitChoice('auto');
+                            }}
+                            className="h-10 px-3 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 text-xs font-semibold shrink-0"
+                          >
+                            Quitar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={couponChecking}
+                            onClick={handleApplyCoupon}
+                            className="h-10 px-3.5 rounded-lg bg-[#0041A7] text-white text-xs font-bold shrink-0 disabled:opacity-60"
+                          >
+                            {couponChecking ? 'Validando…' : 'Aplicar'}
+                          </button>
+                        )}
+                      </div>
+                      {couponFeedback && (
+                        <p
+                          className={`text-[11px] font-medium ${
+                            couponFeedback.tone === 'success' ? 'text-[#177853]' : 'text-rose-600'
+                          }`}
+                        >
+                          {couponFeedback.text}
+                        </p>
+                      )}
+                      {appliedCouponCode && !couponValidByAmount && (
+                        <p className="text-[11px] text-amber-700">
+                          Te faltan {formatCOP(Math.max(0, couponMin - cartTotal))} en productos para activar este cupón.
+                        </p>
+                      )}
+                      {conflictBothEligible && (
+                        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 space-y-1.5">
+                          <p className="text-[11px] font-semibold text-amber-900">
+                            Solo aplica un beneficio por pedido. Elige el que prefieras:
+                          </p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setBenefitChoice('coupon')}
+                              className={`min-h-[36px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                                resolvedBenefit === 'coupon'
+                                  ? 'border-[#0041A7] bg-[#0041A7] text-white'
+                                  : 'border-[#C3C6D7] bg-white text-[#001848]'
+                              }`}
+                            >
+                              Cupón -{formatCOP(couponSavings)}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBenefitChoice('free_shipping')}
+                              className={`min-h-[36px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                                resolvedBenefit === 'free_shipping'
+                                  ? 'border-[#22A875] bg-[#22A875] text-white'
+                                  : 'border-[#C3C6D7] bg-white text-[#001848]'
+                              }`}
+                            >
+                              Envío gratis (-{formatCOP(shippingSavings)})
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                  {effectivePaymentMethod === 'Nequi' &&
-                    (empresa.nequiNumero || empresa.llaveBreB) && (
-                      <div className="mt-1.5 rounded-lg border border-[#1266C5]/25 bg-[#1266C5]/8 p-2.5 text-[11px] text-[#073568] space-y-1.5">
-                        {empresa.nequiNumero && (
+                  {/* Section 3: Payment Method */}
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#424654] mb-1.5">
+                      2. Forma de pago
+                    </label>
+                    <div
+                      role="radiogroup"
+                      aria-label="Seleccionar método de pago"
+                      className="grid grid-cols-1 gap-1.5"
+                    >
+                      {availablePaymentOptions.map((opt) => {
+                        const selected = effectivePaymentMethod === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            onClick={() => setPaymentMethod(opt.value)}
+                            className={`w-full px-3 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2.5 transition-colors ${
+                              selected
+                                ? 'border-[#0041A7] bg-[#F2F3FE] shadow-xs'
+                                : 'border-[#C3C6D7] bg-white hover:border-[#0041A7]/50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                  selected
+                                    ? 'bg-[#0041A7] text-white'
+                                    : 'bg-[#F2F3FE] text-[#424654]'
+                                }`}
+                              >
+                                {opt.kind === 'online' ? (
+                                  <CreditCard className="w-4 h-4" />
+                                ) : opt.kind === 'transfer' ? (
+                                  <Smartphone className="w-4 h-4" />
+                                ) : (
+                                  <Banknote className="w-4 h-4" />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-[#001848] truncate">
+                                  {opt.label}
+                                </p>
+                                <p className="text-[11px] text-[#424654] truncate">
+                                  {opt.hint}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[10px] font-semibold whitespace-nowrap shrink-0 ${
+                                selected ? 'text-[#0041A7]' : 'text-[#424654]'
+                              }`}
+                            >
+                              {opt.badge}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {effectivePaymentMethod === 'Nequi' &&
+                      (empresa.nequiNumero || empresa.llaveBreB) && (
+                        <div className="mt-2 rounded-xl border border-[#C3C6D7] bg-[#F2F3FE] p-2.5 text-[11px] text-[#001848] space-y-1.5">
+                          {empresa.nequiNumero && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span>
+                                <strong>Nequi:</strong> {empresa.nequiNumero}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(empresa.nequiNumero || '');
+                                    onNotify('Nequi copiado', 'success');
+                                  } catch {
+                                    onNotify(empresa.nequiNumero || '', 'info');
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                              >
+                                Copiar
+                              </button>
+                            </div>
+                          )}
+                          {empresa.llaveBreB && (
+                            <div className="flex items-center justify-between gap-2">
+                              <span>
+                                <strong>Llave Nequi / Bre-B:</strong> {empresa.llaveBreB}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await navigator.clipboard.writeText(empresa.llaveBreB || '');
+                                    onNotify('Llave copiada', 'success');
+                                  } catch {
+                                    onNotify(empresa.llaveBreB || '', 'info');
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                              >
+                                Copiar
+                              </button>
+                            </div>
+                          )}
+                          <p className="text-[11px] leading-relaxed text-[#B06000] font-medium">
+                            Al confirmar se reserva tu orden como Pendiente. Transfiere al número o llave y envía tu soporte por WhatsApp.
+                          </p>
+                        </div>
+                      )}
+                    {effectivePaymentMethod === 'Nequi' &&
+                      !empresa.nequiNumero &&
+                      !empresa.llaveBreB && (
+                        <div className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-900">
+                          Pago manual: al confirmar se reserva tu pedido como Pendiente. Escríbenos por WhatsApp para recibir el número Nequi y enviar tu soporte.
+                        </div>
+                      )}
+                    {effectivePaymentMethod === 'Transferencia' && (
+                      <div className="mt-2 rounded-xl border border-[#C3C6D7] bg-[#F2F3FE] p-2.5 text-[11px] text-[#001848] space-y-1.5">
+                        {empresa.bancoInfo && (
                           <div className="flex items-center justify-between gap-2">
                             <span>
-                              <strong>Nequi:</strong> {empresa.nequiNumero}
+                              <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
                             </span>
                             <button
                               type="button"
                               onClick={async () => {
                                 try {
-                                  await navigator.clipboard.writeText(empresa.nequiNumero || '');
-                                  onNotify('Nequi copiado', 'success');
+                                  await navigator.clipboard.writeText(empresa.bancoInfo || '');
+                                  onNotify('Cuenta copiada', 'success');
                                 } catch {
-                                  onNotify(empresa.nequiNumero || '', 'info');
+                                  onNotify(empresa.bancoInfo || '', 'info');
                                 }
                               }}
-                              className="px-2 py-1 rounded-md bg-white border border-[#DCE5F0] text-[10px] font-semibold shrink-0"
+                              className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
                             >
                               Copiar
                             </button>
@@ -3613,145 +4057,102 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         {empresa.llaveBreB && (
                           <div className="flex items-center justify-between gap-2">
                             <span>
-                              <strong>Llave Nequi / Bre-B:</strong> {empresa.llaveBreB}
+                              <strong>Llave Bre-B:</strong> {empresa.llaveBreB}
                             </span>
                             <button
                               type="button"
                               onClick={async () => {
                                 try {
                                   await navigator.clipboard.writeText(empresa.llaveBreB || '');
-                                  onNotify('Llave copiada', 'success');
+                                  onNotify('Llave Bre-B copiada', 'success');
                                 } catch {
                                   onNotify(empresa.llaveBreB || '', 'info');
                                 }
                               }}
-                              className="px-2 py-1 rounded-md bg-white border border-[#DCE5F0] text-[10px] font-semibold shrink-0"
+                              className="px-2 py-1 rounded-md bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
                             >
                               Copiar
                             </button>
                           </div>
                         )}
-                        <p className="text-[11px] leading-relaxed text-amber-800 font-medium">
-                          Pago manual: confirmar reserva tu pedido como Pendiente. Transfiere al número o llave y envía el comprobante por WhatsApp.
+                        <p className="text-[11px] leading-relaxed text-[#B06000] font-medium">
+                          Al confirmar tu orden queda Pendiente; transfiere y envía el recibo por WhatsApp para validar el pago.
                         </p>
                       </div>
                     )}
-                  {effectivePaymentMethod === 'Nequi' &&
-                    !empresa.nequiNumero &&
-                    !empresa.llaveBreB && (
-                      <div className="mt-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-900">
-                        Pago manual: al confirmar se reserva tu pedido como Pendiente. Escríbenos por WhatsApp para recibir el número Nequi y enviar tu comprobante.
+                    {(effectivePaymentMethod === 'Bold' ||
+                      effectivePaymentMethod === 'MercadoPago' ||
+                      effectivePaymentMethod === 'Wompi' ||
+                      effectivePaymentMethod === 'Tarjeta') && (
+                      <div className="mt-1.5 space-y-1">
+                        {hasWompiCheckout && effectivePaymentMethod === 'Wompi' ? (
+                          <p className="text-[11px] text-[#137333] px-1 font-medium">
+                            Serás dirigido a la pasarela segura Wompi para pagar en línea.
+                          </p>
+                        ) : safePayLink ? (
+                          <p className="text-[11px] text-[#0041A7] px-1 font-medium">
+                            Al confirmar verás tu comprobante con el botón directo para pagar en línea.
+                          </p>
+                        ) : null}
                       </div>
                     )}
-                  {effectivePaymentMethod === 'Transferencia' && (
-                    <div className="mt-1.5 rounded-lg border border-[#1266C5]/25 bg-[#1266C5]/8 p-2.5 text-[11px] text-[#073568] space-y-1.5">
-                      {empresa.bancoInfo && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span>
-                            <strong>Bancolombia / Cuenta:</strong> {empresa.bancoInfo}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await navigator.clipboard.writeText(empresa.bancoInfo || '');
-                                onNotify('Cuenta copiada', 'success');
-                              } catch {
-                                onNotify(empresa.bancoInfo || '', 'info');
-                              }
-                            }}
-                            className="px-2 py-1 rounded-md bg-white border border-[#DCE5F0] text-[10px] font-semibold shrink-0"
-                          >
-                            Copiar
-                          </button>
-                        </div>
-                      )}
-                      {empresa.llaveBreB && (
-                        <div className="flex items-center justify-between gap-2">
-                          <span>
-                            <strong>Llave Bre-B:</strong> {empresa.llaveBreB}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await navigator.clipboard.writeText(empresa.llaveBreB || '');
-                                onNotify('Llave Bre-B copiada', 'success');
-                              } catch {
-                                onNotify(empresa.llaveBreB || '', 'info');
-                              }
-                            }}
-                            className="px-2 py-1 rounded-md bg-white border border-[#DCE5F0] text-[10px] font-semibold shrink-0"
-                          >
-                            Copiar
-                          </button>
-                        </div>
-                      )}
-                      <p className="text-[11px] leading-relaxed text-amber-800 font-medium">
-                        Pago manual: al confirmar tu orden queda Pendiente; transfiere y envía el recibo por WhatsApp para validar el pago.
-                      </p>
-                    </div>
-                  )}
-                  {(effectivePaymentMethod === 'Bold' ||
-                    effectivePaymentMethod === 'MercadoPago' ||
-                    effectivePaymentMethod === 'Wompi' ||
-                    effectivePaymentMethod === 'Tarjeta') && (
-                    <div className="mt-1.5 space-y-1">
-                      {hasWompiCheckout && effectivePaymentMethod === 'Wompi' ? (
-                        <p className="text-[11px] text-[#177853] px-1 font-medium">
-                          Pago en línea seguro habilitado con Wompi.
-                        </p>
-                      ) : safePayLink ? (
-                        <p className="text-[11px] text-[#1266C5] px-1 font-medium">
-                          Al confirmar verás tu comprobante con el botón directo para pagar en línea.
-                        </p>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-2 space-y-1 border-t border-[#DCE5F0]">
-                  <div className="flex justify-between items-baseline text-xs text-[#556E8A]">
-                    <span>Subtotal productos</span>
-                    <span className="font-mono tabular-nums">{formatCOP(cartTotal)}</span>
-                  </div>
-                  {effectiveDiscount > 0 && effectiveCouponCode && (
-                    <div className="flex justify-between items-baseline text-xs text-[#22A875] font-semibold">
-                      <span>Cupón {effectiveCouponCode} ({couponPct}%)</span>
-                      <span className="font-mono tabular-nums">-{formatCOP(effectiveDiscount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-baseline text-xs text-[#556E8A]">
-                    <span>
-                      {deliveryType === 'Recoger en tienda física'
-                        ? 'Recogida en tienda'
-                        : shippingQuote.zona === 'local'
-                        ? `Domicilio (${shippingQuote.ciudadNormalizada})`
-                        : `Envío (${shippingQuote.ciudadNormalizada})`}
-                    </span>
-                    <span className="font-mono tabular-nums">
-                      {shippingQuote.alCobro
-                        ? 'Al cobro'
-                        : shippingQuote.costoEnvio === 0
-                        ? '$0'
-                        : formatCOP(shippingQuote.costoEnvio)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-baseline pt-1">
-                    <span className="text-sm font-bold text-[#073568]">Total a pagar</span>
-                    <span className="text-xl font-bold font-mono tabular-nums text-[#073568]">
-                      {formatCOP(orderTotal)}
-                    </span>
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full min-h-[46px] rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-sm font-bold transition-colors shadow-sm"
-                >
-                  {submitting ? 'Confirmando pedido…' : 'Confirmar pedido'}
-                </button>
+                {/* Sticky Final Checkout Footer */}
+                <div className="p-4 border-t border-[#C3C6D7] bg-white space-y-2.5 shrink-0 pb-safe">
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-baseline text-xs text-[#424654]">
+                      <span>Subtotal productos</span>
+                      <span className="font-mono tabular-nums">{formatCOP(cartTotal)}</span>
+                    </div>
+                    {effectiveDiscount > 0 && effectiveCouponCode && (
+                      <div className="flex justify-between items-baseline text-xs text-[#137333] font-semibold">
+                        <span>Cupón {effectiveCouponCode} ({couponPct}%)</span>
+                        <span className="font-mono tabular-nums">-{formatCOP(effectiveDiscount)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-baseline text-xs text-[#424654]">
+                      <span>
+                        {deliveryType === 'Recoger en tienda física'
+                          ? 'Recogida en tienda'
+                          : shippingQuote.zona === 'local'
+                          ? `Domicilio (${shippingQuote.ciudadNormalizada})`
+                          : `Envío (${shippingQuote.ciudadNormalizada})`}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {shippingQuote.alCobro
+                          ? 'Al cobro'
+                          : shippingQuote.costoEnvio === 0
+                          ? '$0'
+                          : formatCOP(shippingQuote.costoEnvio)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-baseline pt-1 border-t border-[#E7E7F2]">
+                      <span className="text-sm font-bold text-[#001848]">Total a pagar</span>
+                      <span className="text-xl font-bold font-mono tabular-nums text-[#0041A7]">
+                        {formatCOP(orderTotal)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full min-h-[46px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-sm font-bold transition-colors shadow-sm disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {submitting
+                      ? 'Confirmando pedido…'
+                      : hasWompiCheckout && effectivePaymentMethod === 'Wompi'
+                      ? `Confirmar e ir a Wompi (${formatCOP(orderTotal)})`
+                      : effectivePaymentMethod === 'Nequi' || effectivePaymentMethod === 'Transferencia'
+                      ? `Reservar pedido (${formatCOP(orderTotal)})`
+                      : `Confirmar pedido (${formatCOP(orderTotal)})`}
+                  </button>
+                  <p className="text-[11px] text-center text-[#424654]">
+                    Pedido respaldado · Recibirás código para seguimiento al confirmar
+                  </p>
+                </div>
               </form>
             )}
           </div>
@@ -3907,6 +4308,339 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </div>
       )}
 
+      {/* Order Tracking ("Seguir pedido") Modal */}
+      {trackOpen && (
+        <div
+          onClick={() => setTrackOpen(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#001848]/55 backdrop-blur-sm p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-lg max-h-[90vh] bg-white border border-[#C3C6D7] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+          >
+            <div className="px-5 py-4 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#0041A7] text-white flex items-center justify-center shrink-0">
+                  <PackageCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-[#001848] truncate">
+                    Seguimiento de pedido
+                  </h3>
+                  <p className="text-[11px] text-[#424654] truncate">
+                    Consulta el estado y guía de despacho · {displayStoreName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTrackOpen(false)}
+                aria-label="Cerrar seguimiento"
+                className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C3C6D7] bg-white flex items-center justify-center text-[#424654] hover:text-[#001848]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 pb-safe">
+              {/* Lookup form by order number + phone last 4 digits */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const cleanOrder = trackOrderInput.trim().toUpperCase();
+                  const cleanLast4 = trackLast4Input.replace(/\D/g, '').slice(-4);
+                  if (!cleanOrder || cleanLast4.length !== 4) {
+                    setTrackLookupError(
+                      'Ingresa el número de orden (ej. ORD-1024) y los últimos 4 dígitos de tu celular.'
+                    );
+                    return;
+                  }
+                  setTrackSearching(true);
+                  setTrackLookupError(null);
+                  try {
+                    const res = await lookupPublicOrderStatus({
+                      empresaId: empresa.id,
+                      orden: cleanOrder,
+                      phoneLast4: cleanLast4,
+                    });
+                    if (res.ok) {
+                      setTrackLookupResult(res.order);
+                      setTrackedOrders((prev) => {
+                        const next = [
+                          res.order,
+                          ...prev.filter((o) => o.id !== res.order.id),
+                        ].slice(0, 15);
+                        try {
+                          localStorage.setItem(
+                            `yabi_storefront_orders_v1_${empresa.id}`,
+                            JSON.stringify(next)
+                          );
+                        } catch {
+                          // ignore
+                        }
+                        return next;
+                      });
+                    } else {
+                      const localMatch = trackedOrders.find(
+                        (o) => o.orden.toUpperCase() === cleanOrder
+                      );
+                      if (localMatch && res.unavailable) {
+                        setTrackLookupResult(localMatch);
+                        setTrackLookupError(
+                          'Mostrando último estado guardado localmente. Escríbenos por WhatsApp para confirmación en vivo.'
+                        );
+                      } else {
+                        setTrackLookupResult(null);
+                        setTrackLookupError(res.error);
+                      }
+                    }
+                  } finally {
+                    setTrackSearching(false);
+                  }
+                }}
+                className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3.5 space-y-2.5"
+              >
+                <p className="text-xs font-bold text-[#001848]">
+                  Consultar por código de orden
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input
+                    type="text"
+                    value={trackOrderInput}
+                    onChange={(e) => setTrackOrderInput(e.target.value.toUpperCase())}
+                    placeholder="Ej. ORD-1024"
+                    aria-label="Número de orden"
+                    className="sm:col-span-5 h-10 px-3 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs uppercase text-[#191B23] outline-none focus:border-[#0041A7]"
+                  />
+                  <input
+                    type="tel"
+                    maxLength={4}
+                    value={trackLast4Input}
+                    onChange={(e) => setTrackLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="Últimos 4 cel"
+                    aria-label="Últimos 4 dígitos del celular"
+                    className="sm:col-span-4 h-10 px-3 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs text-[#191B23] outline-none focus:border-[#0041A7]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={trackSearching}
+                    className="sm:col-span-3 h-10 px-3 rounded-lg bg-[#0041A7] hover:bg-[#0057D9] text-white text-xs font-bold transition-colors disabled:opacity-60"
+                  >
+                    {trackSearching ? 'Buscando…' : 'Consultar'}
+                  </button>
+                </div>
+                {trackLookupError && (
+                  <p className="text-[11px] font-medium text-[#BA1A1A]">{trackLookupError}</p>
+                )}
+              </form>
+
+              {/* Single Order Card Renderer */}
+              {[
+                ...(trackLookupResult ? [trackLookupResult] : []),
+                ...trackedOrders.filter((o) => o.id !== trackLookupResult?.id),
+              ].length === 0 ? (
+                <div className="rounded-xl border border-[#C3C6D7] bg-white p-6 text-center space-y-2">
+                  <Clock className="w-6 h-6 text-[#0041A7] mx-auto" />
+                  <p className="text-sm font-semibold text-[#001848]">
+                    Aún no tienes pedidos guardados en este dispositivo
+                  </p>
+                  <p className="text-xs text-[#424654] max-w-sm mx-auto">
+                    Cuando completes un pedido aquí aparecerá automáticamente su línea de seguimiento, o ingresa arriba tu código de orden.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs font-bold text-[#001848]">
+                    {trackLookupResult ? 'Resultado y pedidos recientes' : 'Tus pedidos en este dispositivo'}
+                  </p>
+                  {[
+                    ...(trackLookupResult ? [trackLookupResult] : []),
+                    ...trackedOrders.filter((o) => o.id !== trackLookupResult?.id),
+                  ].map((ord) => {
+                    const isPaid = ord.estado === 'Pagada';
+                    const isClosedErr = ord.estado === 'Cancelada' || ord.estado === 'Devuelta';
+                    const hasGuide = Boolean(ord.guia || (ord.transportadora && ord.transportadora !== 'Recoger en tienda'));
+                    const isPickup = ord.entregaTipo === 'tienda' || ord.transportadora === 'Recoger en tienda';
+                    const waTrackHref = buildWhatsAppUrl(
+                      waPhone,
+                      `Hola ${displayStoreName}, consulto el seguimiento de mi pedido ${ord.orden} (${formatCOP(ord.total)}).`
+                    );
+
+                    const step2Done = isPaid;
+                    const step3Done = isPaid && (hasGuide || isPickup);
+
+                    return (
+                      <div
+                        key={ord.id}
+                        className="rounded-xl border border-[#C3C6D7] bg-white p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-sm font-bold text-[#001848] tabular-nums">
+                                {ord.orden}
+                              </span>
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  isPaid
+                                    ? 'text-[#137333]'
+                                    : isClosedErr
+                                    ? 'text-[#BA1A1A]'
+                                    : 'text-[#B06000]'
+                                }`}
+                              >
+                                · {ord.estado}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-[#424654] font-mono tabular-nums mt-0.5">
+                              {ord.fecha} {ord.hora ? `· ${ord.hora}` : ''} · {ord.pago}
+                            </p>
+                          </div>
+                          <span className="font-mono text-sm font-bold text-[#0041A7] tabular-nums shrink-0">
+                            {formatCOP(ord.total)}
+                          </span>
+                        </div>
+
+                        {/* 4-Step Visual Progress */}
+                        {!isClosedErr ? (
+                          <div className="grid grid-cols-4 gap-1.5 pt-1 text-[10px] font-semibold">
+                            <div className="space-y-1">
+                              <div className="h-1.5 rounded-full bg-[#137333]" />
+                              <span className="block text-[#137333] truncate">Recibido</span>
+                            </div>
+                            <div className="space-y-1">
+                              <div
+                                className={`h-1.5 rounded-full ${
+                                  step2Done ? 'bg-[#137333]' : 'bg-[#0041A7]'
+                                }`}
+                              />
+                              <span
+                                className={`block truncate ${
+                                  step2Done ? 'text-[#137333]' : 'text-[#0041A7]'
+                                }`}
+                              >
+                                {step2Done ? 'Pagado' : 'Validando pago'}
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              <div
+                                className={`h-1.5 rounded-full ${
+                                  step3Done ? 'bg-[#137333]' : step2Done ? 'bg-[#41BEFD]' : 'bg-[#E7E7F2]'
+                                }`}
+                              />
+                              <span
+                                className={`block truncate ${
+                                  step3Done ? 'text-[#137333]' : step2Done ? 'text-[#0041A7]' : 'text-[#424654]'
+                                }`}
+                              >
+                                {isPickup ? 'Listo sede' : hasGuide ? 'Despachado' : 'Preparando'}
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              <div
+                                className={`h-1.5 rounded-full ${
+                                  step3Done ? 'bg-[#137333]' : 'bg-[#E7E7F2]'
+                                }`}
+                              />
+                              <span
+                                className={`block truncate ${
+                                  step3Done ? 'text-[#137333]' : 'text-[#424654]'
+                                }`}
+                              >
+                                {step3Done ? 'En ruta' : 'Entrega'}
+                              </span>
+                            </div>
+                          </div>
+                        ) : (
+                          <p className="text-xs font-semibold text-[#BA1A1A] bg-[#FFDAD6]/40 rounded-lg px-3 py-1.5">
+                            Este pedido figura como {ord.estado.toLowerCase()}. Escríbenos por WhatsApp si necesitas ayuda.
+                          </p>
+                        )}
+
+                        {(ord.transportadora || ord.guia || ord.ciudadDestino) && (
+                          <div className="rounded-lg bg-[#F2F3FE] px-3 py-2 text-[11px] text-[#001848] flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              {ord.ciudadDestino ? `Destino: ${ord.ciudadDestino}` : 'Entrega coordinada'}
+                            </span>
+                            {(ord.transportadora || ord.guia) && (
+                              <span className="font-mono font-semibold text-[#0041A7]">
+                                {ord.transportadora || ''} {ord.guia ? `· Guía ${ord.guia}` : ''}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {ord.items && ord.items.length > 0 && (
+                          <p className="text-[11px] text-[#424654] truncate">
+                            {ord.items.map((it) => `${it.qty}× ${it.nombre}`).join(', ')}
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={refreshingOrderId === ord.id}
+                            onClick={async () => {
+                              setRefreshingOrderId(ord.id);
+                              try {
+                                const res = await lookupPublicOrderStatus({
+                                  empresaId: empresa.id,
+                                  saleId: ord.id,
+                                  orden: ord.orden,
+                                });
+                                if (res.ok) {
+                                  setTrackedOrders((prev) => {
+                                    const next = prev.map((x) =>
+                                      x.id === res.order.id ? res.order : x
+                                    );
+                                    try {
+                                      localStorage.setItem(
+                                        `yabi_storefront_orders_v1_${empresa.id}`,
+                                        JSON.stringify(next)
+                                      );
+                                    } catch {
+                                      // ignore
+                                    }
+                                    return next;
+                                  });
+                                  onNotify(`Estado de ${ord.orden}: ${res.order.estado}`, 'success');
+                                } else {
+                                  onNotify(res.error, 'info');
+                                }
+                              } finally {
+                                setRefreshingOrderId(null);
+                              }
+                            }}
+                            className="min-h-[34px] px-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] hover:border-[#0041A7] text-[11px] font-semibold text-[#001848] inline-flex items-center gap-1.5 disabled:opacity-60"
+                          >
+                            <RefreshCw
+                              className={`w-3 h-3 ${refreshingOrderId === ord.id ? 'animate-spin' : ''}`}
+                            />
+                            Actualizar estado
+                          </button>
+
+                          {waTrackHref && (
+                            <a
+                              href={waTrackHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[34px] px-3 rounded-lg bg-[#22A875] hover:bg-[#1C9164] text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Storefront AI Sales Assistant */}
       <AiAgentWidget
         mode="storefront"
@@ -3917,7 +4651,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         onAddToCart={(prod) => addToCart(prod, 1)}
         onNotify={onNotify}
         hasFloatingWhatsapp={Boolean(generalWaUrl)}
-        hidden={cartOpen || supportOpen || Boolean(detailProduct) || Boolean(policyModal)}
+        hidden={cartOpen || trackOpen || supportOpen || Boolean(detailProduct) || Boolean(policyModal)}
       />
 
       {/* Floating WhatsApp Button for Storefront Visitors */}
