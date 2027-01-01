@@ -17,7 +17,7 @@ export const DEV_PREVIEW_EMPRESA: EmpresaConfig = {
   plan: 'Oro',
   color: '#00C8FF',
   activa: true,
-  pagoContraEntrega: true,
+  pagoContraEntrega: false,
 };
 
 export const DEV_PREVIEW_PRODUCTS: Product[] = [];

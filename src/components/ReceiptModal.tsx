@@ -403,10 +403,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
           {isPending && sale.pago !== 'Efectivo' && (
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3.5 space-y-2 text-xs">
               <p className="font-semibold text-amber-800 dark:text-amber-300">
-                Pago pendiente de validación ({formatCOP(sale.total)})
+                Pago requerido para despachar ({formatCOP(sale.total)})
               </p>
               <p className="text-[11px] leading-relaxed text-[#1E3A5F] dark:text-slate-200">
-                Este pedido no descuenta dinero automáticamente de tu Nequi o cuenta. Realiza la transferencia con los datos de abajo (o usa el enlace de pago si elegiste pasarela en línea) y pulsa <strong>WhatsApp</strong> para enviar el comprobante.
+                Para procesar y hacer el envío de tu pedido, realiza el pago con los datos de abajo (o usa el enlace de pago en línea) y pulsa <strong>Enviar ticket por WhatsApp</strong>.
               </p>
               {empresa.nequiNumero && (
                 <div className="flex items-center justify-between gap-2 text-[#073568] dark:text-slate-200 pt-1">
@@ -510,10 +510,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 min-w-[112px] min-h-[44px] px-3 py-2.5 rounded-xl bg-[#22A875] hover:bg-[#1C9164] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+              className="flex-1 min-w-[140px] min-h-[44px] px-3 py-2.5 rounded-xl bg-[#22A875] hover:bg-[#1C9164] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
             >
-              <MessageCircle className="w-4 h-4" />
-              {isPending && sale.pago !== 'Efectivo' ? 'Enviar soporte' : 'WhatsApp'}
+              <MessageCircle className="w-4 h-4 shrink-0" />
+              {isPending && sale.pago !== 'Efectivo' ? 'Enviar ticket WhatsApp' : 'WhatsApp'}
             </a>
           )}
           <button

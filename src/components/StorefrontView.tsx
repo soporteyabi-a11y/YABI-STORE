@@ -477,8 +477,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           }
       : null;
 
-  const allowContraEntrega =
-    deliveryType === 'Recoger en tienda física' || empresa.pagoContraEntrega !== false;
+  // Pago contra entrega deshabilitado temporalmente: todos los pedidos requieren pago previo y envío de ticket
+  const allowContraEntrega = false;
   const availablePaymentOptions: Array<{
     value: PaymentMethod;
     label: string;
@@ -491,15 +491,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     {
       value: 'Nequi',
       label: 'Nequi / Bre-B',
-      hint: 'Envías soporte por WhatsApp',
-      badge: 'Por validar',
+      hint: 'Pagas y envías ticket por WhatsApp',
+      badge: 'Pago previo',
       kind: 'transfer',
     },
     {
       value: 'Transferencia',
       label: 'Transferencia',
-      hint: 'Cuenta bancaria o Bre-B',
-      badge: 'Por validar',
+      hint: 'Cuenta o Bre-B · envías ticket',
+      badge: 'Pago previo',
       kind: 'transfer',
     },
     ...(allowContraEntrega
@@ -672,7 +672,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       empresaNombre: empresa.nombre,
       ciudad: empresa.ciudad,
       whatsapp: empresa.whatsapp || empresa.telefono,
-      pagoContraEntrega: empresa.pagoContraEntrega,
+      pagoContraEntrega: false,
       nequi: empresa.nequiNumero,
       llaveBreB: empresa.llaveBreB,
       bancoCuenta: empresa.bancoInfo,
@@ -1102,6 +1102,58 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   );
   const orderTotal = Math.max(0, cartTotal - effectiveDiscount) + shippingQuote.costoEnvio;
 
+  const checkoutWaUrl = useMemo(() => {
+    if (cart.length === 0) return null;
+    const itemLines = cart.map(
+      (i) => `- ${i.qty}× ${i.product.nombre}: ${formatCOP(i.product.precio * i.qty)}`
+    );
+    const citySummary =
+      deliveryType === 'Recoger en tienda física'
+        ? `Recoger en tienda (${displayAddress})`
+        : `${effectiveDeliveryCity || shippingQuote.ciudadNormalizada}, ${deliveryDepartment}${
+            deliveryAddress.trim() ? ` · Dir: ${deliveryAddress.trim()}` : ''
+          }`;
+    const msg = [
+      `Hola ${displayStoreName}, quiero terminar mi compra y enviar el ticket de pago:`,
+      '',
+      ...itemLines,
+      effectiveDiscount > 0 && effectiveCouponCode
+        ? `Cupón ${effectiveCouponCode}: -${formatCOP(effectiveDiscount)}`
+        : '',
+      deliveryType === 'Recoger en tienda física'
+        ? 'Entrega: Recoger en tienda ($0)'
+        : shippingQuote.alCobro
+        ? `Envío: Al cobro (${shippingQuote.ciudadNormalizada})`
+        : `Envío: ${shippingQuote.costoEnvio === 0 ? 'Gratis' : formatCOP(shippingQuote.costoEnvio)}`,
+      `Total a pagar: ${formatCOP(orderTotal)}`,
+      `Forma de pago: ${effectivePaymentMethod}`,
+      `Entrega: ${citySummary}`,
+      customerName.trim() ? `Nombre: ${customerName.trim()}` : '',
+      customerPhone.trim() ? `Celular: ${customerPhone.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    return buildWhatsAppUrl(waPhone, msg);
+  }, [
+    cart,
+    deliveryType,
+    displayAddress,
+    effectiveDeliveryCity,
+    shippingQuote.ciudadNormalizada,
+    shippingQuote.alCobro,
+    shippingQuote.costoEnvio,
+    deliveryDepartment,
+    deliveryAddress,
+    displayStoreName,
+    effectiveDiscount,
+    effectiveCouponCode,
+    orderTotal,
+    effectivePaymentMethod,
+    customerName,
+    customerPhone,
+    waPhone,
+  ]);
+
   useEffect(() => {
     if (!shippingCfg.cuponActivo || cart.length === 0) {
       setAppliedCouponCode(null);
@@ -1378,7 +1430,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         effectivePaymentMethod === 'Transferencia'
       ) {
         onNotify(
-          'Pedido reservado como Pendiente. Realiza la transferencia y envía tu comprobante por WhatsApp.',
+          'Pedido reservado. Realiza el pago y envía tu ticket por WhatsApp para despachar el envío.',
           'info'
         );
       }
@@ -2108,10 +2160,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               </p>
               <p className="text-sm font-semibold text-[#001848] truncate">
                 {[
-                  'Nequi',
+                  'Nequi / Bre-B',
                   'Transferencia',
                   hasWompiCheckout ? 'Wompi / PSE' : null,
-                  empresa.pagoContraEntrega !== false ? 'Contra entrega' : null,
+                  'Ticket por WhatsApp',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -2860,7 +2912,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <div className="space-y-0.5">
                   <p className="font-semibold text-[#073568]">Confirmación de pago segura</p>
                   <p className="text-xs text-[#556E8A]">
-                    Pagos verificados con Wompi, transferencia bancaria, Nequi o pago contra entrega según disponibilidad.
+                    Pagos verificados con Wompi, transferencia bancaria o Nequi / Bre-B enviando tu ticket de pago por WhatsApp para despachar tu envío.
                   </p>
                 </div>
               </div>
@@ -3912,9 +3964,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                   {/* Section 3: Compact 2-Column Payment Method Selector */}
                   <div className="space-y-1.5">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#424654]">
-                      2. Forma de pago
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#424654]">
+                        2. Forma de pago
+                      </label>
+                      <span className="text-[10px] font-semibold text-[#0041A7]">
+                        Pago previo · Ticket para envío
+                      </span>
+                    </div>
                     <div
                       role="radiogroup"
                       aria-label="Seleccionar método de pago"
@@ -4023,7 +4080,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             </div>
                           )}
                           <p className="text-[10px] leading-snug text-[#B06000] font-medium">
-                            Tu orden queda reservada. Transfiere y envía el soporte por WhatsApp.
+                            Para despachar tu envío, realiza el pago y envía tu ticket por WhatsApp al confirmar.
                           </p>
                         </div>
                       )}
@@ -4031,7 +4088,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       !empresa.nequiNumero &&
                       !empresa.llaveBreB && (
                         <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] leading-snug text-amber-900">
-                          Al confirmar se reserva tu orden. Escríbenos por WhatsApp para recibir el número Nequi y enviar tu comprobante.
+                          Pago previo requerido: confirma tu pedido o continúa por WhatsApp para recibir el Nequi y enviar tu ticket de pago antes del despacho.
                         </div>
                       )}
                     {effectivePaymentMethod === 'Transferencia' && (
@@ -4079,16 +4136,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           </div>
                         )}
                         <p className="text-[10px] leading-snug text-[#B06000] font-medium">
-                          Tu orden queda reservada; transfiere y envía el soporte por WhatsApp para validar.
+                          Para despachar tu envío, transfiere y envía el ticket de pago por WhatsApp.
                         </p>
                       </div>
-                    )}
-                    {effectivePaymentMethod === 'Efectivo' && (
-                      <p className="text-[11px] leading-snug text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-lg px-2.5 py-1.5 font-medium">
-                        {deliveryType === 'Recoger en tienda física'
-                          ? 'No pagas ahora: cancelas directamente en caja al retirar tu pedido.'
-                          : 'No pagas ahora: cancelas en efectivo al momento de recibir tu pedido en casa.'}
-                      </p>
                     )}
                     {(effectivePaymentMethod === 'Bold' ||
                       effectivePaymentMethod === 'MercadoPago' ||
@@ -4097,11 +4147,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       <div>
                         {hasWompiCheckout && effectivePaymentMethod === 'Wompi' ? (
                           <p className="text-[11px] text-[#137333] px-1 font-medium">
-                            Serás dirigido a la pasarela segura Wompi para pagar en línea.
+                            Serás dirigido a la pasarela segura Wompi para pagar en línea y activar tu despacho.
                           </p>
                         ) : safePayLink ? (
                           <p className="text-[11px] text-[#0041A7] px-1 font-medium">
-                            Al confirmar verás tu comprobante con el botón directo para pagar en línea.
+                            Al confirmar verás tu comprobante con el enlace de pago en línea y WhatsApp para enviar tu ticket.
                           </p>
                         ) : null}
                       </div>
@@ -4110,7 +4160,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
 
                 {/* Compact Sticky Final Checkout Footer */}
-                <div className="px-3.5 py-2.5 border-t border-[#C3C6D7] bg-white space-y-2 shrink-0 pb-safe">
+                <div className="px-3.5 py-2.5 border-t border-[#C3C6D7] bg-white space-y-1.5 shrink-0 pb-safe">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-[#424654]">
                     <span>
                       Productos <strong className="font-mono tabular-nums text-[#001848]">{formatCOP(cartTotal)}</strong>
@@ -4138,20 +4188,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full min-h-[44px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-[13px] sm:text-sm font-bold transition-colors shadow-sm disabled:opacity-60 whitespace-nowrap"
+                    className="w-full min-h-[42px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-[13px] sm:text-sm font-bold transition-colors shadow-sm disabled:opacity-60 whitespace-nowrap"
                   >
                     {submitting
                       ? 'Confirmando pedido…'
                       : hasWompiCheckout && effectivePaymentMethod === 'Wompi'
                       ? `Confirmar e ir a Wompi (${formatCOP(orderTotal)})`
                       : effectivePaymentMethod === 'Nequi' || effectivePaymentMethod === 'Transferencia'
-                      ? `Reservar pedido (${formatCOP(orderTotal)})`
-                      : deliveryType === 'Recoger en tienda física' && effectivePaymentMethod === 'Efectivo'
-                      ? `Confirmar retiro en tienda (${formatCOP(orderTotal)})`
-                      : effectivePaymentMethod === 'Efectivo'
-                      ? `Confirmar contra entrega (${formatCOP(orderTotal)})`
+                      ? `Confirmar y enviar ticket (${formatCOP(orderTotal)})`
                       : `Confirmar pedido (${formatCOP(orderTotal)})`}
                   </button>
+
+                  {checkoutWaUrl && (
+                    <a
+                      href={checkoutWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full min-h-[38px] px-4 rounded-full border border-[#22A875]/45 bg-[#22A875]/10 hover:bg-[#22A875]/18 text-[#177853] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                      Terminar compra por WhatsApp
+                    </a>
+                  )}
                 </div>
               </form>
             )}

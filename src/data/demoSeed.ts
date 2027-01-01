@@ -21,7 +21,7 @@ export const DEMO_EMPRESA: EmpresaConfig = {
   plan: 'Oro',
   color: '#00C8FF',
   activa: true,
-  pagoContraEntrega: true,
+  pagoContraEntrega: false,
 };
 
 export const DEMO_PRODUCT_IDS = [
