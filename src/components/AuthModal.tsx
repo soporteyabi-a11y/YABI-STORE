@@ -54,6 +54,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [needsConfirmHelp, setNeedsConfirmHelp] = useState(false);
   const [error, setError] = useState('');
   const [infoMsg, setInfoMsg] = useState('');
+  const [acceptedDataPolicy, setAcceptedDataPolicy] = useState(false);
 
   const currentOrigin =
     typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
@@ -67,6 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setError('');
       setInfoMsg('');
       setNeedsConfirmHelp(false);
+      setAcceptedDataPolicy(false);
     }
   }, [open, initialMode, forceRecoveryMode]);
 
@@ -116,6 +118,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (mode === 'register') {
       if (!storeName.trim() || !ownerName.trim() || !email.trim() || password.length < 6) {
         setError('Completa tienda, nombre completo, correo y una contraseña de al menos 6 caracteres.');
+        return;
+      }
+      if (!acceptedDataPolicy) {
+        setError('Debes autorizar el tratamiento de datos personales (Ley 1581 de 2012) para crear tu cuenta.');
         return;
       }
       setLoading(true);
@@ -552,6 +558,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 ¿Olvidaste tu contraseña?
               </button>
             </div>
+          )}
+
+          {mode === 'register' && (
+            <label className="flex items-start gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptedDataPolicy}
+                onChange={(e) => setAcceptedDataPolicy(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 shrink-0"
+              />
+              <span className="text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                Autorizo el tratamiento de mis datos personales para gestionar mi cuenta y suscripción en Digital Ya’bi · YA’BI Store conforme a la{' '}
+                <strong className="text-slate-900 dark:text-white">Ley 1581 de 2012</strong>.
+              </span>
+            </label>
           )}
 
           <div className="pt-2 flex gap-3 pb-safe">

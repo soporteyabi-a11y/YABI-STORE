@@ -267,8 +267,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const [trackSearching, setTrackSearching] = useState(false);
   const [refreshingOrderId, setRefreshingOrderId] = useState<string | null>(null);
   const [customerName, setCustomerName] = useState('');
+  const [customerDocId, setCustomerDocId] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [deliveryType, setDeliveryType] = useState<'Envío a domicilio' | 'Recoger en tienda física'>(
     'Envío a domicilio'
   );
@@ -422,7 +424,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
   const isYabiMainStore =
     empresa.id === 'EMP001' || /ya['’]?bi/i.test(empresa.nombre || '');
-  const displayStoreName = empresa.nombre?.trim() || 'DIGITAL YA’BI';
+  const displayStoreName = isYabiMainStore
+    ? /digital\s*ya['’]?bi/i.test(empresa.nombre || '') || !empresa.nombre?.trim()
+      ? "Digital Ya'bi"
+      : empresa.nombre.trim()
+    : empresa.nombre?.trim() || "Digital Ya'bi";
   const displayAddress =
     [empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') ||
     (isYabiMainStore ? YABI_DEFAULT_ADDRESS : 'Cali, Colombia');
@@ -1017,6 +1023,40 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   const cartCount = cart.reduce((sum, i) => sum + i.qty, 0);
   const cartTotal = cart.reduce((sum, i) => sum + i.product.precio * i.qty, 0);
 
+  const cartUpsellProducts = useMemo(() => {
+    if (cart.length === 0) return [];
+    const inCartIds = new Set(cart.map((i) => i.product.id));
+    const cartCats = new Set(
+      cart.map((i) => (i.product.cat || 'General').trim().toLowerCase())
+    );
+    return [...activeCatalogProducts]
+      .filter((p) => p.stock > 0 && !inCartIds.has(p.id))
+      .sort((a, b) => {
+        const aSameCat = cartCats.has((a.cat || 'General').trim().toLowerCase()) ? 1 : 0;
+        const bSameCat = cartCats.has((b.cat || 'General').trim().toLowerCase()) ? 1 : 0;
+        const aScore = aSameCat * 2 + (a.destacado ? 1 : 0);
+        const bScore = bSameCat * 2 + (b.destacado ? 1 : 0);
+        return bScore - aScore || a.precio - b.precio;
+      })
+      .slice(0, 2);
+  }, [activeCatalogProducts, cart]);
+
+  const relatedDetailProducts = useMemo(() => {
+    if (!detailProduct) return [];
+    const targetCat = (detailProduct.cat || 'General').trim().toLowerCase();
+    return [...activeCatalogProducts]
+      .filter((p) => p.id !== detailProduct.id && p.stock > 0)
+      .sort((a, b) => {
+        const aSameCat = (a.cat || 'General').trim().toLowerCase() === targetCat ? 1 : 0;
+        const bSameCat = (b.cat || 'General').trim().toLowerCase() === targetCat ? 1 : 0;
+        return (
+          bSameCat - aSameCat ||
+          Number(Boolean(b.destacado)) - Number(Boolean(a.destacado))
+        );
+      })
+      .slice(0, 3);
+  }, [activeCatalogProducts, detailProduct]);
+
   const deptCities = useMemo(
     () => getCitiesByDepartment(deliveryDepartment),
     [deliveryDepartment]
@@ -1129,6 +1169,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       `Forma de pago: ${effectivePaymentMethod}`,
       `Entrega: ${citySummary}`,
       customerName.trim() ? `Nombre: ${customerName.trim()}` : '',
+      customerDocId.trim() ? `Cédula / NIT: ${customerDocId.trim()}` : '',
       customerPhone.trim() ? `Celular: ${customerPhone.trim()}` : '',
     ]
       .filter(Boolean)
@@ -1150,6 +1191,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
     orderTotal,
     effectivePaymentMethod,
     customerName,
+    customerDocId,
     customerPhone,
     waPhone,
   ]);
@@ -1280,6 +1322,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       onNotify('Ingresa una dirección de entrega completa con barrio o referencias.', 'error');
       return;
     }
+    if (!privacyAccepted) {
+      onNotify(
+        'Debes autorizar el tratamiento de tus datos personales (Ley 1581 de 2012) para confirmar el pedido.',
+        'error'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       if (effectiveCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
@@ -1299,6 +1348,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       }
 
       const cleanName = customerName.trim() || 'Comprador Tienda Online';
+      const cleanDocId = customerDocId.trim();
       const cleanPhone = customerPhone.trim();
       const cleanEmail = customerEmail.trim();
       const cleanCity =
@@ -1312,6 +1362,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           ? `Recoger en tienda (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})`
           : deliveryAddress.trim();
 
+      const docLabel = cleanDocId ? ` · CC/NIT: ${cleanDocId}` : '';
       const phoneLabel = cleanPhone ? ` · Cel: ${cleanPhone}` : '';
       const couponLabel =
         effectiveDiscount > 0 && effectiveCouponCode
@@ -1327,8 +1378,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           : ' · Envío gratis';
       const deliveryNotes =
         deliveryType === 'Recoger en tienda física'
-          ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${couponLabel}${phoneLabel}`
-          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${shippingLabel}${couponLabel}${phoneLabel}`;
+          ? `Recoger en tienda física (${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'Sede principal'})${couponLabel}${docLabel}${phoneLabel}`
+          : `Envío: ${[cleanCity, cleanDir].filter(Boolean).join(' · ') || 'Por confirmar'}${shippingLabel}${couponLabel}${docLabel}${phoneLabel}`;
 
       const createdSale = await onPlaceOnlineOrder({
         items: cart,
@@ -1396,8 +1447,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       setCouponFeedback(null);
       setBenefitChoice('auto');
       setCustomerName('');
+      setCustomerDocId('');
       setCustomerPhone('');
       setCustomerEmail('');
+      setPrivacyAccepted(false);
       setCustomCity('');
       setDeliveryAddress('');
       setCartOpen(false);
@@ -1490,7 +1543,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 >
                   <img
                     src={resolveEmpresaLogo(empresa)!}
-                    alt={`Logo ${displayStoreName || "DIGITAL YA'BI"}`}
+                    alt={`Logo ${displayStoreName}`}
                     className="w-full h-full object-cover scale-[1.06]"
                   />
                 </div>
@@ -1502,7 +1555,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       : 'bg-gradient-to-br from-[#001848] to-[#0041A7] text-white shadow-sm'
                   }`}
                 >
-                  Y’
+                  DY
                 </div>
               )}
               <div className="min-w-0">
@@ -1512,17 +1565,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       isAzul ? 'text-white' : 'text-[#001848]'
                     }`}
                   >
-                    YA’BI
+                    {isYabiMainStore ? "Digital Ya'bi" : displayStoreName}
                   </span>
-                  {!isYabiMainStore && displayStoreName && (
-                    <span
-                      className={`hidden sm:inline-block text-xs font-medium truncate max-w-[160px] ${
-                        isAzul ? 'text-[#D1DBFF]' : 'text-[#424654]'
-                      }`}
-                    >
-                      · {displayStoreName}
-                    </span>
-                  )}
                 </div>
                 <p
                   className={`text-[11px] font-medium tracking-wide leading-tight whitespace-nowrap ${
@@ -1711,7 +1755,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar en YA’BI…"
+                placeholder={`Buscar en ${displayStoreName}…`}
                 aria-label="Buscar productos"
                 className={`w-full h-10 pl-10 pr-20 rounded-full text-sm outline-none ${
                   isAzul
@@ -1957,7 +2001,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                   <span className="text-[#41BEFD] inline-flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
-                    {activeBanner ? activeBanner.titulo : 'YA’BI · Alegría que se Expande'}
+                    {activeBanner ? activeBanner.titulo : "Digital Ya'bi · Alegría que se Expande"}
                   </span>
                   <span className="text-white/30" aria-hidden="true">·</span>
                   <span className="text-[#D1DBFF]">{displayStoreName}</span>
@@ -2806,6 +2850,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 />
               </div>
 
+              <p className="text-[11px] text-[#424654] leading-snug">
+                Al enviar tu reseña autorizas su publicación y el tratamiento de tu nombre conforme a nuestra{' '}
+                <button
+                  type="button"
+                  onClick={() => setPolicyModal('privacidad')}
+                  className="font-semibold text-[#0041A7] hover:underline"
+                >
+                  Política de Tratamiento de Datos
+                </button>
+                .
+              </p>
+
               <button
                 type="submit"
                 disabled={submittingReview || !onSubmitReview}
@@ -2833,7 +2889,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           >
             <p className="text-xs font-semibold text-[#1266C5]">Sobre nosotros</p>
             <h2 className="font-display text-xl sm:text-2xl font-bold text-[#073568] [text-wrap:balance]">
-              Compra directa con respaldo YA’BI
+              Compra directa con respaldo {displayStoreName}
             </h2>
             <p className="text-sm text-[#1E3A5F] leading-relaxed">
               Somos un comercio formal ubicado en {empresa.ciudad || 'Cali, Colombia'} con atención presencial y despacho en línea. Cada artículo publicado refleja nuestro inventario real para que compres con tranquilidad y respaldo directo.
@@ -2939,19 +2995,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 {resolveEmpresaLogo(empresa) && (
                   <img
                     src={resolveEmpresaLogo(empresa)!}
-                    alt={`Logo ${displayStoreName || "DIGITAL YA'BI"}`}
+                    alt={`Logo ${displayStoreName}`}
                     className="w-11 h-11 rounded-full object-cover scale-[1.06] border-2 border-white/60 bg-white shrink-0 shadow-sm"
                   />
                 )}
                 <div className="min-w-0">
                   <h3 className={`font-display text-lg font-bold ${isAzul ? 'text-white' : 'text-[#073568]'}`}>
-                    YA’BI – Alegría que se Expande
+                    {displayStoreName} – Alegría que se Expande
                   </h3>
-                  {!isYabiMainStore && displayStoreName && (
-                    <p className={`text-xs font-medium mt-0.5 ${isAzul ? 'text-blue-200' : 'text-[#556E8A]'}`}>
-                      Tienda oficial: {displayStoreName}
-                    </p>
-                  )}
                 </div>
               </div>
               <div className={`space-y-1.5 text-xs ${isAzul ? 'text-blue-100/90' : 'text-[#556E8A]'}`}>
@@ -3016,7 +3067,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               </p>
               <div className={`flex flex-col items-start gap-2 text-xs ${isAzul ? 'text-blue-100' : 'text-[#556E8A]'}`}>
                 <button type="button" onClick={() => setPolicyModal('privacidad')} className="hover:underline">
-                  Políticas de privacidad
+                  Tratamiento de datos y privacidad
                 </button>
                 <button type="button" onClick={() => setPolicyModal('terminos')} className="hover:underline">
                   Términos y condiciones
@@ -3108,7 +3159,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             }`}
           >
             <span>
-              © {new Date().getFullYear()} YA’BI – Alegría que se Expande. Todos los derechos reservados.
+              © {new Date().getFullYear()} {displayStoreName} – Alegría que se Expande. Todos los derechos reservados.
             </span>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="inline-flex items-center gap-2">
@@ -3289,6 +3340,30 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         'Disponible para compra en línea con envío nacional o recogida inmediata en tienda física.'}
                     </p>
 
+                    {/* Real Product & Fulfillment Specs */}
+                    <div className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+                      <div>
+                        <span className="block text-[#424654]">SKU / Ref.</span>
+                        <span className="font-mono font-semibold text-[#001848]">{detailProduct.sku}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[#424654]">Categoría</span>
+                        <span className="font-semibold text-[#001848]">{detailProduct.cat || 'General'}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[#424654]">Despacho / Retiro</span>
+                        <span className="font-semibold text-[#001848]">
+                          Desde {shippingCfg.ciudadBase} · Sede $0
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block text-[#424654]">Respaldo</span>
+                        <span className="font-semibold text-[#137333]">
+                          Vendido por {displayStoreName}
+                        </span>
+                      </div>
+                    </div>
+
                     {/* Quantity Selector */}
                     {inStock && (
                       <div className="flex items-center gap-3 pt-1">
@@ -3364,6 +3439,63 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Related Products from Real Inventory */}
+              {relatedDetailProducts.length > 0 && (
+                <div className="p-5 border-t border-[#C3C6D7] bg-[#FAF8FF] space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#001848]">
+                      Complementa tu equipo
+                    </h4>
+                    <span className="text-[11px] text-[#424654]">Inventario disponible</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {relatedDetailProducts.map((rel) => {
+                      const relPrice = getPromoPrice(rel) ?? rel.precio;
+                      return (
+                        <div
+                          key={rel.id}
+                          className="rounded-xl border border-[#C3C6D7] bg-white p-2.5 flex items-center justify-between gap-2.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(rel)}
+                            className="flex items-center gap-2.5 min-w-0 text-left flex-1 group"
+                          >
+                            <div className="w-11 h-11 rounded-lg overflow-hidden border border-[#C3C6D7] bg-[#F2F3FE] shrink-0">
+                              <ProductImage
+                                src={getProductGallery(rel)[0]}
+                                alt={rel.nombre}
+                                category={rel.cat}
+                                fit="contain"
+                                tone="studio"
+                                flush
+                                className="w-full h-full"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#001848] group-hover:text-[#0041A7] truncate">
+                                {rel.nombre}
+                              </p>
+                              <p className="text-[11px] font-mono tabular-nums font-bold text-[#0041A7]">
+                                {formatCOP(relPrice)}
+                              </p>
+                            </div>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => addToCart(rel, 1)}
+                            aria-label={`Agregar ${rel.nombre} al carrito`}
+                            className="w-8 h-8 rounded-lg bg-[#0041A7] hover:bg-[#0057D9] text-white flex items-center justify-center shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Product Approved Reviews & Quick Form */}
               <div className="p-5 border-t border-[#DCE5F0] bg-[#F8FBFF] space-y-3">
@@ -3554,6 +3686,54 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               </div>
             </div>
 
+            {/* Visual 3-Step Purchase Progress Bar */}
+            {cart.length > 0 && (
+              <div className="px-4 py-2 border-b border-[#C3C6D7] bg-white grid grid-cols-3 gap-1.5 text-[11px] font-semibold shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setCartStep('cart')}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors text-left ${
+                    cartStep === 'cart'
+                      ? 'bg-[#F2F3FE] text-[#0041A7]'
+                      : 'text-[#137333] hover:bg-[#FAF8FF]'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
+                      cartStep === 'cart'
+                        ? 'bg-[#0041A7] text-white'
+                        : 'bg-[#137333] text-white'
+                    }`}
+                  >
+                    {cartStep === 'checkout' ? '✓' : '1'}
+                  </span>
+                  <span className="truncate">Carrito</span>
+                </button>
+                <div
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg ${
+                    cartStep === 'checkout' ? 'bg-[#F2F3FE] text-[#0041A7]' : 'text-[#424654]'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
+                      cartStep === 'checkout'
+                        ? 'bg-[#0041A7] text-white'
+                        : 'bg-[#E7E7F2] text-[#424654]'
+                    }`}
+                  >
+                    2
+                  </span>
+                  <span className="truncate">Envío y pago</span>
+                </div>
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[#424654]">
+                  <span className="w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center bg-[#E7E7F2] text-[#424654] shrink-0">
+                    3
+                  </span>
+                  <span className="truncate">Ticket / Guía</span>
+                </div>
+              </div>
+            )}
+
             {cart.length === 0 ? (
               <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center text-center space-y-3">
                 <div className="w-12 h-12 rounded-2xl bg-[#F2F3FE] border border-[#C3C6D7] flex items-center justify-center text-[#0041A7]">
@@ -3677,6 +3857,56 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       Cupón disponible: <span className="font-mono font-semibold text-[#0041A7]">{shippingCfg.cuponCodigo || 'BIENVENIDO10'}</span> ({couponPct}% dto.) — podrás aplicarlo al finalizar compra.
                     </p>
                   )}
+
+                  {/* Cross-Sell Block: Real Inventory Complements */}
+                  {cartUpsellProducts.length > 0 && (
+                    <div className="pt-2 border-t border-[#E7E7F2] space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#001848]">
+                        Completa tu pedido
+                      </p>
+                      <div className="space-y-2">
+                        {cartUpsellProducts.map((upsell) => {
+                          const upsellPrice = getPromoPrice(upsell) ?? upsell.precio;
+                          return (
+                            <div
+                              key={upsell.id}
+                              className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-[#C3C6D7] bg-white"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#C3C6D7] bg-[#F2F3FE] shrink-0">
+                                  <ProductImage
+                                    src={getProductGallery(upsell)[0]}
+                                    alt={upsell.nombre}
+                                    category={upsell.cat}
+                                    fit="contain"
+                                    tone="studio"
+                                    flush
+                                    className="w-full h-full"
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-[#001848] truncate">
+                                    {upsell.nombre}
+                                  </p>
+                                  <p className="text-[11px] font-mono tabular-nums font-bold text-[#0041A7]">
+                                    {formatCOP(upsellPrice)}
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => addToCart(upsell, 1)}
+                                className="min-h-[32px] px-2.5 rounded-lg border border-[#0041A7]/30 bg-[#F2F3FE] hover:bg-[#0041A7] hover:text-white text-[#0041A7] text-[11px] font-bold inline-flex items-center gap-1 transition-colors shrink-0 whitespace-nowrap"
+                              >
+                                <Plus className="w-3 h-3" />
+                                Agregar
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Step 1 Sticky Footer */}
@@ -3785,19 +4015,30 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
                       />
                     </div>
-                    <input
-                      type="email"
-                      value={customerEmail}
-                      onChange={(e) => {
-                        setCustomerEmail(e.target.value);
-                        if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
-                          setAppliedCouponCode(null);
-                          setCouponFeedback(null);
-                        }
-                      }}
-                      placeholder="Correo electrónico (opcional, para recibo)"
-                      className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
-                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={customerDocId}
+                        onChange={(e) => setCustomerDocId(e.target.value)}
+                        placeholder="Cédula o NIT (opcional)"
+                        aria-label="Cédula o NIT para factura o guía de envío"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none font-mono tabular-nums"
+                      />
+                      <input
+                        type="email"
+                        value={customerEmail}
+                        onChange={(e) => {
+                          setCustomerEmail(e.target.value);
+                          if (appliedCouponCode && shippingCfg.cuponSoloPrimeraCompra !== false) {
+                            setAppliedCouponCode(null);
+                            setCouponFeedback(null);
+                          }
+                        }}
+                        placeholder="Correo (opcional, recibo)"
+                        aria-label="Correo electrónico opcional para comprobante"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                      />
+                    </div>
 
                     {deliveryType === 'Envío a domicilio' ? (
                       <div className="space-y-1.5">
@@ -4185,10 +4426,38 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     </span>
                   </div>
 
+                  {/* Ley 1581 de 2012 Informed Consent Checkbox (Unchecked by default) */}
+                  <label
+                    htmlFor="storefront-privacy-consent"
+                    className="flex items-start gap-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] px-2.5 py-1.5 cursor-pointer"
+                  >
+                    <input
+                      id="storefront-privacy-consent"
+                      type="checkbox"
+                      checked={privacyAccepted}
+                      onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-[#C3C6D7] text-[#0041A7] focus:ring-[#0041A7] shrink-0"
+                    />
+                    <span className="text-[11px] leading-snug text-[#424654]">
+                      Autorizo a <strong className="text-[#001848]">{displayStoreName}</strong> el tratamiento de mis datos personales para gestionar mi pedido, pago y envío conforme a la{' '}
+                      <button
+                        type="button"
+                        onClick={(ev) => {
+                          ev.preventDefault();
+                          setPolicyModal('privacidad');
+                        }}
+                        className="font-semibold text-[#0041A7] hover:underline"
+                      >
+                        Política de Datos (Ley 1581 de 2012)
+                      </button>
+                      .
+                    </span>
+                  </label>
+
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full min-h-[42px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-[13px] sm:text-sm font-bold transition-colors shadow-sm disabled:opacity-60 whitespace-nowrap"
+                    disabled={submitting || !privacyAccepted}
+                    className="w-full min-h-[42px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-[13px] sm:text-sm font-bold transition-colors shadow-sm disabled:opacity-55 whitespace-nowrap"
                   >
                     {submitting
                       ? 'Confirmando pedido…'
@@ -4231,7 +4500,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <div className="flex items-center gap-2">
                 <Headphones className="w-4 h-4 text-[#1266C5]" />
                 <h3 className="text-base font-bold text-[#073568]">
-                  Atención al Cliente · YA’BI
+                  Atención al Cliente · {displayStoreName}
                 </h3>
               </div>
               <button
@@ -4277,6 +4546,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 placeholder="Escribe tu mensaje aquí…"
                 className="w-full p-3.5 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] resize-none"
               />
+              <p className="text-[11px] text-[#424654] leading-snug">
+                Al enviar esta consulta autorizas el uso de tus datos de contacto para responder tu solicitud según nuestra{' '}
+                <button
+                  type="button"
+                  onClick={() => setPolicyModal('privacidad')}
+                  className="font-semibold text-[#0041A7] hover:underline"
+                >
+                  Política de Tratamiento de Datos
+                </button>
+                .
+              </p>
               <div className="flex flex-col sm:flex-row gap-2 pt-1">
                 {generalWaUrl && (
                   <a
@@ -4303,61 +4583,102 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </div>
       )}
 
-      {/* Policies / Terms / Shipping Info Modal */}
+      {/* Policies / Terms / Shipping Info Modal (z-[60] so it can open above Cart or Support) */}
       {policyModal && (
         <div
           onClick={() => setPolicyModal(null)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#073568]/55 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[#001848]/60 backdrop-blur-sm p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg bg-white border border-[#DCE5F0] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl"
+            className="w-full sm:max-w-xl max-h-[88vh] bg-white border border-[#C3C6D7] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col"
           >
-            <div className="px-5 py-4 border-b border-[#DCE5F0] bg-[#F3F7FC] flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#073568]">
-                {policyModal === 'privacidad'
-                  ? 'Políticas de privacidad'
-                  : policyModal === 'terminos'
-                  ? 'Términos y condiciones'
-                  : 'Política de envíos y devoluciones'}
-              </h3>
+            <div className="px-5 py-4 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-[#001848]">
+                  {policyModal === 'privacidad'
+                    ? 'Política de Tratamiento de Datos Personales'
+                    : policyModal === 'terminos'
+                    ? 'Términos y condiciones de compra'
+                    : 'Política de envíos, garantías y devoluciones'}
+                </h3>
+                {policyModal === 'privacidad' && (
+                  <p className="text-[11px] font-medium text-[#0041A7] mt-0.5">
+                    Cumplimiento Ley 1581 de 2012 y Decreto 1377 de 2013 · Colombia
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setPolicyModal(null)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[#556E8A]"
+                aria-label="Cerrar política"
+                className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C3C6D7] bg-white flex items-center justify-center text-[#424654] hover:text-[#001848]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs sm:text-sm text-[#1E3A5F] leading-relaxed pb-safe">
+            <div className="p-5 space-y-3.5 text-xs sm:text-[13px] text-[#191B23] leading-relaxed overflow-y-auto pb-safe">
               {policyModal === 'privacidad' && (
                 <>
-                  <p>
-                    En <strong>YA’BI – Alegría que se Expande</strong> tratamos los datos de contacto y entrega únicamente para procesar tus pedidos, emitir comprobantes y coordinar el despacho o recogida en tienda.
-                  </p>
-                  <p>
-                    Puedes solicitar actualización o eliminación de tu información de contacto escribiendo a{' '}
-                    <strong>{displayEmail}</strong> o al WhatsApp <strong>{displayPhone}</strong>.
-                  </p>
+                  <div className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3 space-y-1">
+                    <p className="font-bold text-[#001848]">1. Responsable del tratamiento</p>
+                    <p className="text-[#424654]">
+                      <strong className="text-[#001848]">{displayStoreName}</strong>
+                      {empresa.nit ? ` (NIT ${empresa.nit})` : ''}, con sede en{' '}
+                      <strong>{displayAddress}</strong>. Canal oficial de atención de datos: correo{' '}
+                      <strong>{displayEmail}</strong> y WhatsApp <strong>{displayPhone}</strong>.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="font-bold text-[#001848]">2. Datos recolectados</p>
+                    <p className="text-[#424654]">
+                      Solo solicitamos datos necesarios para tu compra o consulta: nombre completo, número de documento o NIT (opcional, para comprobante/guía), celular o WhatsApp, correo electrónico (opcional), departamento, ciudad, dirección de entrega y referencia o ticket de pago enviado por WhatsApp o Wompi. <strong>Nunca almacenamos números de tarjetas de crédito/débito ni códigos CVV.</strong>
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="font-bold text-[#001848]">3. Finalidades del tratamiento</p>
+                    <ul className="list-disc pl-4 space-y-1 text-[#424654]">
+                      <li>Procesar pedidos, validar tickets/comprobantes de pago previo y emitir recibos.</li>
+                      <li>Coordinar despachos con transportadoras nacionales o entrega en tienda física.</li>
+                      <li>Permitir la consulta de estado en «Seguir pedido», gestionar garantías, cambios y soporte al cliente.</li>
+                      <li>Cumplir obligaciones contables, tributarias y de seguridad contra fraude.</li>
+                    </ul>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="font-bold text-[#001848]">4. Transferencia a terceros indispensables</p>
+                    <p className="text-[#424654]">
+                      No vendemos ni cedemos tus datos a terceros con fines comerciales externos. Únicamente transmitimos la información estrictamente necesaria a empresas transportadoras para entregar tu envío, pasarelas de pago autorizadas (p. ej. Wompi) y el canal de WhatsApp cuando decides enviar tu comprobante o solicitar asesoría.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <p className="font-bold text-[#001848]">5. Derechos del titular (ARCO) y plazos</p>
+                    <p className="text-[#424654]">
+                      De acuerdo con el artículo 8 de la Ley 1581 de 2012, puedes <strong>conocer, actualizar, rectificar y suprimir</strong> tus datos personales, solicitar prueba de tu autorización, revocar el consentimiento cuando no exista deber legal o contractual que lo impida y presentar quejas ante la <strong>Superintendencia de Industria y Comercio (SIC)</strong>. Atendemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles escribiendo a <strong>{displayEmail}</strong> o al WhatsApp <strong>{displayPhone}</strong>.
+                    </p>
+                  </div>
                 </>
               )}
               {policyModal === 'terminos' && (
                 <>
-                  <p>
-                    Los precios publicados en la tienda corresponden a pesos colombianos (COP) y están sujetos a disponibilidad real de inventario en tiempo real.
+                  <p className="text-[#424654]">
+                    Los precios publicados en <strong>{displayStoreName}</strong> corresponden a pesos colombianos (COP) y están sujetos a disponibilidad real de inventario sincronizado en tiempo real.
                   </p>
-                  <p>
-                    Los pedidos con pago manual (Nequi o transferencia) quedan reservados mientras se verifica el comprobante por WhatsApp con sede en <strong>{displayAddress}</strong>.
+                  <p className="text-[#424654]">
+                    Todos los pedidos requieren confirmación de pago previo (Wompi, Nequi, Bre-B o transferencia bancaria) y envío del ticket de pago por WhatsApp para programar el despacho desde <strong>{displayAddress}</strong>.
                   </p>
                 </>
               )}
               {policyModal === 'envios' && (
                 <>
-                  <p>
-                    Ofrecemos domicilio local en {shippingCfg.ciudadBase}, envío nacional calculado por destino y recogida sin costo ($0) en nuestra tienda física ({displayAddress}).
+                  <p className="text-[#424654]">
+                    Ofrecemos domicilio local en {shippingCfg.ciudadBase}, envío nacional calculado por departamento y ciudad de destino, y recogida sin costo ($0) en nuestra sede física ({displayAddress}).
                   </p>
-                  <p>
-                    En caso de novedad de calidad o error de despacho, gestionamos cambios o devoluciones directamente con el comprobante de tu pedido.
+                  <p className="text-[#424654]">
+                    En caso de novedad de calidad, defecto de fábrica o error de despacho, gestionamos cambios, garantía o devoluciones directamente con el código de orden y comprobante de tu pedido.
                   </p>
                 </>
               )}
@@ -4709,6 +5030,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         onAddToCart={(prod) => addToCart(prod, 1)}
         onNotify={onNotify}
         hasFloatingWhatsapp={Boolean(generalWaUrl)}
+        hasMobileBottomBar
         hidden={cartOpen || trackOpen || supportOpen || Boolean(detailProduct) || Boolean(policyModal)}
       />
 
@@ -4719,14 +5041,84 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           title="Chatear por WhatsApp"
-          aria-label="Chatear por WhatsApp con YA’BI"
-          className={`fixed right-3.5 ${
-            hasAdminBottomBar ? 'bottom-20 lg:bottom-5' : 'bottom-4 lg:bottom-5'
-          } z-30 w-11 h-11 rounded-full bg-[#22A875] hover:bg-[#1C9164] text-white shadow-lg shadow-[#073568]/25 flex items-center justify-center active:scale-95 transition-transform`}
+          aria-label={`Chatear por WhatsApp con ${displayStoreName}`}
+          className="fixed right-3.5 bottom-20 lg:bottom-5 z-30 w-11 h-11 rounded-full bg-[#22A875] hover:bg-[#1C9164] text-white shadow-lg shadow-[#073568]/25 flex items-center justify-center active:scale-95 transition-transform"
         >
           <MessageCircle className="w-5 h-5" />
         </a>
       )}
+
+      {/* Mobile Fixed Shopper Bottom Navigation Bar (only when admin bar is not rendered) */}
+      {!hasAdminBottomBar &&
+        !cartOpen &&
+        !trackOpen &&
+        !supportOpen &&
+        !detailProduct &&
+        !policyModal && (
+          <nav
+            aria-label="Navegación rápida de tienda móvil"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#C3C6D7] bg-white/95 backdrop-blur-md pb-safe shadow-[0_-6px_20px_-10px_rgba(0,24,72,0.18)]"
+          >
+            <div className="grid grid-cols-4 min-h-[54px] px-1">
+              <button
+                type="button"
+                onClick={() => handleSelectDepartment('all')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
+                  departmentFilter === 'all' && category === 'Todas'
+                    ? 'text-[#0041A7]'
+                    : 'text-[#424654]'
+                }`}
+              >
+                <Store className="w-4 h-4" />
+                <span>Tienda</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('web-catalogo')}
+                className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#424654] hover:text-[#0041A7] transition-colors"
+              >
+                <Search className="w-4 h-4" />
+                <span>Catálogo</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  recordStorefrontUxEvent(empresa.id, 'click', 'cart');
+                  setCartOpen(true);
+                }}
+                className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#0041A7]"
+              >
+                <div className="relative">
+                  <ShoppingCart className="w-4 h-4" />
+                  {cartCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0041A7] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                      {cartCount}
+                    </span>
+                  )}
+                </div>
+                <span>Carrito</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrackLookupError(null);
+                  setTrackOpen(true);
+                }}
+                className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#424654] hover:text-[#0041A7] transition-colors"
+              >
+                <div className="relative">
+                  <PackageCheck className="w-4 h-4" />
+                  {trackedOrders.length > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#137333] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                      {trackedOrders.length}
+                    </span>
+                  )}
+                </div>
+                <span>Seguir</span>
+              </button>
+            </div>
+          </nav>
+        )}
     </div>
   );
 };

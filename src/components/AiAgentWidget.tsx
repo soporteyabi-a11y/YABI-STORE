@@ -41,6 +41,7 @@ interface AiAgentWidgetProps {
   onOpenAiCenter?: () => void;
   onNotify?: (msg: string, tone?: 'success' | 'info' | 'error') => void;
   hasFloatingWhatsapp?: boolean;
+  hasMobileBottomBar?: boolean;
   hidden?: boolean;
   storeTheme?: 'azul' | 'gris';
 }
@@ -69,6 +70,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
   onOpenAiCenter,
   onNotify,
   hasFloatingWhatsapp = false,
+  hasMobileBottomBar = false,
   hidden = false,
   storeTheme = 'azul',
 }) => {
@@ -219,7 +221,13 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
         aria-expanded={open}
         aria-label="Abrir asistente de compras"
         className={`fixed right-4 ${
-          hasFloatingWhatsapp ? 'bottom-[74px] sm:bottom-[76px]' : 'bottom-5'
+          hasMobileBottomBar
+            ? hasFloatingWhatsapp
+              ? 'bottom-[132px] lg:bottom-[76px]'
+              : 'bottom-[76px] lg:bottom-5'
+            : hasFloatingWhatsapp
+            ? 'bottom-[74px] sm:bottom-[76px]'
+            : 'bottom-5'
         } z-30 min-h-[42px] px-4 rounded-xl shadow-lg text-xs font-bold inline-flex items-center gap-2 hover:scale-[1.02] active:scale-95 transition-all duration-200 ${
           storeTheme === 'azul'
             ? 'bg-[#073568] hover:bg-[#1266C5] text-white border border-[#1684E8]/40 shadow-[#073568]/25'
@@ -227,7 +235,7 @@ export const AiAgentWidget: React.FC<AiAgentWidgetProps> = ({
         }`}
       >
         <Sparkles className={`w-4 h-4 ${storeTheme === 'azul' ? 'text-[#22A875]' : 'text-[#1266C5]'}`} />
-        <span>Asistente YA’BI</span>
+        <span>Asistente {empresaNombre || "Digital Ya'bi"}</span>
       </button>
     );
 
