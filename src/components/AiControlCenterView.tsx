@@ -593,57 +593,57 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#0B1525]/85 p-5 shadow-sm">
+      <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0">
-              <Cpu className="w-6 h-6 text-sky-600 dark:text-[#00C8FF]" />
+            <div className="w-11 h-11 rounded-2xl bg-[#E7EEF6] border border-[#8AA1B8]/40 flex items-center justify-center shrink-0">
+              <Cpu className="w-6 h-6 text-[#5A738E]" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                <h2 className="font-display text-lg sm:text-xl font-bold text-[#233345] tracking-tight">
                   Centro de Inteligencia Artificial YA&apos;BI
                 </h2>
-                <span className="px-2 py-0.5 rounded border border-emerald-500/35 bg-emerald-500/10 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-[#00E87C]">
+                <span className="px-2 py-0.5 rounded border border-[#2E6F56]/30 bg-[#2E6F56]/10 text-[10px] font-bold uppercase tracking-wider text-[#2E6F56]">
                   6 Agentes + Director Activo
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-[#556577]">
                 Orquestación multi-agente conectada a {empresa.nombre} ({empresa.id}) con control por niveles, auditoría inmutable y aprobación humana obligatoria en operaciones sensibles.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-            <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/80 dark:bg-[#070E1A]">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="px-3 py-2 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#556577]">
                 Alertas activas
               </p>
-              <p className="font-mono text-base font-bold text-amber-600 dark:text-amber-400">
+              <p className="font-mono text-base font-bold text-[#9A6B26] tabular-nums">
                 {snapshot.detectedAlerts.length}
               </p>
             </div>
-            <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/80 dark:bg-[#070E1A]">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="px-3 py-2 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#556577]">
                 Por aprobar
               </p>
-              <p className="font-mono text-base font-bold text-sky-600 dark:text-[#00C8FF]">
+              <p className="font-mono text-base font-bold text-[#5A738E] tabular-nums">
                 {pendingCount}
               </p>
             </div>
-            <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/80 dark:bg-[#070E1A]">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="px-3 py-2 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#556577]">
                 Consultas IA
               </p>
-              <p className="font-mono text-base font-bold text-slate-900 dark:text-white">
+              <p className="font-mono text-base font-bold text-[#233345] tabular-nums">
                 {usageStats.totalQueries}
               </p>
             </div>
-            <div className="px-3 py-2 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/80 dark:bg-[#070E1A]">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="px-3 py-2 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#556577]">
                 Costo est. USD
               </p>
-              <p className="font-mono text-base font-bold text-emerald-600 dark:text-[#00E87C]">
+              <p className="font-mono text-base font-bold text-[#2E6F56] tabular-nums">
                 ${usageStats.totalCostUsd.toFixed(4)}
               </p>
             </div>
@@ -651,7 +651,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
         </div>
 
         {/* Sub-navigation */}
-        <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-[#0D1E35] flex flex-wrap gap-1.5">
+        <div className="mt-4 pt-4 border-t border-[#DFD4C3] flex flex-wrap gap-1.5">
           {SUB_TABS.map((t) => {
             const Icon = t.icon;
             const active = subTab === t.id;
@@ -662,8 +662,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                 onClick={() => setSubTab(t.id)}
                 className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors border ${
                   active
-                    ? 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] border-sky-600 dark:border-[#00C8FF]'
-                    : 'bg-white dark:bg-[#070E1A] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#0D1E35] hover:border-[#00C8FF]'
+                    ? 'bg-[#233345] text-[#FBF8F3] border-[#233345]'
+                    : 'bg-[#FBF8F3] text-[#556577] border-[#DFD4C3] hover:border-[#8AA1B8] hover:text-[#233345]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -672,8 +672,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                   <span
                     className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
                       active
-                        ? 'bg-white/25 text-white dark:bg-[#050A14]/20 dark:text-[#050A14]'
-                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        ? 'bg-[#FBF8F3]/20 text-[#FBF8F3]'
+                        : 'bg-[#9A6B26]/15 text-[#9A6B26]'
                     }`}
                   >
                     {t.badge}
@@ -690,8 +690,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
           {/* Left: Agent Selector + Conversation History */}
           <div className="xl:col-span-4 space-y-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#0B1525]/85 p-4 space-y-3">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+            <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-4 space-y-3 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#556577]">
                 Seleccionar interlocutor IA
               </p>
               <div className="space-y-1.5">
@@ -710,23 +710,23 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       }}
                       className={`w-full px-3 py-2.5 rounded-xl border text-left transition-colors flex items-center justify-between gap-2 ${
                         isSel
-                          ? 'border-sky-500 dark:border-[#00C8FF] bg-sky-500/10'
-                          : 'border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/60 hover:border-[#00C8FF]'
+                          ? 'border-[#8AA1B8] bg-[#E7EEF6]'
+                          : 'border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Icon
                           className={`w-4 h-4 shrink-0 ${
                             isSel
-                              ? 'text-sky-600 dark:text-[#00C8FF]'
-                              : 'text-slate-400'
+                              ? 'text-[#233345]'
+                              : 'text-[#556577]'
                           }`}
                         />
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                          <p className="text-xs font-bold text-[#233345] truncate">
                             {agent.name}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <p className="text-[11px] text-[#556577] truncate">
                             {agent.shortRole}
                           </p>
                         </div>
@@ -734,8 +734,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       <span
                         className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase shrink-0 ${
                           pol?.enabled === false
-                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                            : 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                            ? 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
+                            : 'bg-[#2E6F56]/15 text-[#2E6F56]'
                         }`}
                       >
                         {pol?.enabled === false ? 'Pausado' : `N${pol?.maxPermissionLevel || 3}`}
@@ -747,24 +747,24 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
             </div>
 
             {/* Historial de conversaciones */}
-            <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#0B1525]/85 p-4 space-y-3">
+            <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <History className="w-4 h-4 text-[#00C8FF]" />
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                  <History className="w-4 h-4 text-[#5A738E]" />
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-[#556577]">
                     Historial ({conversations.length})
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveConvId(null)}
-                  className="text-[11px] font-semibold text-sky-600 dark:text-[#00C8FF] hover:underline"
+                  className="text-[11px] font-semibold text-[#5A738E] hover:text-[#233345] hover:underline"
                 >
                   + Nueva sesión
                 </button>
               </div>
               {conversations.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#556577]">
                   Aún no hay conversaciones registradas para esta empresa.
                 </p>
               ) : (
@@ -779,14 +779,14 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       }}
                       className={`w-full px-3 py-2 rounded-xl border text-left transition-colors ${
                         activeConvId === conv.id
-                          ? 'border-[#00C8FF] bg-sky-500/10'
-                          : 'border-slate-200/70 dark:border-[#0D1E35] hover:border-slate-300 dark:hover:border-slate-700'
+                          ? 'border-[#8AA1B8] bg-[#E7EEF6]'
+                          : 'border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8]'
                       }`}
                     >
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      <p className="text-xs font-semibold text-[#233345] truncate">
                         {conv.title}
                       </p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">
+                      <p className="text-[10px] text-[#556577] mt-0.5">
                         {conv.agentId.toUpperCase()} · {conv.messages.length} mensajes ·{' '}
                         {conv.updatedAt.slice(0, 10)}
                       </p>
@@ -798,22 +798,22 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
           </div>
 
           {/* Right: Chat Console */}
-          <div className="xl:col-span-8 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/90 flex flex-col min-h-[540px] max-h-[680px] overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#0D1E35] bg-slate-50/80 dark:bg-[#070E1A]/80 flex flex-wrap items-center justify-between gap-2">
+          <div className="xl:col-span-8 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] flex flex-col min-h-[540px] max-h-[680px] overflow-hidden shadow-xs">
+            <div className="px-5 py-3.5 border-b border-[#DFD4C3] bg-[#F3ECE1]/80 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-[#00C8FF]">
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#233345]">
                     {activeAgentMeta.code}
                   </span>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-sm font-bold text-[#233345]">
                     {activeAgentMeta.name}
                   </h3>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#556577] mt-0.5">
                   {activeAgentMeta.description}
                 </p>
               </div>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-mono text-[#556577]">
                 Permiso máx: Nivel {activePolicy.maxPermissionLevel}
               </span>
             </div>
@@ -821,11 +821,11 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {!activeConversation || activeConversation.agentId !== selectedAgent ? (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A] text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                    Consulta directamente datos reales de {empresa.nombre}. Las acciones sensibles (cambios de precio, ajustes de stock, confirmaciones o cancelaciones de pedidos) pasan siempre a la bandeja de <strong>Autorizaciones</strong> antes de ejecutarse.
+                  <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#556577] leading-relaxed">
+                    Consulta directamente datos reales de {empresa.nombre}. Las acciones sensibles (cambios de precio, ajustes de stock, confirmaciones o cancelaciones de pedidos) pasan siempre a la bandeja de <strong className="text-[#233345]">Autorizaciones</strong> antes de ejecutarse.
                   </div>
                   <div>
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#556577] mb-2">
                       Preguntas estratégicas recomendadas
                     </p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -834,7 +834,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                           key={q}
                           type="button"
                           onClick={() => handleSendPrompt(q)}
-                          className="p-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A]/70 hover:border-[#00C8FF] text-left text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                          className="p-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] hover:bg-[#E7EEF6]/50 text-left text-xs font-medium text-[#233345] transition-colors"
                         >
                           {q}
                         </button>
@@ -853,8 +853,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                     <div
                       className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
                         msg.role === 'user'
-                          ? 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] font-medium'
-                          : 'bg-slate-100 dark:bg-[#070E1A] border border-slate-200 dark:border-[#0D1E35] text-slate-800 dark:text-slate-100'
+                          ? 'bg-[#233345] text-[#FBF8F3] font-medium'
+                          : 'bg-[#FBF8F3] border border-[#DFD4C3] text-[#233345]'
                       }`}
                     >
                       {msg.text}
@@ -869,8 +869,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             <span
                               className={`px-2 py-0.5 rounded border text-[10px] font-mono font-semibold ${
                                 msg.cachedResponse || msg.modelUsed === 'cache'
-                                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-[#00E87C]'
-                                  : 'bg-slate-200/70 dark:bg-slate-800 border-slate-300/60 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                                  ? 'bg-[#2E6F56]/10 border-[#2E6F56]/30 text-[#2E6F56]'
+                                  : 'bg-[#F3ECE1] border-[#DFD4C3] text-[#556577]'
                               }`}
                             >
                               {msg.cachedResponse || msg.modelUsed === 'cache'
@@ -879,19 +879,19 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             </span>
                           )}
                           {msg.orchestrationMode && (
-                            <span className="px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/25 text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                            <span className="px-2 py-0.5 rounded bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[10px] font-semibold text-[#233345]">
                               Orquestación: {msg.orchestrationMode}
                             </span>
                           )}
                           {msg.delegatedAgents && msg.delegatedAgents.length > 0 && (
                             <>
-                              <span className="text-[10px] font-semibold uppercase text-slate-400">
+                              <span className="text-[10px] font-semibold uppercase text-[#556577]">
                                 Especialistas:
                               </span>
                               {msg.delegatedAgents.map((da) => (
                                 <span
                                   key={da}
-                                  className="px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/25 text-[10px] font-semibold text-sky-700 dark:text-[#00C8FF]"
+                                  className="px-2 py-0.5 rounded bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[10px] font-semibold text-[#5A738E]"
                                 >
                                   {da}
                                 </span>
@@ -904,14 +904,14 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                     {msg.role === 'model' &&
                       msg.contradictionsDetected &&
                       msg.contradictionsDetected.length > 0 && (
-                        <div className="w-full max-w-xl rounded-xl border border-amber-500/35 bg-amber-500/5 px-3 py-2 space-y-1">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                        <div className="w-full max-w-xl rounded-xl border border-[#9A6B26]/35 bg-[#9A6B26]/10 px-3 py-2 space-y-1">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B26]">
                             Contradicciones / Riesgos Cruzados Detectados
                           </p>
                           {msg.contradictionsDetected.map((c, idx) => (
                             <p
                               key={`${msg.id}_ctr_${idx}`}
-                              className="text-[11px] text-slate-700 dark:text-slate-200"
+                              className="text-[11px] text-[#233345]"
                             >
                               • {c}
                             </p>
@@ -920,19 +920,19 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       )}
 
                     {msg.role === 'model' && msg.copyDraft && (
-                      <div className="w-full max-w-xl rounded-xl border border-sky-500/30 bg-sky-500/5 p-3 space-y-2">
+                      <div className="w-full max-w-xl rounded-xl border border-[#8AA1B8]/45 bg-[#E7EEF6] p-3 space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-sky-700 dark:text-[#00C8FF]">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#233345]">
                             Borrador listo para copiar (Marketing / WhatsApp)
                           </span>
                           <button
                             type="button"
                             onClick={() => handleCopyText(msg.id, msg.copyDraft || '')}
-                            className="px-2.5 py-1 rounded-lg border border-sky-500/30 bg-white dark:bg-[#0B1525] text-[11px] font-bold text-sky-700 dark:text-[#00C8FF] inline-flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg border border-[#8AA1B8]/40 bg-[#FBF8F3] text-[11px] font-bold text-[#233345] hover:border-[#5A738E] inline-flex items-center gap-1"
                           >
                             {copiedMsgId === msg.id ? (
                               <>
-                                <Check className="w-3 h-3" /> Copiado
+                                <Check className="w-3 h-3 text-[#2E6F56]" /> Copiado
                               </>
                             ) : (
                               <>
@@ -941,7 +941,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             )}
                           </button>
                         </div>
-                        <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                        <p className="text-xs text-[#233345] whitespace-pre-wrap">
                           {msg.copyDraft}
                         </p>
                       </div>
@@ -953,7 +953,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setSubTab('approvals')}
-                          className="px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-xl border border-[#9A6B26]/40 bg-[#9A6B26]/10 text-[#9A6B26] text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#9A6B26]/15"
                         >
                           <Lock className="w-3.5 h-3.5" />
                           Ver {msg.proposedActionIds.length} solicitud(es) en Autorizaciones
@@ -970,7 +970,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                               key={fq}
                               type="button"
                               onClick={() => handleSendPrompt(fq)}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] hover:border-[#00C8FF] text-[11px] text-slate-600 dark:text-slate-300"
+                              className="px-2.5 py-1 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-[11px] text-[#556577] hover:text-[#233345]"
                             >
                               {fq}
                             </button>
@@ -982,8 +982,8 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
               )}
 
               {sending && (
-                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#00C8FF]" />
+                <div className="flex items-center gap-2 text-xs text-[#556577]">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#5A738E]" />
                   <span>{activeAgentMeta.name} analizando datos reales…</span>
                 </div>
               )}
@@ -994,7 +994,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                 e.preventDefault();
                 handleSendPrompt();
               }}
-              className="p-3.5 border-t border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/80 flex items-center gap-2"
+              className="p-3.5 border-t border-[#DFD4C3] bg-[#F3ECE1]/80 flex items-center gap-2"
             >
               <input
                 type="text"
@@ -1002,12 +1002,12 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                 onChange={(e) => setPromptInput(e.target.value)}
                 placeholder={`Pregúntale a ${activeAgentMeta.name}…`}
                 maxLength={1000}
-                className="flex-1 h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#00C8FF]"
+                className="flex-1 h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs sm:text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
               />
               <button
                 type="submit"
                 disabled={sending || !promptInput.trim()}
-                className="h-11 px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45"
+                className="h-11 px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45 transition-colors"
               >
                 <Send className="w-4 h-4" />
                 <span className="hidden sm:inline">Enviar</span>
@@ -1030,19 +1030,19 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
             return (
               <div
                 key={agent.id}
-                className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 flex flex-col justify-between gap-4"
+                className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 flex flex-col justify-between gap-4 shadow-xs"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center">
-                        <Icon className="w-5 h-5 text-sky-600 dark:text-[#00C8FF]" />
+                      <div className="w-10 h-10 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 flex items-center justify-center">
+                        <Icon className="w-5 h-5 text-[#5A738E]" />
                       </div>
                       <div>
-                        <p className="text-[10px] font-mono font-bold text-slate-400">
+                        <p className="text-[10px] font-mono font-bold text-[#556577]">
                           {agent.code}
                         </p>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        <h3 className="text-sm font-bold text-[#233345]">
                           {agent.name}
                         </h3>
                       </div>
@@ -1050,26 +1050,26 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                     <span
                       className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                         pol?.enabled === false
-                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                          : 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                          ? 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
+                          : 'bg-[#2E6F56]/15 text-[#2E6F56]'
                       }`}
                     >
                       {pol?.enabled === false ? 'Inactivo' : 'Operativo'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs text-[#556577] leading-relaxed">
                     {agent.description}
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] flex items-center justify-between gap-2 text-xs">
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                <div className="pt-3 border-t border-[#DFD4C3] flex items-center justify-between gap-2 text-xs">
+                  <div className="text-[11px] text-[#556577] space-y-0.5">
                     <p>
-                      Nivel permitido: <strong className="text-slate-800 dark:text-white">Nivel {pol?.maxPermissionLevel || agent.defaultLevel}</strong>
+                      Nivel permitido: <strong className="text-[#233345]">Nivel {pol?.maxPermissionLevel || agent.defaultLevel}</strong>
                     </p>
                     <p>
-                      Eventos: <strong className="font-mono">{agentLogs.length}</strong> · Alertas:{' '}
-                      <strong className="font-mono">{agentAlerts.length}</strong>
+                      Eventos: <strong className="font-mono text-[#233345]">{agentLogs.length}</strong> · Alertas:{' '}
+                      <strong className="font-mono text-[#233345]">{agentAlerts.length}</strong>
                     </p>
                   </div>
                   <button
@@ -1078,9 +1078,9 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       setSelectedAgent(agent.id);
                       setSubTab('console');
                     }}
-                    className="min-h-[34px] px-3 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs font-bold inline-flex items-center gap-1"
+                    className="min-h-[34px] px-3 rounded-xl border border-[#8AA1B8]/45 bg-[#E7EEF6] hover:bg-[#D5E2F0] text-[#233345] text-xs font-bold inline-flex items-center gap-1 transition-colors"
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
+                    <MessageSquare className="w-3.5 h-3.5 text-[#5A738E]" />
                     Consultar
                   </button>
                 </div>
@@ -1092,32 +1092,32 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
 
       {/* TAB 3: TAREAS PENDIENTES DE AUTORIZACIÓN (NIVEL 2 & 3) */}
       {subTab === 'approvals' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-4">
+        <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-4 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-[#233345]">
                 Tareas Pendientes de Autorización (Operaciones Nivel 2 y 3)
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#556577]">
                 Ningún agente puede modificar precios, inventario, estados de pedido o finanzas automáticamente. Toda operación requiere aprobación explícita con bloqueo distribuido.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {interruptedCount > 0 && (
-                <span className="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                <span className="px-2.5 py-1 rounded-xl bg-[#9A6B26]/15 border border-[#9A6B26]/35 text-[11px] font-bold text-[#9A6B26]">
                   {interruptedCount} por verificar/recuperar
                 </span>
               )}
               <button
                 type="button"
                 onClick={handleRefreshApprovals}
-                className="min-h-[34px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] inline-flex items-center gap-1.5"
+                className="min-h-[34px] px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345] hover:border-[#8AA1B8] inline-flex items-center gap-1.5 transition-colors"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#5A738E]" />
                 Sincronizar
               </button>
               {!isAuthorizedAdmin && (
-                <span className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5">
+                <span className="px-3 py-1.5 rounded-xl bg-[#9A6B26]/10 border border-[#9A6B26]/30 text-xs font-semibold text-[#9A6B26] inline-flex items-center gap-1.5">
                   <Lock className="w-3.5 h-3.5" />
                   Solo lectura para rol {userProfile?.rol}
                 </span>
@@ -1126,7 +1126,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
           </div>
 
           {pendingActions.length === 0 ? (
-            <div className="p-8 text-center rounded-2xl border border-dashed border-slate-300 dark:border-[#0D1E35] text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-8 text-center rounded-2xl border border-dashed border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#556577]">
               No hay solicitudes propuestas por los agentes todavía. Cuando pidas al Director de IA ajustar un precio, reponer stock o confirmar/cancelar un pedido, aparecerá aquí para tu aprobación.
             </div>
           ) : (
@@ -1134,14 +1134,14 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
               {pendingActions.map((act) => {
                 const statusBadgeClass =
                   act.status === 'pendiente'
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    ? 'bg-[#9A6B26]/15 text-[#9A6B26]'
                     : act.status === 'en_ejecucion' || act.status === 'aprobada'
-                    ? 'bg-sky-500/15 text-sky-700 dark:text-[#00C8FF]'
+                    ? 'bg-[#E7EEF6] text-[#5A738E]'
                     : act.status === 'ejecutada'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                    ? 'bg-[#2E6F56]/15 text-[#2E6F56]'
                     : act.status === 'fallida'
-                    ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
-                    : 'bg-slate-200 dark:bg-slate-800 text-slate-500';
+                    ? 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
+                    : 'bg-[#F3ECE1] text-[#556577]';
                 const statusLabel =
                   act.status === 'en_ejecucion'
                     ? 'EN EJECUCIÓN'
@@ -1149,20 +1149,20 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                 return (
                   <div
                     key={act.id}
-                    className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
+                    className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#FBF8F3] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4"
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                             act.permissionLevel === 3
-                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                              : 'bg-sky-500/15 text-sky-700 dark:text-[#00C8FF]'
+                              ? 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
+                              : 'bg-[#E7EEF6] text-[#233345]'
                           }`}
                         >
                           Nivel {act.permissionLevel} · {act.actionType}
                         </span>
-                        <span className="text-[11px] text-slate-400 font-mono">
+                        <span className="text-[11px] text-[#556577] font-mono">
                           Agente: {act.proposedByAgent}
                         </span>
                         <span
@@ -1171,25 +1171,25 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                           {statusLabel}
                         </span>
                         {act.executionAttempts && act.executionAttempts > 0 ? (
-                          <span className="text-[10px] font-mono text-slate-400">
+                          <span className="text-[10px] font-mono text-[#556577]">
                             Intentos: {act.executionAttempts}
                           </span>
                         ) : null}
                       </div>
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      <p className="text-sm font-bold text-[#233345]">
                         {act.title}
                       </p>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                      <p className="text-xs text-[#556577]">
                         {act.rationale}
                       </p>
                       {act.targetLabel && (
-                        <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] font-mono text-[#556577]">
                           Objetivo: {act.targetLabel} ({act.targetId || 'N/A'}) · Valor/Cant:{' '}
                           {String(act.payload?.numericValue ?? '-')}
                         </p>
                       )}
                       {act.claimedBy && act.status === 'en_ejecucion' && (
-                        <p className="text-[11px] text-sky-700 dark:text-[#00C8FF] font-medium">
+                        <p className="text-[11px] text-[#5A738E] font-medium">
                           Reclamada por: {act.claimedBy}
                           {act.leaseExpiresAt
                             ? ` · Lease hasta ${new Date(act.leaseExpiresAt).toLocaleTimeString()}`
@@ -1197,18 +1197,18 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                         </p>
                       )}
                       {act.executionResult && (
-                        <p className="text-[11px] text-emerald-700 dark:text-[#00E87C] font-medium">
+                        <p className="text-[11px] text-[#2E6F56] font-medium">
                           Resultado: {act.executionResult}
                           {act.decidedBy ? ` (${act.decidedBy})` : ''}
                         </p>
                       )}
                       {act.executionError && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                        <p className="text-[11px] text-[#BA1A1A] font-medium">
                           Último detalle de fallo: {act.executionError}
                         </p>
                       )}
                       {actionErrors[act.id] && (
-                        <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                        <p className="text-[11px] text-[#BA1A1A] font-medium">
                           Error de validación/ejecución: {actionErrors[act.id]}
                         </p>
                       )}
@@ -1220,16 +1220,16 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                           type="button"
                           disabled={executingActionId === act.id}
                           onClick={() => handleDecision(act, 'reject')}
-                          className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-bold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5"
+                          className="min-h-[38px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] hover:border-[#BA1A1A]/50 text-xs font-bold text-[#233345] inline-flex items-center gap-1.5 transition-colors"
                         >
-                          <XCircle className="w-4 h-4 text-rose-500" />
+                          <XCircle className="w-4 h-4 text-[#BA1A1A]" />
                           Rechazar
                         </button>
                         <button
                           type="button"
                           disabled={executingActionId === act.id}
                           onClick={() => handleDecision(act, 'approve')}
-                          className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                          className="min-h-[38px] px-4 rounded-xl bg-[#2E6F56] hover:bg-[#2E6F56]/90 text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                         >
                           {executingActionId === act.id ? (
                             <Loader2 className="w-4 h-4 animate-spin" />
@@ -1248,7 +1248,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             type="button"
                             disabled={executingActionId === act.id}
                             onClick={() => handleRecoverAction(act)}
-                            className="min-h-[38px] px-3.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                            className="min-h-[38px] px-3.5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                           >
                             {executingActionId === act.id ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -1262,7 +1262,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                               type="button"
                               disabled={executingActionId === act.id}
                               onClick={() => handleRecoverAction(act, 'reopen_pending')}
-                              className="min-h-[36px] px-3 rounded-xl border border-slate-300 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                              className="min-h-[36px] px-3 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] hover:border-[#8AA1B8] text-xs font-semibold text-[#233345]"
                             >
                               Reabrir a pendiente
                             </button>
@@ -1274,7 +1274,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                                 type="button"
                                 disabled={executingActionId === act.id}
                                 onClick={() => handleRecoverAction(act, undefined, true)}
-                                className="min-h-[36px] px-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300"
+                                className="min-h-[36px] px-3 rounded-xl border border-[#9A6B26]/40 bg-[#9A6B26]/10 text-xs font-semibold text-[#9A6B26]"
                               >
                                 Forzar verificación (Superadmin)
                               </button>
@@ -1292,12 +1292,12 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
       {/* TAB 4: ALERTAS Y AUTOMATIZACIONES */}
       {subTab === 'alerts' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-          <div className="xl:col-span-6 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-3">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="xl:col-span-6 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-3 shadow-xs">
+            <h3 className="text-base font-bold text-[#233345]">
               Alertas Operativas y de Seguridad en Tiempo Real
             </h3>
             {snapshot.detectedAlerts.length === 0 ? (
-              <p className="text-xs text-emerald-700 dark:text-[#00E87C] p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+              <p className="text-xs text-[#2E6F56] p-4 rounded-xl bg-[#2E6F56]/10 border border-[#2E6F56]/25">
                 Sin anomalías ni alertas críticas detectadas en este momento.
               </p>
             ) : (
@@ -1307,26 +1307,26 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                     key={alt.id}
                     className={`p-3.5 rounded-xl border ${
                       alt.severity === 'alta'
-                        ? 'border-rose-500/35 bg-rose-500/5'
+                        ? 'border-[#BA1A1A]/35 bg-[#BA1A1A]/5'
                         : alt.severity === 'media'
-                        ? 'border-amber-500/35 bg-amber-500/5'
-                        : 'border-sky-500/30 bg-sky-500/5'
+                        ? 'border-[#9A6B26]/35 bg-[#9A6B26]/10'
+                        : 'border-[#8AA1B8]/40 bg-[#E7EEF6]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#556577]">
                         {alt.category} · Agente {alt.agentId} · Severidad {alt.severity}
                       </span>
                       {alt.metricValue && (
-                        <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                        <span className="font-mono text-xs font-bold text-[#233345] tabular-nums">
                           {alt.metricValue}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white mt-1">
+                    <p className="text-xs font-bold text-[#233345] mt-1">
                       {alt.title}
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                    <p className="text-xs text-[#556577] mt-0.5">
                       {alt.detail}
                     </p>
                   </div>
@@ -1335,12 +1335,12 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
             )}
           </div>
 
-          <div className="xl:col-span-6 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-4">
+          <div className="xl:col-span-6 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-4 shadow-xs">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-[#233345]">
                 Automatizaciones Controladas e Idempotentes
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#556577]">
                 Cada tarea registra su ventana diaria para evitar duplicaciones y deja traza en auditoría.
               </p>
             </div>
@@ -1348,13 +1348,13 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
               {AUTOMATION_TASKS.map((task) => (
                 <div
                   key={task.key}
-                  className="p-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A] flex items-center justify-between gap-3"
+                  className="p-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    <p className="text-xs font-bold text-[#233345]">
                       {task.label}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-[#556577]">
                       {task.desc}
                     </p>
                   </div>
@@ -1363,7 +1363,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       type="button"
                       disabled={runningTaskKey === task.key}
                       onClick={() => handleRunTask(task.key, false)}
-                      className="min-h-[34px] px-3 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center gap-1"
+                      className="min-h-[34px] px-3 rounded-lg bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1 transition-colors"
                     >
                       {runningTaskKey === task.key ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1377,7 +1377,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                       disabled={runningTaskKey === task.key}
                       onClick={() => handleRunTask(task.key, true)}
                       title="Forzar nueva corrida en la misma fecha"
-                      className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-slate-600 dark:text-slate-300 hover:border-[#00C8FF]"
+                      className="min-h-[34px] px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-[#556577] hover:border-[#8AA1B8] hover:text-[#233345] transition-colors"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                     </button>
@@ -1388,19 +1388,19 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
 
             {automationRuns.length > 0 && (
               <div className="pt-2 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#556577]">
                   Últimas tareas ejecutadas
                 </p>
                 <div className="max-h-48 overflow-y-auto space-y-1.5">
                   {automationRuns.slice(0, 10).map((run) => (
                     <div
                       key={run.id}
-                      className="px-3 py-2 rounded-lg border border-slate-200/70 dark:border-[#0D1E35] text-[11px] flex items-center justify-between gap-2"
+                      className="px-3 py-2 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-[11px] flex items-center justify-between gap-2"
                     >
-                      <span className="text-slate-700 dark:text-slate-200 truncate">
+                      <span className="text-[#233345] truncate">
                         <strong>{run.taskKey}</strong>: {run.summary}
                       </span>
-                      <span className="font-mono text-slate-400 shrink-0">
+                      <span className="font-mono text-[#556577] shrink-0">
                         {run.runWindow}
                       </span>
                     </div>
@@ -1416,95 +1416,95 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
       {subTab === 'reports' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#556577]">
                 Ingresos del Mes
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-slate-900 dark:text-white">
+              <p className="mt-1 font-mono text-xl font-bold text-[#233345] tabular-nums">
                 {formatCOP(snapshot.monthRevenueCOP)}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-[#556577] mt-1">
                 POS {formatCOP(snapshot.posRevenueCOP)} · Web {formatCOP(snapshot.webRevenueCOP)}
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#556577]">
                 Utilidad Bruta (Productos)
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-sky-600 dark:text-[#00C8FF]">
+              <p className="mt-1 font-mono text-xl font-bold text-[#5A738E] tabular-nums">
                 {formatCOP(snapshot.grossProfitCOP)}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-[#556577] mt-1">
                 Margen bruto estimado: {snapshot.grossMarginPct.toFixed(1)}%
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#556577]">
                 Utilidad Neta Operativa
               </p>
-              <p className="mt-1 font-mono text-xl font-bold text-indigo-600 dark:text-indigo-400">
+              <p className="mt-1 font-mono text-xl font-bold text-[#233345] tabular-nums">
                 {formatCOP(snapshot.netOperatingProfitCOP)}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-[#556577] mt-1">
                 Descontando gastos internos ({formatCOP(snapshot.operatingExpensesCOP)})
               </p>
             </div>
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#556577]">
                 Flujo de Caja Operativo
               </p>
               <p
-                className={`mt-1 font-mono text-xl font-bold ${
+                className={`mt-1 font-mono text-xl font-bold tabular-nums ${
                   snapshot.netCashFlowCOP >= 0
-                    ? 'text-emerald-600 dark:text-[#00E87C]'
-                    : 'text-rose-600 dark:text-rose-400'
+                    ? 'text-[#2E6F56]'
+                    : 'text-[#BA1A1A]'
                 }`}
               >
                 {formatCOP(snapshot.netCashFlowCOP)}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-[#556577] mt-1">
                 Ingresos menos compras ({formatCOP(snapshot.purchasesTotalCOP)}) y gastos
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 space-y-2.5">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="p-5 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] space-y-2.5 shadow-xs">
+              <h4 className="text-sm font-bold text-[#233345]">
                 Productos Más Rentables (Margen Unitario)
               </h4>
               {snapshot.highMarginProducts.slice(0, 5).map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-[#0D1E35] last:border-none"
+                  className="flex items-center justify-between text-xs py-1.5 border-b border-[#DFD4C3] last:border-none"
                 >
-                  <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                  <span className="font-medium text-[#233345] truncate">
                     {p.nombre}
                   </span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-[#00E87C] shrink-0">
+                  <span className="font-mono font-bold text-[#2E6F56] shrink-0 tabular-nums">
                     {p.marginPct.toFixed(1)}% · {formatCOP(p.precio)}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 space-y-2.5">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+            <div className="p-5 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] space-y-2.5 shadow-xs">
+              <h4 className="text-sm font-bold text-[#233345]">
                 Baja Rotación (&gt;30 días sin ventas)
               </h4>
               {snapshot.slowMovingProducts.length === 0 ? (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#556577]">
                   Todo el catálogo activo registra movimiento en los últimos 30 días.
                 </p>
               ) : (
                 snapshot.slowMovingProducts.slice(0, 5).map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 dark:border-[#0D1E35] last:border-none"
+                    className="flex items-center justify-between text-xs py-1.5 border-b border-[#DFD4C3] last:border-none"
                   >
-                    <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    <span className="font-medium text-[#233345] truncate">
                       {p.nombre}
                     </span>
-                    <span className="font-mono text-amber-600 dark:text-amber-400 shrink-0">
+                    <span className="font-mono text-[#9A6B26] shrink-0 tabular-nums">
                       {p.stock} ud · {formatCOP(p.precio)}
                     </span>
                   </div>
@@ -1517,23 +1517,23 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
 
       {/* TAB 6: AUDITORÍA INMUTABLE */}
       {subTab === 'audit' && (
-        <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-4">
+        <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-4 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-[#00C8FF]" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <ShieldAlert className="w-4 h-4 text-[#5A738E]" />
+                <h3 className="text-base font-bold text-[#233345]">
                   Registro de Actividades y Auditoría Inmutable
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#556577]">
                 Solo lectura (append-only). Ningún agente ni operador puede editar o eliminar entradas de auditoría.
               </p>
             </div>
             <select
               value={logAgentFilter}
               onChange={(e) => setLogAgentFilter(e.target.value as 'all' | AiAgentId)}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] text-xs text-slate-800 dark:text-white"
+              className="h-9 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
             >
               <option value="all">Todos los agentes</option>
               {AI_AGENTS_CATALOG.map((a) => (
@@ -1547,7 +1547,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-[#0D1E35] text-[10px] uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-[#DFD4C3] text-[10px] uppercase tracking-wider text-[#556577]">
                   <th className="py-2 pr-3">Fecha</th>
                   <th className="py-2 pr-3">Agente</th>
                   <th className="py-2 pr-3">Usuario / Rol</th>
@@ -1557,46 +1557,46 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                   <th className="py-2 text-right">Tokens</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#0D1E35]">
+              <tbody className="divide-y divide-[#DFD4C3]/70">
                 {filteredLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-6 text-center text-slate-400">
+                    <td colSpan={7} className="py-6 text-center text-[#556577]">
                       Sin eventos de auditoría registrados aún.
                     </td>
                   </tr>
                 ) : (
                   filteredLogs.slice(0, 50).map((log) => (
-                    <tr key={log.id}>
-                      <td className="py-2.5 pr-3 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                    <tr key={log.id} className="hover:bg-[#F3ECE1]/40 transition-colors">
+                      <td className="py-2.5 pr-3 font-mono text-[11px] text-[#556577] whitespace-nowrap">
                         {log.createdAt.replace('T', ' ').slice(0, 16)}
                       </td>
-                      <td className="py-2.5 pr-3 font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 pr-3 font-semibold text-[#233345]">
                         {log.agentId}
                       </td>
-                      <td className="py-2.5 pr-3 text-slate-600 dark:text-slate-300">
+                      <td className="py-2.5 pr-3 text-[#556577]">
                         {log.actorEmail}{' '}
-                        <span className="text-[10px] font-mono text-slate-400">
+                        <span className="text-[10px] font-mono text-[#556577]">
                           ({log.actorRole})
                         </span>
                       </td>
-                      <td className="py-2.5 pr-3 font-mono">N{log.permissionLevel}</td>
-                      <td className="py-2.5 pr-3 text-slate-700 dark:text-slate-200 max-w-md truncate">
+                      <td className="py-2.5 pr-3 font-mono text-[#233345]">N{log.permissionLevel}</td>
+                      <td className="py-2.5 pr-3 text-[#233345] max-w-md truncate">
                         {log.summary}
                       </td>
                       <td className="py-2.5 pr-3">
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
                             log.status === 'ok'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
+                              ? 'bg-[#2E6F56]/15 text-[#2E6F56]'
                               : log.status === 'pending_approval'
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                              : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              ? 'bg-[#9A6B26]/15 text-[#9A6B26]'
+                              : 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
                           }`}
                         >
                           {log.status}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right font-mono text-slate-500">
+                      <td className="py-2.5 text-right font-mono text-[#556577] tabular-nums">
                         {log.totalTokens}
                       </td>
                     </tr>
@@ -1612,35 +1612,35 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
       {subTab === 'permissions' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 flex items-center gap-3">
-              <Clock className="w-8 h-8 text-sky-600 dark:text-[#00C8FF] shrink-0" />
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] flex items-center gap-3 shadow-xs">
+              <Clock className="w-8 h-8 text-[#5A738E] shrink-0" />
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-400">
+                <p className="text-[10px] font-bold uppercase text-[#556577]">
                   Tokens Totales Consumidos
                 </p>
-                <p className="font-mono text-lg font-bold text-slate-900 dark:text-white">
+                <p className="font-mono text-lg font-bold text-[#233345] tabular-nums">
                   {usageStats.totalTokens.toLocaleString('es-CO')}
                 </p>
               </div>
             </div>
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 flex items-center gap-3">
-              <DollarSign className="w-8 h-8 text-emerald-600 dark:text-[#00E87C] shrink-0" />
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] flex items-center gap-3 shadow-xs">
+              <DollarSign className="w-8 h-8 text-[#2E6F56] shrink-0" />
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-400">
+                <p className="text-[10px] font-bold uppercase text-[#556577]">
                   Costo Acumulado Estimado
                 </p>
-                <p className="font-mono text-lg font-bold text-emerald-600 dark:text-[#00E87C]">
+                <p className="font-mono text-lg font-bold text-[#2E6F56] tabular-nums">
                   ${usageStats.totalCostUsd.toFixed(5)} USD
                 </p>
               </div>
             </div>
-            <div className="p-4 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 flex items-center gap-3">
-              <ShieldCheck className="w-8 h-8 text-amber-500 shrink-0" />
+            <div className="p-4 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] flex items-center gap-3 shadow-xs">
+              <ShieldCheck className="w-8 h-8 text-[#9A6B26] shrink-0" />
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-400">
+                <p className="text-[10px] font-bold uppercase text-[#556577]">
                   Intentos Bloqueados
                 </p>
-                <p className="font-mono text-lg font-bold text-slate-900 dark:text-white">
+                <p className="font-mono text-lg font-bold text-[#233345] tabular-nums">
                   {usageStats.blockedCount}
                 </p>
               </div>
@@ -1648,16 +1648,16 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
           </div>
 
           {serverMetrics && (
-            <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-3">
+            <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-3 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-sm font-bold text-[#233345]">
                     Telemetría en Tiempo Real, Caché y Enrutamiento de Modelos ({empresa.id})
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Simple: <span className="font-mono">{serverMetrics.activeModels.simple}</span> ·
+                  <p className="text-xs text-[#556577]">
+                    Simple: <span className="font-mono text-[#233345]">{serverMetrics.activeModels.simple}</span> ·
                     Operativo/Complejo:{' '}
-                    <span className="font-mono">{serverMetrics.activeModels.complex}</span> · Catálogo
+                    <span className="font-mono text-[#233345]">{serverMetrics.activeModels.complex}</span> · Catálogo
                     verificado: {serverMetrics.verifiedModelsCount} modelos
                   </p>
                 </div>
@@ -1667,42 +1667,42 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                     const fresh = await fetchAiEcosystemMetrics(empresa.id);
                     if (fresh) setServerMetrics(fresh);
                   }}
-                  className="min-h-[32px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 hover:border-[#00C8FF]"
+                  className="min-h-[32px] px-3 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345] inline-flex items-center gap-1.5 hover:border-[#8AA1B8] transition-colors"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <RefreshCw className="w-3.5 h-3.5 text-[#5A738E]" />
                   Actualizar
                 </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
-                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                <div className="p-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+                  <p className="text-[10px] uppercase text-[#556577] font-bold">
                     Aciertos de Caché
                   </p>
-                  <p className="font-mono text-base font-bold text-emerald-600 dark:text-[#00E87C]">
+                  <p className="font-mono text-base font-bold text-[#2E6F56] tabular-nums">
                     {serverMetrics.telemetry.cacheHits} / {serverMetrics.telemetry.requestsTotal}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
-                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                <div className="p-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+                  <p className="text-[10px] uppercase text-[#556577] font-bold">
                     Tokens Ahorrados (Caché)
                   </p>
-                  <p className="font-mono text-base font-bold text-sky-600 dark:text-[#00C8FF]">
+                  <p className="font-mono text-base font-bold text-[#5A738E] tabular-nums">
                     {serverMetrics.telemetry.estimatedSavedTokens.toLocaleString('es-CO')}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
-                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                <div className="p-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+                  <p className="text-[10px] uppercase text-[#556577] font-bold">
                     Thinking Tokens
                   </p>
-                  <p className="font-mono text-base font-bold text-slate-900 dark:text-white">
+                  <p className="font-mono text-base font-bold text-[#233345] tabular-nums">
                     {serverMetrics.telemetry.thinkingTokens.toLocaleString('es-CO')}
                   </p>
                 </div>
-                <div className="p-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]">
-                  <p className="text-[10px] uppercase text-slate-400 font-bold">
+                <div className="p-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3]">
+                  <p className="text-[10px] uppercase text-[#556577] font-bold">
                     Latencia Promedio
                   </p>
-                  <p className="font-mono text-base font-bold text-slate-900 dark:text-white">
+                  <p className="font-mono text-base font-bold text-[#233345] tabular-nums">
                     {serverMetrics.telemetry.requestsTotal > 0
                       ? `${Math.round(
                           serverMetrics.telemetry.totalLatencyMs /
@@ -1715,12 +1715,12 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/85 p-5 space-y-3">
+          <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-3 shadow-xs">
             <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-[#233345]">
                 Matriz de Permisos por Agente (Niveles 1, 2 y 3)
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#556577]">
                 Nivel 1: Solo consulta · Nivel 2: Borradores y recomendaciones · Nivel 3: Propuestas sensibles con autorización obligatoria.
               </p>
             </div>
@@ -1730,18 +1730,18 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                 return (
                   <div
                     key={pol.id}
-                    className="p-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A] flex flex-col md:flex-row md:items-center md:justify-between gap-3"
+                    className="p-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] flex flex-col md:flex-row md:items-center md:justify-between gap-3"
                   >
                     <div>
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      <p className="text-xs font-bold text-[#233345]">
                         {meta?.name || pol.agentId}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-[#556577]">
                         {meta?.shortRole}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                      <label className="inline-flex items-center gap-1.5 text-xs text-[#233345] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={pol.enabled}
@@ -1749,7 +1749,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                           onChange={(e) =>
                             handleTogglePolicy(pol, {enabled: e.target.checked})
                           }
-                          className="rounded border-slate-300"
+                          className="rounded border-[#DFD4C3] accent-[#233345]"
                         />
                         Activo
                       </label>
@@ -1763,7 +1763,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             ) as AiPermissionLevel,
                           })
                         }
-                        className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs"
+                        className="h-8 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                       >
                         <option value={1}>Nivel 1 · Solo Consulta</option>
                         <option value={2}>Nivel 2 · Controlado</option>
@@ -1777,7 +1777,7 @@ export const AiControlCenterView: React.FC<AiControlCenterViewProps> = ({
                             dailyQueryLimit: Number(e.target.value),
                           })
                         }
-                        className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-mono"
+                        className="h-8 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs font-mono text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                       >
                         <option value={50}>50/día</option>
                         <option value={120}>120/día</option>

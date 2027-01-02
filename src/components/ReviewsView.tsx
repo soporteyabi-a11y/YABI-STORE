@@ -116,40 +116,40 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-xl font-bold text-[#233345]">
             Moderación de Reseñas
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-[#556577] mt-0.5">
             Solo las reseñas aprobadas se muestran públicamente en tu página web y productos.
           </p>
         </div>
       </div>
 
       {/* Summary Metrics Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/70 dark:divide-[#0D1E35]">
+      <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#DFD4C3] rounded-2xl bg-[#F7F3EC] divide-y lg:divide-y-0 lg:divide-x divide-[#DFD4C3] shadow-xs">
         <div className="p-4 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Calificación pública</p>
-          <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white flex items-center gap-1.5">
-            <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+          <p className="text-xs text-[#556577]">Calificación pública</p>
+          <p className="text-lg font-bold font-mono tabular-nums text-[#233345] flex items-center gap-1.5">
+            <Star className="w-4 h-4 fill-[#9A6B26] text-[#9A6B26]" />
             {counts.aprobadas > 0 ? counts.avgRating.toFixed(1) : '—'}
-            <span className="text-xs font-normal text-slate-400">/ 5.0</span>
+            <span className="text-xs font-normal text-[#556577]">/ 5.0</span>
           </p>
         </div>
         <div className="p-4 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Pendientes por aprobar</p>
-          <p className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-[#556577]">Pendientes por aprobar</p>
+          <p className="text-lg font-bold font-mono tabular-nums text-[#9A6B26]">
             {counts.pendientes}
           </p>
         </div>
         <div className="p-4 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Publicadas en web</p>
-          <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-[#00E87C]">
+          <p className="text-xs text-[#556577]">Publicadas en web</p>
+          <p className="text-lg font-bold font-mono tabular-nums text-[#2E6F56]">
             {counts.aprobadas}
           </p>
         </div>
         <div className="p-4 space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Ocultas</p>
-          <p className="text-lg font-bold font-mono tabular-nums text-slate-700 dark:text-slate-300">
+          <p className="text-xs text-[#556577]">Ocultas</p>
+          <p className="text-lg font-bold font-mono tabular-nums text-[#556577]">
             {counts.ocultas}
           </p>
         </div>
@@ -167,8 +167,8 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                 onClick={() => setFilterStatus(tab.id)}
                 className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 ${
                   active
-                    ? 'bg-sky-600 dark:bg-[#00C8FF] border-sky-600 dark:border-[#00C8FF] text-white dark:text-[#050A14]'
-                    : 'bg-white/65 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 hover:border-[#00C8FF]'
+                    ? 'bg-[#233345] border-[#233345] text-[#FBF8F3]'
+                    : 'bg-[#F7F3EC] border-[#DFD4C3] text-[#233345] hover:border-[#8AA1B8]'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -179,24 +179,24 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
         </div>
 
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#556577] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente, comentario o producto…"
-            className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm text-slate-900 dark:text-white"
+            className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
           />
         </div>
       </div>
 
       {/* Reviews List */}
       {filteredReviews.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/55 dark:bg-[#0B1525]/35 p-10 text-center space-y-2">
-          <p className="text-sm font-semibold text-slate-800 dark:text-white">
+        <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-10 text-center space-y-2 shadow-xs">
+          <p className="text-sm font-semibold text-[#233345]">
             No hay reseñas en {filterStatus === 'Todas' ? 'el historial' : `estado "${filterStatus}"`}
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[#556577]">
             Cuando tus clientes envíen opiniones desde la tienda web, aparecerán aquí para revisión.
           </p>
         </div>
@@ -210,15 +210,15 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                 : review.respuestaAdmin || '';
             const statusColor =
               review.estado === 'Aprobada'
-                ? 'text-emerald-600 dark:text-[#00E87C]'
+                ? 'text-[#2E6F56]'
                 : review.estado === 'Pendiente'
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-slate-500 dark:text-slate-400';
+                ? 'text-[#9A6B26]'
+                : 'text-[#556577]';
 
             return (
               <article
                 key={review.id}
-                className="rounded-2xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/70 dark:bg-[#0B1525]/50 p-5 space-y-4"
+                className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-4 shadow-xs"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="space-y-1">
@@ -229,23 +229,23 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                             key={star}
                             className={`w-4 h-4 ${
                               star <= review.calificacion
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-300 dark:text-slate-700'
+                                ? 'fill-[#9A6B26] text-[#9A6B26]'
+                                : 'text-[#DFD4C3]'
                             }`}
                           />
                         ))}
                       </div>
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      <span className="text-sm font-bold text-[#233345]">
                         {review.clienteNombre}
                       </span>
-                      <span className="text-xs font-mono tabular-nums text-slate-400">
+                      <span className="text-xs font-mono tabular-nums text-[#556577]">
                         {review.fecha}
                       </span>
                       <span className={`text-xs font-semibold ${statusColor}`}>
                         · {review.estado}
                       </span>
                     </div>
-                    <p className="text-xs text-sky-600 dark:text-[#00C8FF] font-medium">
+                    <p className="text-xs text-[#5A738E] font-medium">
                       {review.productoNombre
                         ? `Producto: ${review.productoNombre}`
                         : 'Opinión general sobre la tienda'}
@@ -258,7 +258,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleStatusChange(review, 'Aprobada')}
-                        className="min-h-[38px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+                        className="min-h-[38px] px-3.5 rounded-xl bg-[#2E6F56] hover:opacity-90 text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50 transition-opacity"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Aprobar y publicar
@@ -269,7 +269,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => handleStatusChange(review, 'Oculta')}
-                        className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 hover:border-slate-400 text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                        className="min-h-[38px] px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] hover:border-[#8AA1B8] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                       >
                         <EyeOff className="w-3.5 h-3.5" />
                         Ocultar
@@ -281,14 +281,14 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleDelete(review.id)}
-                          className="min-h-[38px] px-3 rounded-xl bg-rose-600 text-white text-xs font-bold"
+                          className="min-h-[38px] px-3 rounded-xl bg-[#BA1A1A] text-[#FBF8F3] text-xs font-bold"
                         >
                           Confirmar
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-600 dark:text-slate-300"
+                          className="min-h-[38px] px-2.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345]"
                         >
                           Cancelar
                         </button>
@@ -299,7 +299,7 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                         disabled={isBusy}
                         onClick={() => setConfirmDeleteId(review.id)}
                         aria-label="Eliminar reseña"
-                        className="min-h-[38px] px-2.5 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-semibold inline-flex items-center gap-1"
+                        className="min-h-[38px] px-2.5 rounded-xl border border-[#BA1A1A]/30 text-[#BA1A1A] hover:bg-[#BA1A1A]/10 text-xs font-semibold inline-flex items-center gap-1 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -307,14 +307,14 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                   </div>
                 </div>
 
-                <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed max-w-[65ch]">
+                <p className="text-sm text-[#233345] leading-relaxed max-w-[65ch]">
                   {review.comentario}
                 </p>
 
                 {/* Optional Admin Reply */}
-                <div className="pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] flex flex-col sm:flex-row gap-2">
+                <div className="pt-3 border-t border-[#DFD4C3] flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
-                    <MessageSquareReply className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <MessageSquareReply className="w-4 h-4 text-[#556577] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={draftValue}
@@ -322,14 +322,14 @@ export const ReviewsView: React.FC<ReviewsViewProps> = ({
                         setReplyDrafts((prev) => ({...prev, [review.id]: e.target.value}))
                       }
                       placeholder="Escribe una respuesta pública de la tienda (opcional)…"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 text-xs text-slate-900 dark:text-white"
+                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => handleSaveReply(review)}
-                    className="min-h-[40px] px-4 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50"
+                    className="min-h-[40px] px-4 rounded-xl border border-[#8AA1B8]/50 bg-[#E7EEF6] hover:bg-[#D5E2F0] text-[#233345] text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
                   >
                     Guardar respuesta
                   </button>

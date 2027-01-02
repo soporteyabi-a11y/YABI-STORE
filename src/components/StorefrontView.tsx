@@ -40,7 +40,11 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import heroCommerceImg from '../assets/images/hero_yabi_commerce_1797220439768.jpg';
+import heroCozyImg from '../assets/images/hero_cozy_minimalist_setup_1798917582621.jpg';
+import bannerCozyImg from '../assets/images/banner_cozy_collection_1798917585066.jpg';
+import catTecnologiaImg from '../assets/images/cat_tecnologia_cream_1798917583937.jpg';
+import catHogarImg from '../assets/images/cat_hogar_cream_1798917584475.jpg';
+import catVariosImg from '../assets/images/cat_varios_cream_1798917585096.jpg';
 import type {
   CartItem,
   Customer,
@@ -1511,16 +1515,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
   return (
     <div
       data-store-theme={activeTheme}
-      className="yabi-store-canvas min-h-screen w-full text-[#1E3A5F] transition-colors duration-200"
+      className="yabi-store-canvas min-h-screen w-full text-[#233345] transition-colors duration-200"
     >
-      {/* Unified Commercial Header */}
+      {/* Unified Cozy Commercial Header */}
       <header className="sticky top-0 z-30">
         {/* Top Utility & Brand Strip */}
         <div
           className={
             isAzul
-              ? 'bg-gradient-to-r from-[#001848] via-[#003584] to-[#0041A7] text-white shadow-[0_6px_22px_-8px_rgba(0,24,72,0.45)]'
-              : 'bg-white text-[#001848] border-b border-[#C3C6D7] shadow-[0_4px_18px_-10px_rgba(0,24,72,0.10)]'
+              ? 'bg-[#FBF8F3]/95 backdrop-blur-md text-[#233345] border-b border-[#DFD4C3] shadow-[0_6px_22px_-16px_rgba(35,51,69,0.16)]'
+              : 'bg-[#FBF8F3]/96 backdrop-blur-md text-[#233345] border-b border-[#DFD4C3] shadow-[0_4px_18px_-14px_rgba(35,51,69,0.12)]'
           }
         >
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3 lg:gap-5">
@@ -1534,13 +1538,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               className="flex items-center gap-3 min-w-0 shrink-0 group"
             >
               {resolveEmpresaLogo(empresa) ? (
-                <div
-                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-[1.04] bg-white ${
-                    isAzul
-                      ? 'border-2 border-white/80 shadow-md'
-                      : 'border-2 border-[#C3C6D7] shadow-sm'
-                  }`}
-                >
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-[1.04] bg-[#E7EEF6] border-2 border-[#DFD4C3] shadow-sm">
                   <img
                     src={resolveEmpresaLogo(empresa)!}
                     alt={`Logo ${displayStoreName}`}
@@ -1548,32 +1546,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   />
                 </div>
               ) : (
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center font-display font-bold text-base tracking-tight shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${
-                    isAzul
-                      ? 'bg-white/15 border border-white/25 text-white shadow-inner'
-                      : 'bg-gradient-to-br from-[#001848] to-[#0041A7] text-white shadow-sm'
-                  }`}
-                >
+                <div className="w-10 h-10 rounded-full flex items-center justify-center font-display font-semibold text-sm tracking-tight shrink-0 transition-transform duration-200 group-hover:scale-[1.03] bg-[#E7EEF6] border border-[#8AA1B8]/45 text-[#233345] shadow-sm">
                   DY
                 </div>
               )}
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`font-display text-lg sm:text-xl font-bold tracking-tight whitespace-nowrap ${
-                      isAzul ? 'text-white' : 'text-[#001848]'
-                    }`}
-                  >
+                  <span className="font-display text-lg sm:text-xl font-semibold tracking-tight whitespace-nowrap text-[#233345]">
                     {isYabiMainStore ? "Digital Ya'bi" : displayStoreName}
                   </span>
                 </div>
-                <p
-                  className={`text-[11px] font-medium tracking-wide leading-tight whitespace-nowrap ${
-                    isAzul ? 'text-[#81CFFF]' : 'text-[#0041A7]'
-                  }`}
-                >
-                  Alegría que se Expande
+                <p className="text-[11px] font-medium tracking-wide leading-tight whitespace-nowrap text-[#5A738E]">
+                  en YA&apos;BY STORE · Alegría que se Expande
                 </p>
               </div>
             </a>
@@ -1588,36 +1572,28 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               onMouseEnter={() => trackZoneHover('search')}
               className="hidden md:flex flex-1 max-w-xl items-center relative"
             >
-              <Search
-                className={`w-4 h-4 absolute left-3.5 pointer-events-none ${
-                  isAzul ? 'text-[#0041A7]' : 'text-[#424654]'
-                }`}
-              />
+              <Search className="w-4 h-4 absolute left-3.5 pointer-events-none text-[#556577]" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar tecnología, hogar, limpieza o productos…"
                 aria-label="Buscar productos en la tienda"
-                className={`w-full h-11 pl-10 pr-24 rounded-full text-sm outline-none transition-all ${
-                  isAzul
-                    ? 'bg-white text-[#191B23] placeholder:text-[#424654] border border-white/85 focus:ring-2 focus:ring-[#41BEFD]/60 shadow-sm'
-                    : 'bg-[#F2F3FE] text-[#191B23] placeholder:text-[#424654] border border-[#C3C6D7] focus:bg-white focus:border-[#0041A7] focus:ring-2 focus:ring-[#0041A7]/15'
-                }`}
+                className="w-full h-10 pl-10 pr-24 rounded-full text-sm outline-none transition-all bg-[#F3ECE1]/85 text-[#233345] placeholder:text-[#556577] border border-[#DFD4C3] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] focus:ring-2 focus:ring-[#D5E2F0]"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch('')}
                   aria-label="Limpiar búsqueda"
-                  className="absolute right-[82px] p-1 text-[#424654] hover:text-[#001848]"
+                  className="absolute right-[82px] p-1 text-[#556577] hover:text-[#233345]"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               )}
               <button
                 type="submit"
-                className="absolute right-1.5 h-8 px-3.5 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                className="absolute right-1.5 h-7 px-3.5 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-semibold transition-colors whitespace-nowrap"
               >
                 Buscar
               </button>
@@ -1629,39 +1605,35 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <div
                 role="group"
                 aria-label="Selector de tema visual"
-                className={`inline-flex items-center p-0.5 rounded-xl border ${
-                  isAzul
-                    ? 'bg-white/12 border-white/25'
-                    : 'bg-[#F2F3FE] border-[#C3C6D7]'
-                }`}
+                className="inline-flex items-center p-0.5 rounded-full border bg-[#F3ECE1] border-[#DFD4C3]"
               >
                 <button
                   type="button"
                   onClick={() => handleThemeSwitch('azul')}
                   aria-pressed={isAzul}
-                  title="Tema 1: Azul Moderno Premium"
-                  className={`min-h-[34px] px-2.5 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                  title="Tema 1: Crema Azul Acogedor"
+                  className={`min-h-[32px] px-2.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
                     isAzul
-                      ? 'bg-white text-[#073568] shadow-sm'
-                      : 'text-[#556E8A] hover:text-[#073568]'
+                      ? 'bg-[#E7EEF6] text-[#233345] border border-[#8AA1B8]/40 shadow-xs'
+                      : 'text-[#556577] hover:text-[#233345]'
                   }`}
                 >
-                  <Moon className="w-3.5 h-3.5 text-[#1266C5] shrink-0" />
-                  <span className="hidden xl:inline">Azul</span>
+                  <Moon className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
+                  <span className="hidden xl:inline">Crema Azul</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleThemeSwitch('gris')}
                   aria-pressed={!isAzul}
-                  title="Tema 2: Gris Claro Premium"
-                  className={`min-h-[34px] px-2.5 rounded-[10px] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+                  title="Tema 2: Beige Minimalista"
+                  className={`min-h-[32px] px-2.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
                     !isAzul
-                      ? 'bg-white text-[#073568] border border-[#DCE5F0] shadow-sm'
-                      : 'text-blue-100 hover:text-white'
+                      ? 'bg-[#FBF8F3] text-[#233345] border border-[#DFD4C3] shadow-xs'
+                      : 'text-[#556577] hover:text-[#233345]'
                   }`}
                 >
-                  <Sun className="w-3.5 h-3.5 text-[#1684E8] shrink-0" />
-                  <span className="hidden xl:inline">Gris Claro</span>
+                  <Sun className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
+                  <span className="hidden xl:inline">Beige</span>
                 </button>
               </div>
 
@@ -1672,11 +1644,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Asesoría rápida por WhatsApp"
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                    isAzul
-                      ? 'bg-[#22A875] hover:bg-[#1C9164] text-white shadow-sm'
-                      : 'bg-[#22A875]/12 hover:bg-[#22A875]/20 border border-[#22A875]/35 text-[#187A55]'
-                  }`}
+                  className="min-h-[38px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors bg-[#2E6F56]/12 hover:bg-[#2E6F56] border border-[#2E6F56]/30 text-[#2E6F56] hover:text-[#FBF8F3]"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" />
                   <span className="hidden sm:inline">WhatsApp</span>
@@ -1689,16 +1657,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   type="button"
                   onClick={onOpenAuth}
                   title={userProfile ? `Cuenta: ${userProfile.nombre}` : 'Acceso de usuario'}
-                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                    isAzul
-                      ? 'bg-white/14 hover:bg-white/22 border border-white/25 text-white'
-                      : 'bg-[#F3F7FC] hover:bg-[#E7F0FA] border border-[#DCE5F0] text-[#073568]'
-                  }`}
+                  className="min-h-[38px] px-3 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors bg-[#F3ECE1] hover:bg-[#E8DEC9] border border-[#DFD4C3] text-[#233345]"
                 >
                   {userProfile ? (
-                    <UserCheck className="w-4 h-4 shrink-0 text-[#22A875]" />
+                    <UserCheck className="w-4 h-4 shrink-0 text-[#2E6F56]" />
                   ) : (
-                    <User className="w-4 h-4 shrink-0" />
+                    <User className="w-4 h-4 shrink-0 text-[#5A738E]" />
                   )}
                   <span className="hidden lg:inline max-w-[100px] truncate">
                     {userProfile ? userProfile.nombre : 'Cuenta'}
@@ -1715,20 +1679,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 }}
                 onMouseEnter={() => trackZoneHover('cart')}
                 aria-label={`Abrir carrito (${cartCount} artículos)`}
-                className={`min-h-[40px] px-3.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98] ${
-                  isAzul
-                    ? 'bg-[#41BEFD] text-[#001848] hover:bg-[#6CD0FF] shadow-sm'
-                    : 'bg-[#0041A7] hover:bg-[#0057D9] text-white shadow-sm'
-                }`}
+                className="min-h-[38px] px-3.5 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all active:scale-[0.98] bg-[#E7EEF6] hover:bg-[#D5E2F0] border border-[#8AA1B8]/40 text-[#233345]"
               >
-                <ShoppingCart className="w-4 h-4 shrink-0" />
-                <span>Carrito ({cartCount})</span>
+                <ShoppingCart className="w-4 h-4 shrink-0 text-[#233345]" />
+                <span className="inline-flex items-center justify-center rounded-full bg-[#233345] px-1.5 min-w-[18px] h-[18px] text-[10px] font-mono font-bold text-[#FBF8F3] tabular-nums">
+                  {cartCount}
+                </span>
                 {cartTotal > 0 && (
-                  <span
-                    className={`hidden sm:inline font-mono tabular-nums text-xs ${
-                      isAzul ? 'text-[#001848]' : 'text-[#D1DBFF]'
-                    }`}
-                  >
+                  <span className="hidden sm:inline font-mono tabular-nums text-xs text-[#233345]">
                     {formatCOP(cartTotal)}
                   </span>
                 )}
@@ -1746,26 +1704,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               }}
               className="relative flex items-center"
             >
-              <Search
-                className={`w-4 h-4 absolute left-3.5 pointer-events-none ${
-                  isAzul ? 'text-[#0041A7]' : 'text-[#424654]'
-                }`}
-              />
+              <Search className="w-4 h-4 absolute left-3.5 pointer-events-none text-[#556577]" />
               <input
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={`Buscar en ${displayStoreName}…`}
                 aria-label="Buscar productos"
-                className={`w-full h-10 pl-10 pr-20 rounded-full text-sm outline-none ${
-                  isAzul
-                    ? 'bg-white text-[#191B23] placeholder:text-[#424654]'
-                    : 'bg-[#F2F3FE] text-[#191B23] placeholder:text-[#424654] border border-[#C3C6D7]'
-                }`}
+                className="w-full h-10 pl-10 pr-20 rounded-full text-sm outline-none bg-[#F3ECE1]/85 text-[#233345] placeholder:text-[#556577] border border-[#DFD4C3] focus:bg-[#FBF8F3]"
               />
               <button
                 type="submit"
-                className="absolute right-1.5 h-7 px-3 rounded-full bg-[#0041A7] text-white text-xs font-semibold"
+                className="absolute right-1.5 h-7 px-3 rounded-full bg-[#233345] text-[#FBF8F3] text-xs font-semibold"
               >
                 Ir
               </button>
@@ -1776,14 +1726,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         {/* Navigation Menu Bar */}
         <nav
           aria-label="Menú principal de la tienda"
-          className={
-            isAzul
-              ? 'bg-white/95 backdrop-blur-md border-b border-[#C3C6D7]'
-              : 'bg-white border-b border-[#C3C6D7]'
-          }
+          className="bg-[#FBF8F3]/95 backdrop-blur-md border-b border-[#DFD4C3]"
         >
           <div className="max-w-[1380px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4 min-h-[46px] overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-semibold">
+            <div className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium">
               {[
                 {id: 'all' as DepartmentFilter, label: 'Inicio'},
                 {id: 'tecnologia' as DepartmentFilter, label: 'Tecnología'},
@@ -1799,8 +1745,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onClick={() => handleSelectDepartment(item.id)}
                     className={`min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 transition-colors ${
                       isActive
-                        ? 'bg-[#0041A7] text-white shadow-xs'
-                        : 'text-[#191B23] hover:text-[#0041A7] hover:bg-[#F2F3FE]'
+                        ? 'bg-[#233345] text-[#FBF8F3] font-semibold shadow-xs'
+                        : 'text-[#556577] hover:text-[#233345] hover:bg-[#F3ECE1]'
                     }`}
                   >
                     {item.label}
@@ -1808,21 +1754,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 );
               })}
 
-              {/* Dynamic Categories Dropdown (Preserves all custom tenant categories) */}
+              {/* Dynamic Categories Dropdown */}
               <div ref={navCatRef} className="relative">
                 <button
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={navCatOpen}
                   onClick={() => setNavCatOpen((prev) => !prev)}
-                  className={`min-h-[36px] px-3 rounded-lg whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors ${
-                    isAzul
-                      ? category !== 'Todas' || navCatOpen
-                        ? 'bg-[#1266C5] text-white shadow-sm'
-                        : 'text-[#073568] hover:bg-[#8DD8FF]/40'
-                      : category !== 'Todas' || navCatOpen
-                      ? 'bg-[#1266C5]/10 text-[#1266C5]'
-                      : 'text-[#073568]/80 hover:text-[#1266C5] hover:bg-[#F3F7FC]'
+                  className={`min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 inline-flex items-center gap-1 transition-colors ${
+                    category !== 'Todas' || navCatOpen
+                      ? 'bg-[#E7EEF6] text-[#233345] font-semibold border border-[#8AA1B8]/45'
+                      : 'text-[#556577] hover:text-[#233345] hover:bg-[#F3ECE1]'
                   }`}
                 >
                   <span>{category === 'Todas' ? 'Categorías' : category}</span>
@@ -1837,9 +1779,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <div
                     role="menu"
                     aria-label="Menú desplegable por categoría"
-                    className={`fixed sm:absolute left-4 sm:left-0 top-[110px] sm:top-full mt-1.5 z-50 min-w-[230px] w-64 max-h-80 overflow-y-auto rounded-2xl border bg-white shadow-xl p-1.5 space-y-0.5 ${
-                      isAzul ? 'border-[#9ED8FB]' : 'border-[#DCE5F0]'
-                    }`}
+                    className="fixed sm:absolute left-4 sm:left-0 top-[110px] sm:top-full mt-1.5 z-50 min-w-[230px] w-64 max-h-80 overflow-y-auto rounded-2xl border border-[#DFD4C3] bg-[#FBF8F3] shadow-xl p-1.5 space-y-0.5"
                   >
                     {categoryOptions.map((opt) => {
                       const selected = opt.name === category;
@@ -1856,23 +1796,21 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           }}
                           className={`w-full min-h-[38px] px-3 py-2 rounded-xl text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors ${
                             selected
-                              ? 'bg-[#1266C5]/10 text-[#1266C5] font-semibold'
-                              : isAzul
-                              ? 'text-[#073568] hover:bg-[#EAF7FF]'
-                              : 'text-[#073568] hover:bg-[#F3F7FC]'
+                              ? 'bg-[#E7EEF6] text-[#233345] font-semibold'
+                              : 'text-[#233345] hover:bg-[#F3ECE1]'
                           }`}
                         >
                           <span className="inline-flex items-center gap-2 min-w-0">
                             <Check
                               className={`w-3.5 h-3.5 shrink-0 ${
-                                selected ? 'opacity-100' : 'opacity-0'
+                                selected ? 'opacity-100 text-[#233345]' : 'opacity-0'
                               }`}
                             />
                             <span className="truncate">
                               {opt.name === 'Todas' ? 'Todas las categorías' : opt.name}
                             </span>
                           </span>
-                          <span className="text-[11px] font-mono tabular-nums text-[#556E8A] shrink-0">
+                          <span className="text-[11px] font-mono tabular-nums text-[#556577] shrink-0">
                             {opt.count}
                           </span>
                         </button>
@@ -1885,7 +1823,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('web-contacto')}
-                className="min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 text-[#191B23] hover:text-[#0041A7] hover:bg-[#F2F3FE] transition-colors"
+                className="min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 text-[#556577] hover:text-[#233345] hover:bg-[#F3ECE1] transition-colors"
               >
                 Contacto
               </button>
@@ -1896,9 +1834,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   setTrackLookupError(null);
                   setTrackOpen(true);
                 }}
-                className="min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 text-[#0041A7] bg-[#F2F3FE] hover:bg-[#E1E6FA] border border-[#C3C6D7] transition-colors"
+                className="min-h-[34px] px-3.5 rounded-full whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 text-[#233345] bg-[#E7EEF6] hover:bg-[#D5E2F0] border border-[#8AA1B8]/40 font-semibold transition-colors"
               >
-                <PackageCheck className="w-3.5 h-3.5 shrink-0" />
+                <PackageCheck className="w-3.5 h-3.5 shrink-0 text-[#5A738E]" />
                 <span>Seguir pedido</span>
                 {trackedOrders.length > 0 && (
                   <span className="font-mono text-[11px] font-bold tabular-nums">
@@ -1909,12 +1847,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
 
             {/* Subtle right indicator */}
-            <div className="hidden lg:flex items-center gap-3 text-xs shrink-0 text-[#424654]">
+            <div className="hidden lg:flex items-center gap-3 text-xs shrink-0 text-[#556577]">
               {!isOnline && (
                 <span className="text-amber-700 font-semibold">Modo offline activo</span>
               )}
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <Truck className="w-3.5 h-3.5 text-[#0041A7]" />
+                <Truck className="w-3.5 h-3.5 text-[#5A738E]" />
                 Envíos a toda Colombia
               </span>
             </div>
@@ -1926,20 +1864,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-12 pb-24 lg:pb-16">
         {/* Promo / Coupon Notification Strip (Only when active in store config) */}
         {(shippingCfg.cuponActivo || (shippingCfg.envioGratisDesde || 0) > 0) && (
-          <div
-            className={`rounded-xl border bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
-              isAzul
-                ? 'border-[#9ED8FB] shadow-[0_8px_22px_-12px_rgba(7,53,104,0.18)]'
-                : 'border-[#DCE5F0] shadow-xs'
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#073568]">
+          <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-xs">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#233345]">
               {shippingCfg.cuponActivo && couponPct > 0 && (
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Tag className="w-3.5 h-3.5 text-[#1266C5] shrink-0" />
+                  <Tag className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
                   <span>
                     Cupón{' '}
-                    <strong className="font-mono text-[#1266C5]">
+                    <strong className="font-mono text-[#233345]">
                       {shippingCfg.cuponCodigo || 'BIENVENIDO10'}
                     </strong>
                     : {couponPct}% en tu {shippingCfg.cuponSoloPrimeraCompra !== false ? '1ª compra web' : 'compra'}
@@ -1949,7 +1881,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               )}
               {(shippingCfg.envioGratisDesde || 0) > 0 && (
                 <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Truck className="w-3.5 h-3.5 text-[#22A875] shrink-0" />
+                  <Truck className="w-3.5 h-3.5 text-[#2E6F56] shrink-0" />
                   <span>
                     Envío gratis{' '}
                     {shippingCfg.envioGratisSoloCiudadBase !== false
@@ -1962,7 +1894,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               {shippingCfg.cuponActivo &&
                 (shippingCfg.envioGratisDesde || 0) > 0 &&
                 !shippingCfg.acumularCuponYEnvioGratis && (
-                  <span className="text-[11px] text-[#556E8A]">
+                  <span className="text-[11px] text-[#556577]">
                     (Un beneficio por compra)
                   </span>
                 )}
@@ -1980,7 +1912,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onNotify(`Código del cupón: ${code}`, 'info');
                   }
                 }}
-                className="min-h-[30px] px-3 rounded-lg border border-[#1266C5]/30 bg-[#1266C5]/8 text-[#1266C5] font-mono text-[11px] font-bold hover:bg-[#1266C5]/15 transition-colors shrink-0"
+                className="min-h-[30px] px-3 rounded-full border border-[#DFD4C3] bg-[#E7EEF6] text-[#233345] font-mono text-[11px] font-bold hover:bg-[#D5E2F0] transition-colors shrink-0"
               >
                 Copiar {shippingCfg.cuponCodigo || 'BIENVENIDO10'}
               </button>
@@ -1988,45 +1920,43 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
         )}
 
-        {/* Hero Section (#001848 Stitch Brand Navy Anchor) */}
+        {/* Hero Section (Minimalist Cozy Cream-Blue & Beige) */}
         <section id="web-inicio" className="scroll-mt-28 space-y-5">
           <div
             style={{background: 'var(--yb-hero-bg)'}}
             onMouseEnter={() => trackZoneHover('hero_cta')}
-            className="border border-[#003584]/60 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch text-white shadow-[0_20px_44px_-20px_rgba(0,24,72,0.52)]"
+            className="border border-[#DFD4C3] rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center text-[#233345] shadow-[0_18px_40px_-24px_rgba(35,51,69,0.22)]"
           >
             {/* Left Commercial Copy */}
-            <div className="lg:col-span-6 p-6 sm:p-9 lg:p-11 flex flex-col justify-center gap-6">
-              <div className="space-y-3.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                  <span className="text-[#41BEFD] inline-flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {activeBanner ? activeBanner.titulo : "Digital Ya'bi · Alegría que se Expande"}
+            <div className="lg:col-span-6 p-6 sm:p-9 lg:p-12 flex flex-col justify-center gap-6">
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[#8AA1B8]/45 bg-[#FBF8F3]/85 px-3.5 py-1.5 text-xs font-medium text-[#5A738E] w-fit">
+                  <Sparkles className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
+                  <span>
+                    {activeBanner ? activeBanner.titulo : `${displayStoreName} en YA'BY STORE · Envío nacional`}
                   </span>
-                  <span className="text-white/30" aria-hidden="true">·</span>
-                  <span className="text-[#D1DBFF]">{displayStoreName}</span>
                 </div>
 
-                <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold text-white tracking-tight leading-[1.1] [text-wrap:balance]">
-                  Todo lo que necesitas, en un solo lugar
+                <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-semibold text-[#233345] tracking-tight leading-[1.12] [text-wrap:balance]">
+                  Tecnología, hogar y esencia minimalista para tu día
                 </h1>
 
-                <p className="text-sm sm:text-base text-[#D1DBFF] leading-relaxed max-w-[54ch]">
+                <p className="text-sm sm:text-base text-[#556577] leading-relaxed max-w-[52ch]">
                   {activeBanner?.subtitulo
                     ? activeBanner.subtitulo
-                    : 'Descubre productos para tu tecnología, tu hogar y tu día a día.'}
+                    : 'Una curaduría acogedora de audio inalámbrico, iluminación inteligente, accesorios para el hogar y esenciales cotidianos con garantía directa.'}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1 text-xs text-[#B2C5FF]">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#556577]">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#41BEFD]" />
+                    <MapPin className="w-3.5 h-3.5 text-[#5A738E]" />
                     {displayAddress}
                   </span>
                   <a
                     href={`tel:${displayPhone.replace(/[^+\d]/g, '')}`}
-                    className="inline-flex items-center gap-1.5 font-mono tabular-nums hover:text-white transition-colors"
+                    className="inline-flex items-center gap-1.5 font-mono tabular-nums hover:text-[#233345] transition-colors"
                   >
-                    <Phone className="w-3.5 h-3.5 text-[#81CFFF]" />
+                    <Phone className="w-3.5 h-3.5 text-[#5A738E]" />
                     {displayPhone}
                   </a>
                 </div>
@@ -2039,9 +1969,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     recordStorefrontUxEvent(empresa.id, 'click', 'hero_cta');
                     scrollToSection('web-catalogo');
                   }}
-                  className="min-h-[46px] px-6 rounded-full bg-[#41BEFD] hover:bg-[#6CD0FF] text-[#001848] text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-[0_12px_26px_-10px_rgba(65,190,253,0.6)] transition-all active:scale-[0.98]"
+                  className="min-h-[46px] px-6 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 shadow-sm transition-all active:scale-[0.98]"
                 >
-                  <span>{activeBanner?.cta || 'Explorar catálogo'}</span>
+                  <span>{activeBanner?.cta || 'Explorar colección'}</span>
                   <ArrowDownRight className="w-4 h-4" />
                 </button>
 
@@ -2050,9 +1980,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     href={generalWaUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[46px] px-4 rounded-full bg-white/10 hover:bg-white/18 border border-white/25 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
+                    className="min-h-[46px] px-5 rounded-full bg-[#FBF8F3]/90 hover:bg-[#E7EEF6] border border-[#8AA1B8]/50 text-[#233345] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
                   >
-                    <MessageCircle className="w-4 h-4 text-[#41BEFD]" />
+                    <MessageCircle className="w-4 h-4 text-[#2E6F56]" />
                     WhatsApp Directo
                   </a>
                 )}
@@ -2060,68 +1990,81 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCopyShareLink()}
-                  className="min-h-[46px] px-4 rounded-full border border-white/25 bg-transparent hover:bg-white/10 text-[#D1DBFF] hover:text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[46px] px-4 rounded-full border border-[#DFD4C3] bg-[#F3ECE1]/80 hover:bg-[#E8DEC9] text-[#233345] text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
-                  <Share2 className="w-3.5 h-3.5 text-[#41BEFD]" />
+                  <Share2 className="w-3.5 h-3.5 text-[#5A738E]" />
                   Compartir tienda
                 </button>
               </div>
+
+              <div className="grid grid-cols-3 gap-4 border-t border-[#DFD4C3] pt-5 max-w-md">
+                <div>
+                  <p className="font-mono text-lg sm:text-xl font-semibold text-[#233345] tabular-nums">
+                    {activeCatalogProducts.length || '+12'}
+                  </p>
+                  <p className="text-[11px] sm:text-xs text-[#556577]">Productos en vivo</p>
+                </div>
+                <div>
+                  <p className="font-mono text-lg sm:text-xl font-semibold text-[#233345]">12 meses</p>
+                  <p className="text-[11px] sm:text-xs text-[#556577]">Garantía directa</p>
+                </div>
+                <div>
+                  <p className="font-mono text-lg sm:text-xl font-semibold text-[#233345]">Hoy</p>
+                  <p className="text-[11px] sm:text-xs text-[#556577]">Despacho {shippingCfg.ciudadBase}</p>
+                </div>
+              </div>
             </div>
 
-            {/* Right Visual Showcase */}
-            <div className="lg:col-span-6 relative flex flex-col justify-between bg-[#00276B]/65 border-t lg:border-t-0 lg:border-l border-white/15 overflow-hidden">
+            {/* Right Cozy Visual Showcase */}
+            <div className="lg:col-span-6 p-5 sm:p-8 lg:p-10 flex flex-col justify-center gap-3">
               {activeBanner && sanitizeImageSrc(activeBanner.img) ? (
-                <div className="flex flex-col w-full h-full justify-between">
-                  <div className="relative w-full aspect-video bg-[#001848] overflow-hidden">
+                <div className="space-y-3">
+                  <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#8AA1B8]/40 bg-[#F3ECE1] shadow-sm">
                     <img
-                      src={sanitizeImageSrc(activeBanner.img) || ''}
+                      src={sanitizeImageSrc(activeBanner.img) || bannerCozyImg}
                       alt={activeBanner.titulo || displayStoreName}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-center"
+                      className="h-full w-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
                     />
                   </div>
-                  <div className="px-5 py-3 border-t border-white/15 bg-[#001848]/90 flex items-center justify-between gap-3">
-                    <div className="min-w-0 flex items-center gap-2 text-xs">
-                      <span className="font-semibold text-[#41BEFD] shrink-0">
-                        Destacado
-                      </span>
-                      <span className="text-white/30" aria-hidden="true">·</span>
-                      <span className="font-semibold text-white truncate">
-                        {activeBanner.titulo}
-                      </span>
-                    </div>
+                  <div className="flex items-center justify-between px-1 text-xs text-[#556577]">
+                    <span className="truncate font-medium">
+                      Destacado · {activeBanner.titulo}
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
                         recordStorefrontUxEvent(empresa.id, 'click', 'hero_cta');
                         scrollToSection('web-catalogo');
                       }}
-                      className="text-xs font-bold text-[#41BEFD] hover:text-white whitespace-nowrap shrink-0"
+                      className="font-semibold text-[#233345] hover:underline whitespace-nowrap shrink-0"
                     >
                       Ver productos →
                     </button>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col w-full h-full justify-between">
-                  <div className="relative w-full aspect-[16/10] bg-[#00205C] overflow-hidden">
+                <div className="space-y-3">
+                  <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl border border-[#8AA1B8]/40 bg-[#F3ECE1] shadow-sm">
                     <img
-                      src={heroCommerceImg}
-                      alt="Colección YA’BI — Tecnología, hogar y estilo de vida"
+                      src={heroCozyImg}
+                      alt="Colección YA’BI — Tecnología, hogar y esencia minimalista"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-center"
+                      className="h-full w-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#001848]/75 via-transparent to-transparent pointer-events-none" />
-                    <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3 text-white">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-[#81CFFF]">
-                          Catálogo sincronizado en tiempo real
-                        </p>
-                        <p className="text-sm sm:text-base font-bold leading-snug">
-                          {activeCatalogProducts.length} productos listos para despacho
-                        </p>
-                      </div>
-                    </div>
+                  </div>
+                  <div className="flex items-center justify-between px-1 text-xs text-[#556577]">
+                    <span>Colección Hogar &amp; Tech · Stock inmediato</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        recordStorefrontUxEvent(empresa.id, 'click', 'hero_cta');
+                        scrollToSection('web-catalogo');
+                      }}
+                      className="font-semibold text-[#233345] hover:underline"
+                    >
+                      Explorar colección →
+                    </button>
                   </div>
                   {featuredProduct && (
                     <button
@@ -2130,10 +2073,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         setModalImgPressed(false);
                         openDetailModal(featuredProduct);
                       }}
-                      className="w-full px-5 py-3 border-t border-white/15 bg-[#001848]/95 hover:bg-[#00276B] flex items-center justify-between gap-3 text-left transition-colors"
+                      className="w-full px-4 py-2.5 rounded-2xl border border-[#DFD4C3] bg-[#FBF8F3]/95 hover:bg-[#F7F3EC] hover:border-[#8AA1B8] flex items-center justify-between gap-3 text-left transition-all shadow-xs"
                     >
                       <div className="min-w-0 flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-lg overflow-hidden border border-white/20 shrink-0 bg-white">
+                        <div className="w-11 h-11 rounded-xl overflow-hidden border border-[#DFD4C3] shrink-0 bg-[#F3ECE1]">
                           <ProductImage
                             src={getProductGallery(featuredProduct)[0]}
                             alt={featuredProduct.nombre}
@@ -2145,19 +2088,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-[11px] font-semibold text-[#41BEFD]">
+                          <p className="text-[11px] font-semibold text-[#5A738E]">
                             Producto recomendado
                           </p>
-                          <p className="text-xs sm:text-sm font-bold text-white truncate">
+                          <p className="text-xs sm:text-sm font-semibold text-[#233345] truncate">
                             {featuredProduct.nombre}
                           </p>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-sm font-bold font-mono tabular-nums text-[#41BEFD]">
+                        <p className="text-sm font-bold font-mono tabular-nums text-[#233345]">
                           {formatCOP(featuredProduct.precio)}
                         </p>
-                        <span className="text-[11px] font-semibold text-[#D1DBFF]">
+                        <span className="text-[11px] font-medium text-[#5A738E]">
                           Ver detalle →
                         </span>
                       </div>
@@ -2169,40 +2112,40 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           </div>
 
           {/* 4-Column Service Trust Strip */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#C3C6D7] rounded-2xl bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#E7E7F2] shadow-xs">
+          <div className="grid grid-cols-2 lg:grid-cols-4 border border-[#DFD4C3] rounded-2xl bg-[#F7F3EC] divide-y lg:divide-y-0 lg:divide-x divide-[#DFD4C3] shadow-xs">
             <div className="p-4 space-y-1">
-              <p className="text-xs text-[#424654] flex items-center gap-1.5">
-                <Truck className="w-3.5 h-3.5 text-[#0041A7] shrink-0" />
+              <p className="text-xs text-[#556577] flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
                 <span>Domicilio en {shippingCfg.ciudadBase}</span>
               </p>
-              <p className="text-sm font-bold font-mono tabular-nums text-[#001848]">
+              <p className="text-sm font-bold font-mono tabular-nums text-[#233345]">
                 {formatCOP(shippingCfg.domicilioLocal)}
               </p>
             </div>
             <div className="p-4 space-y-1">
-              <p className="text-xs text-[#424654] flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#0041A7] shrink-0" />
+              <p className="text-xs text-[#556577] flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
                 <span>Envíos nacionales</span>
               </p>
-              <p className="text-sm font-semibold text-[#001848]">
+              <p className="text-sm font-semibold text-[#233345]">
                 Cálculo automático por ciudad
               </p>
             </div>
             <div className="p-4 space-y-1">
-              <p className="text-xs text-[#424654] flex items-center gap-1.5">
-                <Store className="w-3.5 h-3.5 text-[#137333] shrink-0" />
+              <p className="text-xs text-[#556577] flex items-center gap-1.5">
+                <Store className="w-3.5 h-3.5 text-[#2E6F56] shrink-0" />
                 <span>Recogida en sede física</span>
               </p>
-              <p className="text-sm font-semibold text-[#001848]">
+              <p className="text-sm font-semibold text-[#233345]">
                 Sin costo adicional ($0)
               </p>
             </div>
             <div className="p-4 space-y-1">
-              <p className="text-xs text-[#424654] flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#137333] shrink-0" />
+              <p className="text-xs text-[#556577] flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2E6F56] shrink-0" />
                 <span>Pagos disponibles</span>
               </p>
-              <p className="text-sm font-semibold text-[#001848] truncate">
+              <p className="text-sm font-semibold text-[#233345] truncate">
                 {[
                   'Nequi / Bre-B',
                   'Transferencia',
@@ -2228,40 +2171,48 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 : 'md:grid-cols-3'
             }`}
           >
-            {inventoryHighlightCards.map((card, idx) =>
-              card.variant === 'split' ? (
+            {inventoryHighlightCards.map((card, idx) => {
+              const catImgFallback = /tecnolog|audio|watch|electr/i.test(card.imageCategory || card.title)
+                ? catTecnologiaImg
+                : /hogar|lámpara|lamp|parlante|casa/i.test(card.imageCategory || card.title)
+                ? catHogarImg
+                : /vario|accesor|cargador|organizador|limpieza/i.test(card.imageCategory || card.title)
+                ? catVariosImg
+                : undefined;
+
+              return card.variant === 'split' ? (
                 <button
                   key={card.id}
                   type="button"
                   onClick={card.onClick}
-                  className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group grid grid-cols-5 items-stretch"
+                  className="yabi-store-card rounded-2xl border border-[#DFD4C3] overflow-hidden text-left group grid grid-cols-5 items-stretch"
                 >
                   <div className="col-span-3 p-5 flex flex-col justify-center space-y-1.5 min-w-0">
                     <span
                       className={`inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider ${
-                        idx === 0 ? 'text-[#1266C5]' : 'text-[#22A875]'
+                        idx === 0 ? 'text-[#5A738E]' : 'text-[#2E6F56]'
                       }`}
                     >
                       <Layers className="w-3.5 h-3.5 shrink-0" />
                       <span className="truncate">{card.kicker}</span>
                     </span>
-                    <h2 className="font-display text-base sm:text-lg font-bold text-[#073568] truncate">
+                    <h2 className="font-display text-base sm:text-lg font-semibold text-[#233345] truncate">
                       {card.title}
                     </h2>
-                    <p className="text-xs text-[#556E8A] line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#556577] line-clamp-2 leading-relaxed">
                       {card.description}
                     </p>
                   </div>
-                  <div className="col-span-2 h-full min-h-[124px] overflow-hidden bg-[#F3F7FC] border-l border-[#DCE5F0]/60">
+                  <div className="col-span-2 h-full min-h-[124px] overflow-hidden bg-[#F3ECE1] border-l border-[#DFD4C3]">
                     <ProductImage
-                      src={card.imageSrc}
+                      src={card.imageSrc || catImgFallback}
                       alt={card.imageAlt || card.title}
                       category={card.imageCategory || card.title}
-                      fit="contain"
+                      fit={card.imageSrc ? 'contain' : 'cover'}
                       tone="studio"
                       flush
                       className="w-full h-full"
-                      imgClassName="group-hover:scale-105 transition-transform duration-200"
+                      imgClassName="group-hover:scale-105 transition-transform duration-300"
                     />
                   </div>
                 </button>
@@ -2270,44 +2221,44 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   key={card.id}
                   type="button"
                   onClick={card.onClick}
-                  className="yabi-store-card rounded-2xl border border-[#DCE5F0] overflow-hidden text-left group p-5 flex flex-col justify-between bg-gradient-to-br from-[#073568] to-[#1266C5] text-white"
+                  className="yabi-store-card rounded-2xl border border-[#8AA1B8]/45 overflow-hidden text-left group p-5 flex flex-col justify-between bg-gradient-to-br from-[#E7EEF6] via-[#FBF8F3] to-[#F3ECE1] text-[#233345]"
                 >
                   <div className="space-y-1.5 min-w-0">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#22A875] bg-white/12 px-2 py-0.5 rounded-md">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-[#2E6F56] bg-[#FBF8F3] border border-[#DFD4C3] px-2.5 py-0.5 rounded-full">
                       <Tag className="w-3 h-3 shrink-0" />
                       <span>{card.kicker}</span>
                     </span>
-                    <h2 className="font-display text-base sm:text-lg font-bold text-white truncate">
+                    <h2 className="font-display text-base sm:text-lg font-semibold text-[#233345] truncate">
                       {card.title}
                     </h2>
-                    <p className="text-xs text-blue-100 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-[#556577] line-clamp-2 leading-relaxed">
                       {card.description}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-white inline-flex items-center gap-1 pt-3 group-hover:translate-x-0.5 transition-transform">
-                    {card.ctaLabel || 'Ver selección'} <ArrowDownRight className="w-3.5 h-3.5" />
+                  <span className="text-xs font-semibold text-[#233345] inline-flex items-center gap-1 pt-3 group-hover:translate-x-0.5 transition-transform">
+                    {card.ctaLabel || 'Ver selección'} <ArrowDownRight className="w-3.5 h-3.5 text-[#5A738E]" />
                   </span>
                 </button>
-              )
-            )}
+              );
+            })}
           </section>
         )}
 
         {/* Catalog Section */}
         <section id="web-catalogo" className="scroll-mt-28 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-[#0041A7]">
+              <p className="text-xs font-semibold text-[#5A738E]">
                 {departmentFilter !== 'all'
                   ? departmentLabelMap[departmentFilter]
-                  : 'Catálogo completo'}
+                  : 'Catálogo curado'}
               </p>
-              <h2 className="font-display text-2xl font-bold text-[#001848]">
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#233345]">
                 Productos disponibles
               </h2>
-              <p className="text-xs text-[#424654] mt-0.5">
+              <p className="text-xs sm:text-sm text-[#556577] mt-0.5">
                 {visibleProducts.length} producto{visibleProducts.length === 1 ? '' : 's'} mostrado
-                {visibleProducts.length === 1 ? '' : 's'} · Inventario verificado en tiempo real
+                {visibleProducts.length === 1 ? '' : 's'} · Precios en COP con inventario en tiempo real
               </p>
             </div>
             {(departmentFilter !== 'all' || category !== 'Todas' || onlyWishlist || search.trim()) && (
@@ -2319,14 +2270,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   setOnlyWishlist(false);
                   setSearch('');
                 }}
-                className="self-start sm:self-auto min-h-[36px] px-3.5 rounded-full border border-[#C3C6D7] bg-white hover:border-[#0041A7] text-xs font-semibold text-[#001848] transition-colors"
+                className="self-start sm:self-auto min-h-[36px] px-4 rounded-full border border-[#DFD4C3] bg-[#F3ECE1] hover:bg-[#E8DEC9] text-xs font-semibold text-[#233345] transition-colors"
               >
                 Limpiar filtros
               </button>
             )}
           </div>
 
-          {/* Interactive Category Chips (Stitch-aligned) */}
+          {/* Interactive Category Chips */}
           {categoryOptions.length > 1 && (
             <div
               onMouseEnter={() => trackZoneHover('category_chips')}
@@ -2345,10 +2296,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       setCategory(opt.name);
                       setDepartmentFilter('all');
                     }}
-                    className={`min-h-[36px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap ${
+                    className={`min-h-[36px] px-4 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${
                       isSelected
-                        ? 'bg-[#0041A7] text-white shadow-xs'
-                        : 'bg-white border border-[#C3C6D7] text-[#191B23] hover:border-[#0041A7] hover:text-[#0041A7]'
+                        ? 'bg-[#233345] text-[#FBF8F3] shadow-xs'
+                        : 'bg-[#F3ECE1] border border-[#DFD4C3] text-[#233345] hover:bg-[#E8DEC9]'
                     }`}
                   >
                     {opt.name === 'Todas' ? 'Todos' : opt.name}
@@ -2361,14 +2312,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           {/* Filters */}
           <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
             <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 text-[#424654] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#556577] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onFocus={() => trackZoneHover('search')}
                 placeholder="Filtrar por nombre, categoría o descripción…"
-                className="w-full h-11 pl-10 pr-4 rounded-full border border-[#C3C6D7] bg-white text-sm text-[#191B23] placeholder:text-[#424654] focus:border-[#0041A7] outline-none"
+                className="w-full h-11 pl-10 pr-4 rounded-full border border-[#DFD4C3] bg-[#F3ECE1]/80 text-sm text-[#233345] placeholder:text-[#556577] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
               />
             </div>
 
@@ -2389,8 +2340,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 onClick={() => setOnlyWishlist((v) => !v)}
                 className={`min-h-[42px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 border transition-colors ${
                   onlyWishlist
-                    ? 'bg-rose-500/10 border-rose-500/40 text-rose-600'
-                    : 'bg-white border-[#C3C6D7] text-[#191B23] hover:border-[#0041A7]'
+                    ? 'bg-rose-500/10 border-rose-500/40 text-rose-700'
+                    : 'bg-[#F3ECE1] border-[#DFD4C3] text-[#233345] hover:bg-[#E8DEC9]'
                 }`}
               >
                 <Heart className={`w-3.5 h-3.5 ${onlyWishlist ? 'fill-current' : 'text-rose-500'}`} />
@@ -2401,11 +2352,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
           {/* Product Cards Grid */}
           {visibleProducts.length === 0 ? (
-            <div className="rounded-2xl border border-[#C3C6D7] bg-white p-10 text-center space-y-3">
-              <p className="text-sm font-semibold text-[#001848]">
+            <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-10 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#233345]">
                 No hay productos que coincidan con este filtro en este momento.
               </p>
-              <p className="text-xs text-[#424654] max-w-md mx-auto">
+              <p className="text-xs text-[#556577] max-w-md mx-auto">
                 Explora todas las categorías disponibles en la tienda o consúltanos por WhatsApp para asesorarte.
               </p>
               <button
@@ -2416,7 +2367,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   setDepartmentFilter('all');
                   setOnlyWishlist(false);
                 }}
-                className="min-h-[42px] px-5 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-xs font-bold transition-colors"
+                className="min-h-[42px] px-5 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-semibold transition-colors"
               >
                 Ver todo el catálogo
               </button>
@@ -2446,17 +2397,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onPointerCancel={() => setPressedProductId(null)}
                     onPointerLeave={() => setPressedProductId((cur) => (cur === product.id ? null : cur))}
                     className={`yabi-store-card group/card border rounded-2xl overflow-hidden flex flex-col touch-manipulation ${
-                      isPressed ? '-translate-y-1 border-[#0057D9]' : 'hover:-translate-y-1'
+                      isPressed ? '-translate-y-1 border-[#8AA1B8]' : 'hover:-translate-y-1'
                     }`}
                   >
                     {/* 4:3 Studio Product Image */}
-                    <div
-                      className={`relative aspect-[4/3] overflow-hidden group border-b ${
-                        isAzul
-                          ? 'bg-[#F2F3FE] border-[#E7E7F2]'
-                          : 'bg-[#F2F3FE] border-[#E7E7F2]'
-                      }`}
-                    >
+                    <div className="relative aspect-[4/3] overflow-hidden group border-b border-[#DFD4C3] bg-[#F3ECE1]">
                       <button
                         type="button"
                         onClick={() => {
@@ -2473,7 +2418,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           tone="studio"
                           flush
                           className="w-full h-full"
-                          imgClassName="group-hover/card:scale-[1.03] transition-transform duration-200"
+                          imgClassName="group-hover/card:scale-[1.04] transition-transform duration-300"
                         />
                       </button>
 
@@ -2482,18 +2427,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         type="button"
                         onClick={() => onToggleWishlist(product.id)}
                         aria-label={`Guardar ${product.nombre} en favoritos`}
-                        className="absolute top-2.5 right-2.5 z-20 min-h-[38px] min-w-[38px] rounded-xl bg-white/95 border border-[#DCE5F0] flex items-center justify-center text-[#556E8A] hover:text-rose-500 shadow-xs transition-colors"
+                        className="absolute top-2.5 right-2.5 z-20 min-h-[36px] min-w-[36px] rounded-full bg-[#FBF8F3]/95 border border-[#DFD4C3] flex items-center justify-center text-[#556577] hover:text-rose-500 shadow-xs transition-colors"
                       >
                         <Heart className={`w-4 h-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
                       </button>
 
-                      {/* Real Promo / Featured Indicator (Only if backed by real product fields) */}
+                      {/* Real Promo / Featured Indicator */}
                       {promoPrice ? (
-                        <span className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-lg bg-[#22A875] text-white text-[11px] font-bold shadow-xs">
+                        <span className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-[#2E6F56] text-[#FBF8F3] text-[11px] font-semibold shadow-xs">
                           Oferta
                         </span>
                       ) : product.destacado ? (
-                        <span className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-lg bg-[#1266C5] text-white text-[11px] font-bold shadow-xs">
+                        <span className="absolute top-2.5 left-2.5 z-20 px-2.5 py-1 rounded-full bg-[#233345] text-[#FBF8F3] text-[11px] font-semibold shadow-xs">
                           Destacado
                         </span>
                       ) : null}
@@ -2510,7 +2455,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               }));
                             }}
                             aria-label="Imagen anterior"
-                            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#073568]/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#233345]/80 text-[#FBF8F3] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                           >
                             <ChevronLeft className="w-4 h-4" />
                           </button>
@@ -2524,7 +2469,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               }));
                             }}
                             aria-label="Siguiente imagen"
-                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#073568]/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#233345]/80 text-[#FBF8F3] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                           >
                             <ChevronRight className="w-4 h-4" />
                           </button>
@@ -2533,7 +2478,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               <span
                                 key={idx}
                                 className={`h-1.5 rounded-full transition-all ${
-                                  idx === activeIdx ? 'w-4 bg-[#1266C5]' : 'w-1.5 bg-[#073568]/25'
+                                  idx === activeIdx ? 'w-4 bg-[#233345]' : 'w-1.5 bg-[#233345]/25'
                                 }`}
                               />
                             ))}
@@ -2546,12 +2491,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-semibold text-[#0041A7] truncate">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E7EEF6] text-[#233345] font-semibold truncate">
                             {product.cat || 'General'}
                           </span>
                           <span
                             className={`font-semibold shrink-0 ${
-                              inStock ? 'text-[#137333]' : 'text-[#BA1A1A]'
+                              inStock ? 'text-[#2E6F56]' : 'text-[#BA1A1A]'
                             }`}
                           >
                             {inStock ? `Disponible (${product.stock})` : 'Agotado'}
@@ -2566,15 +2511,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           }}
                           className="text-left block w-full"
                         >
-                          <h3 className="text-sm font-bold text-[#191B23] hover:text-[#0041A7] transition-colors line-clamp-2 leading-snug">
+                          <h3 className="font-display text-[15px] font-semibold text-[#233345] hover:text-[#5A738E] transition-colors line-clamp-2 leading-snug">
                             {product.nombre}
                           </h3>
                         </button>
 
                         {prodRating && (
-                          <p className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#424654]">
+                          <p className="inline-flex items-center gap-1 text-xs font-mono tabular-nums text-[#556577]">
                             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                            <span className="font-semibold text-[#191B23]">
+                            <span className="font-semibold text-[#233345]">
                               {prodRating.avg.toFixed(1)}
                             </span>
                             <span>({prodRating.count})</span>
@@ -2582,14 +2527,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         )}
                       </div>
 
-                      <div className="space-y-2.5 pt-2 border-t border-[#E7E7F2]">
+                      <div className="space-y-2.5 pt-2.5 border-t border-[#DFD4C3]">
                         <div className="flex items-baseline justify-between gap-2">
                           <div className="flex items-baseline gap-2 min-w-0">
-                            <span className="text-lg font-bold font-mono tabular-nums text-[#0041A7]">
+                            <span className="text-lg font-bold font-mono tabular-nums text-[#233345]">
                               {formatCOP(displayPrice)}
                             </span>
                             {promoPrice && (
-                              <span className="text-xs font-mono tabular-nums text-[#424654] line-through">
+                              <span className="text-xs font-mono tabular-nums text-[#556577] line-through">
                                 {formatCOP(product.precio)}
                               </span>
                             )}
@@ -2600,23 +2545,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               setModalImgPressed(false);
                               openDetailModal(product);
                             }}
-                            className="text-xs font-semibold text-[#0041A7] hover:text-[#0057D9] hover:underline whitespace-nowrap shrink-0"
+                            className="text-xs font-semibold text-[#5A738E] hover:text-[#233345] hover:underline whitespace-nowrap shrink-0"
                           >
                             Ver detalle
                           </button>
                         </div>
 
                         {cartQty > 0 ? (
-                          <div className="w-full min-h-[42px] px-2 rounded-xl border border-[#0041A7]/35 bg-[#F2F3FE] flex items-center justify-between gap-2">
+                          <div className="w-full min-h-[42px] px-2 rounded-full border border-[#8AA1B8]/60 bg-[#E7EEF6]/60 flex items-center justify-between gap-2">
                             <button
                               type="button"
                               onClick={() => changeQty(product.id, -1)}
                               aria-label="Quitar una unidad"
-                              className="w-8 h-8 rounded-lg bg-white border border-[#C3C6D7] flex items-center justify-center text-[#001848] hover:border-[#0041A7]"
+                              className="w-8 h-8 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] flex items-center justify-center text-[#233345] hover:border-[#8AA1B8]"
                             >
                               <Minus className="w-3.5 h-3.5" />
                             </button>
-                            <span className="text-xs font-bold text-[#001848] font-mono tabular-nums">
+                            <span className="text-xs font-bold text-[#233345] font-mono tabular-nums">
                               {cartQty} en carrito
                             </span>
                             <button
@@ -2624,7 +2569,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               onClick={() => addToCart(product)}
                               disabled={cartQty >= product.stock}
                               aria-label="Agregar otra unidad"
-                              className="w-8 h-8 rounded-lg bg-[#0041A7] hover:bg-[#0057D9] text-white flex items-center justify-center disabled:opacity-40"
+                              className="w-8 h-8 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] flex items-center justify-center disabled:opacity-40"
                             >
                               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                             </button>
@@ -2634,7 +2579,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             type="button"
                             onClick={() => addToCart(product)}
                             disabled={!inStock}
-                            className="w-full min-h-[42px] px-3 rounded-xl bg-[#0041A7] hover:bg-[#0057D9] disabled:bg-[#E7E7F2] disabled:text-[#424654] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98]"
+                            className="w-full min-h-[42px] px-3 rounded-full bg-[#233345] hover:bg-[#5A738E] disabled:bg-[#E8DEC9] disabled:text-[#556577] text-[#FBF8F3] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-[0.98]"
                           >
                             <ShoppingCart className="w-4 h-4 shrink-0" />
                             <span>{inStock ? 'Agregar al carrito' : 'Sin stock'}</span>
@@ -2652,21 +2597,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         {/* Customer Reviews Section */}
         <section
           id="web-resenas"
-          className={`scroll-mt-28 pt-8 border-t space-y-6 ${
-            isAzul ? 'border-[#8DD8FF]/70' : 'border-[#DCE5F0]'
-          }`}
+          className="scroll-mt-28 pt-8 border-t border-[#DFD4C3] space-y-6"
         >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-[#1266C5]">
+              <p className="text-xs font-semibold text-[#5A738E]">
                 Opiniones verificadas
               </p>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#073568] [text-wrap:balance]">
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-[#233345] [text-wrap:balance]">
                 Lo que opinan nuestros clientes
               </h2>
             </div>
             {storeRatingSummary.count > 0 && (
-              <div className="flex items-center gap-2 text-sm font-mono tabular-nums text-[#073568]">
+              <div className="flex items-center gap-2 text-sm font-mono tabular-nums text-[#233345]">
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((s) => (
                     <Star
@@ -2674,13 +2617,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       className={`w-4 h-4 ${
                         s <= Math.round(storeRatingSummary.avg)
                           ? 'fill-amber-400 text-amber-400'
-                          : 'text-[#DCE5F0]'
+                          : 'text-[#DFD4C3]'
                       }`}
                     />
                   ))}
                 </div>
                 <span className="font-bold">{storeRatingSummary.avg.toFixed(1)}</span>
-                <span className="text-xs text-[#556E8A]">
+                <span className="text-xs text-[#556577]">
                   · {storeRatingSummary.count} reseña{storeRatingSummary.count === 1 ? '' : 's'}
                 </span>
               </div>
@@ -2690,11 +2633,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-7 space-y-3">
               {approvedReviews.length === 0 ? (
-                <div className="rounded-2xl border border-[#DCE5F0] bg-white p-6 space-y-1.5">
-                  <p className="text-sm font-bold text-[#073568]">
+                <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-6 space-y-1.5">
+                  <p className="text-sm font-bold text-[#233345]">
                     Aún no hay reseñas publicadas
                   </p>
-                  <p className="text-xs text-[#556E8A] max-w-[55ch]">
+                  <p className="text-xs text-[#556577] max-w-[55ch]">
                     Sé el primero en compartir tu experiencia con {displayStoreName}. Las opiniones se publican tras una breve verificación.
                   </p>
                 </div>
@@ -2703,7 +2646,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {approvedReviews.slice(0, 8).map((rev) => (
                     <article
                       key={rev.id}
-                      className="rounded-2xl border border-[#DCE5F0] bg-white p-4 flex flex-col justify-between gap-3 shadow-xs"
+                      className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-4 flex flex-col justify-between gap-3 shadow-xs"
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -2714,31 +2657,31 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                 className={`w-3.5 h-3.5 ${
                                   star <= rev.calificacion
                                     ? 'fill-amber-400 text-amber-400'
-                                    : 'text-[#DCE5F0]'
+                                    : 'text-[#DFD4C3]'
                                 }`}
                               />
                             ))}
                           </div>
-                          <span className="text-[11px] font-mono tabular-nums text-[#556E8A]">
+                          <span className="text-[11px] font-mono tabular-nums text-[#556577]">
                             {rev.fecha}
                           </span>
                         </div>
-                        <p className="text-sm text-[#1E3A5F] leading-relaxed">
+                        <p className="text-sm text-[#233345] leading-relaxed">
                           {rev.comentario}
                         </p>
                       </div>
-                      <div className="space-y-1.5 pt-2 border-t border-[#DCE5F0]/70">
-                        <p className="text-xs font-bold text-[#073568]">
+                      <div className="space-y-1.5 pt-2 border-t border-[#DFD4C3]/80">
+                        <p className="text-xs font-bold text-[#233345]">
                           {rev.clienteNombre}
                         </p>
                         {rev.productoNombre && (
-                          <p className="text-[11px] text-[#1266C5] truncate">
+                          <p className="text-[11px] text-[#5A738E] truncate">
                             Producto: {rev.productoNombre}
                           </p>
                         )}
                         {rev.respuestaAdmin && (
-                          <p className="text-[11px] text-[#556E8A] leading-snug pt-1">
-                            <span className="font-semibold text-[#073568]">
+                          <p className="text-[11px] text-[#556577] leading-snug pt-1">
+                            <span className="font-semibold text-[#233345]">
                               {displayStoreName}:{' '}
                             </span>
                             {rev.respuestaAdmin}
@@ -2753,25 +2696,25 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
             <form
               onSubmit={handlePublicReviewSubmit}
-              className="lg:col-span-5 rounded-2xl border border-[#DCE5F0] bg-white p-5 space-y-3.5 shadow-xs"
+              className="lg:col-span-5 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-5 space-y-3.5 shadow-xs"
             >
               <div>
-                <h3 className="text-base font-bold text-[#073568]">
+                <h3 className="font-display text-base font-bold text-[#233345]">
                   Dejar mi reseña
                 </h3>
-                <p className="text-xs text-[#556E8A] mt-0.5">
+                <p className="text-xs text-[#556577] mt-0.5">
                   Tu opinión ayuda a otros compradores. Se revisa antes de publicarse.
                 </p>
               </div>
 
               {reviewSentNotice && (
-                <div className="rounded-xl border border-[#22A875]/35 bg-[#22A875]/10 px-3.5 py-2.5 text-xs font-medium text-[#177853]">
+                <div className="rounded-xl border border-[#2E6F56]/35 bg-[#2E6F56]/10 px-3.5 py-2.5 text-xs font-medium text-[#2E6F56]">
                   ¡Gracias! Recibimos tu reseña y será publicada en cuanto el equipo la apruebe.
                 </div>
               )}
 
               <div className="space-y-1">
-                <span className="text-xs font-semibold text-[#073568]">
+                <span className="text-xs font-semibold text-[#233345]">
                   Calificación
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -2781,25 +2724,25 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       type="button"
                       onClick={() => setReviewRating(starVal)}
                       aria-label={`${starVal} estrella${starVal === 1 ? '' : 's'}`}
-                      className="w-10 h-10 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] flex items-center justify-center hover:border-amber-400 transition-colors"
+                      className="w-10 h-10 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center hover:border-amber-400 transition-colors"
                     >
                       <Star
                         className={`w-5 h-5 ${
                           starVal <= reviewRating
                             ? 'fill-amber-400 text-amber-400'
-                            : 'text-[#DCE5F0]'
+                            : 'text-[#DFD4C3]'
                         }`}
                       />
                     </button>
                   ))}
-                  <span className="ml-2 text-xs font-mono tabular-nums font-bold text-[#073568]">
+                  <span className="ml-2 text-xs font-mono tabular-nums font-bold text-[#233345]">
                     {reviewRating} / 5
                   </span>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#073568]">
+                <label className="text-xs font-semibold text-[#233345]">
                   Tu nombre
                 </label>
                 <input
@@ -2811,18 +2754,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     setReviewName(e.target.value);
                   }}
                   placeholder="Ej: Laura Martínez"
-                  className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] focus:bg-white focus:border-[#1266C5] outline-none"
+                  className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:border-[#8AA1B8] outline-none"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#073568]">
+                <label className="text-xs font-semibold text-[#233345]">
                   ¿Sobre qué opinas? (opcional)
                 </label>
                 <select
                   value={reviewProductId}
                   onChange={(e) => setReviewProductId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] focus:bg-white focus:border-[#1266C5] outline-none"
+                  className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:border-[#8AA1B8] outline-none"
                 >
                   <option value="">Experiencia general con {displayStoreName}</option>
                   {activeCatalogProducts.map((p) => (
@@ -2834,7 +2777,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-[#073568]">
+                <label className="text-xs font-semibold text-[#233345]">
                   Tu comentario
                 </label>
                 <textarea
@@ -2846,16 +2789,16 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     setReviewComment(e.target.value);
                   }}
                   placeholder="Cuéntanos cómo fue la calidad, atención o envío…"
-                  className="w-full px-3 py-2 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] focus:bg-white focus:border-[#1266C5] outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:border-[#8AA1B8] outline-none"
                 />
               </div>
 
-              <p className="text-[11px] text-[#424654] leading-snug">
+              <p className="text-[11px] text-[#556577] leading-snug">
                 Al enviar tu reseña autorizas su publicación y el tratamiento de tu nombre conforme a nuestra{' '}
                 <button
                   type="button"
                   onClick={() => setPolicyModal('privacidad')}
-                  className="font-semibold text-[#0041A7] hover:underline"
+                  className="font-semibold text-[#233345] hover:underline"
                 >
                   Política de Tratamiento de Datos
                 </button>
@@ -2865,7 +2808,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button
                 type="submit"
                 disabled={submittingReview || !onSubmitReview}
-                className="w-full min-h-[42px] rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-sm font-bold disabled:opacity-50 transition-colors"
+                className="w-full min-h-[42px] rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold disabled:opacity-50 transition-colors"
               >
                 {submittingReview ? 'Enviando reseña…' : 'Enviar reseña'}
               </button>
@@ -2874,48 +2817,40 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </section>
 
         {/* Nosotros & Envíos y Garantías */}
-        <section
-          className={`pt-8 border-t grid grid-cols-1 lg:grid-cols-2 gap-8 ${
-            isAzul ? 'border-[#8DD8FF]/70' : 'border-[#DCE5F0]'
-          }`}
-        >
+        <section className="pt-8 border-t border-[#DFD4C3] grid grid-cols-1 lg:grid-cols-2 gap-8">
           <div
             id="web-nosotros"
-            className={`scroll-mt-28 rounded-2xl border bg-white p-6 space-y-4 ${
-              isAzul
-                ? 'border-[#B5E1FA] shadow-[0_10px_28px_-14px_rgba(7,53,104,0.16)]'
-                : 'border-[#DCE5F0]'
-            }`}
+            className="scroll-mt-28 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-6 space-y-4 shadow-xs"
           >
-            <p className="text-xs font-semibold text-[#1266C5]">Sobre nosotros</p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#073568] [text-wrap:balance]">
+            <p className="text-xs font-semibold text-[#5A738E]">Sobre nosotros</p>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#233345] [text-wrap:balance]">
               Compra directa con respaldo {displayStoreName}
             </h2>
-            <p className="text-sm text-[#1E3A5F] leading-relaxed">
+            <p className="text-sm text-[#556577] leading-relaxed">
               Somos un comercio formal ubicado en {empresa.ciudad || 'Cali, Colombia'} con atención presencial y despacho en línea. Cada artículo publicado refleja nuestro inventario real para que compres con tranquilidad y respaldo directo.
             </p>
-            <div className="grid grid-cols-2 gap-4 pt-3 border-t border-[#DCE5F0] text-xs">
+            <div className="grid grid-cols-2 gap-4 pt-3 border-t border-[#DFD4C3] text-xs">
               <div>
-                <p className="text-[#556E8A]">Sede física</p>
-                <p className="font-semibold text-[#073568] mt-0.5">{displayAddress}</p>
+                <p className="text-[#556577]">Sede física</p>
+                <p className="font-semibold text-[#233345] mt-0.5">{displayAddress}</p>
               </div>
               <div>
-                <p className="text-[#556E8A]">Catálogo activo</p>
-                <p className="font-semibold font-mono tabular-nums text-[#073568] mt-0.5">
+                <p className="text-[#556577]">Catálogo activo</p>
+                <p className="font-semibold font-mono tabular-nums text-[#233345] mt-0.5">
                   {activeCatalogProducts.length} referencias · {Math.max(0, categoryOptions.length - 1)} categorías
                 </p>
               </div>
               {empresa.nit && (
                 <div>
-                  <p className="text-[#556E8A]">Identificación comercial</p>
-                  <p className="font-semibold font-mono tabular-nums text-[#073568] mt-0.5">
+                  <p className="text-[#556577]">Identificación comercial</p>
+                  <p className="font-semibold font-mono tabular-nums text-[#233345] mt-0.5">
                     NIT {empresa.nit}
                   </p>
                 </div>
               )}
               <div>
-                <p className="text-[#556E8A]">Soporte al cliente</p>
-                <p className="font-semibold text-[#073568] mt-0.5">
+                <p className="text-[#556577]">Soporte al cliente</p>
+                <p className="font-semibold text-[#233345] mt-0.5">
                   WhatsApp y atención web directa
                 </p>
               </div>
@@ -2924,25 +2859,25 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
           <div
             id="web-envios"
-            className={`scroll-mt-28 rounded-2xl border bg-white p-6 space-y-4 ${
+            className={`scroll-mt-28 rounded-2xl border p-6 space-y-4 shadow-xs ${
               isAzul
-                ? 'border-[#B5E1FA] shadow-[0_10px_28px_-14px_rgba(7,53,104,0.16)]'
-                : 'border-[#DCE5F0]'
+                ? 'border-[#D5E2F0] bg-[#E7EEF6]/55'
+                : 'border-[#DFD4C3] bg-[#F7F3EC]'
             }`}
           >
-            <p className="text-xs font-semibold text-[#1266C5]">Envíos y garantías</p>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#073568] [text-wrap:balance]">
+            <p className="text-xs font-semibold text-[#5A738E]">Envíos y garantías</p>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#233345] [text-wrap:balance]">
               Tarifas claras y devoluciones transparentes
             </h2>
-            <div className="divide-y divide-[#DCE5F0] border-y border-[#DCE5F0] text-sm">
+            <div className="divide-y divide-[#DFD4C3] border-y border-[#DFD4C3] text-sm">
               <div className="py-3 flex items-start gap-3">
-                <Truck className="w-4 h-4 text-[#1266C5] mt-0.5 shrink-0" />
+                <Truck className="w-4 h-4 text-[#5A738E] mt-0.5 shrink-0" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-[#073568]">
+                  <p className="font-semibold text-[#233345]">
                     Domicilio local en {shippingCfg.ciudadBase}:{' '}
                     <span className="font-mono tabular-nums">{formatCOP(shippingCfg.domicilioLocal)}</span>
                   </p>
-                  <p className="text-xs text-[#556E8A]">
+                  <p className="text-xs text-[#556577]">
                     Recogida en tienda física sin costo ($0) y despacho nacional calculado en el carrito según ciudad y distancia.
                     {(shippingCfg.envioGratisDesde || 0) > 0
                       ? ` Envío gratis ${
@@ -2955,19 +2890,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
               </div>
               <div className="py-3 flex items-start gap-3">
-                <RotateCcw className="w-4 h-4 text-[#1266C5] mt-0.5 shrink-0" />
+                <RotateCcw className="w-4 h-4 text-[#5A738E] mt-0.5 shrink-0" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-[#073568]">Cambios y devoluciones</p>
-                  <p className="text-xs text-[#556E8A]">
+                  <p className="font-semibold text-[#233345]">Cambios y devoluciones</p>
+                  <p className="text-xs text-[#556577]">
                     Si el producto presenta novedad de calidad o error en el pedido, gestionamos tu cambio o devolución con trazabilidad desde tu comprobante.
                   </p>
                 </div>
               </div>
               <div className="py-3 flex items-start gap-3">
-                <ShieldCheck className="w-4 h-4 text-[#22A875] mt-0.5 shrink-0" />
+                <ShieldCheck className="w-4 h-4 text-[#2E6F56] mt-0.5 shrink-0" />
                 <div className="space-y-0.5">
-                  <p className="font-semibold text-[#073568]">Confirmación de pago segura</p>
-                  <p className="text-xs text-[#556E8A]">
+                  <p className="font-semibold text-[#233345]">Confirmación de pago segura</p>
+                  <p className="text-xs text-[#556577]">
                     Pagos verificados con Wompi, transferencia bancaria o Nequi / Bre-B enviando tu ticket de pago por WhatsApp para despachar tu envío.
                   </p>
                 </div>
@@ -2977,15 +2912,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         </section>
       </div>
 
-      {/* Professional YA'BI Footer */}
+      {/* Minimalist Cozy Beige Footer */}
       <footer
         id="web-contacto"
-        style={{background: 'var(--yb-footer-bg)'}}
-        className={`scroll-mt-24 border-t ${
-          isAzul
-            ? 'border-[#073568] text-white'
-            : 'border-[#DCE5F0] text-[#073568]'
-        }`}
+        style={{ background: 'var(--yb-footer-bg)' }}
+        className="scroll-mt-24 border-t border-[#DFD4C3] bg-[#F3ECE1] text-[#233345]"
       >
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 py-10 space-y-8 pb-24 lg:pb-10">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -3000,23 +2931,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   />
                 )}
                 <div className="min-w-0">
-                  <h3 className={`font-display text-lg font-bold ${isAzul ? 'text-white' : 'text-[#073568]'}`}>
-                    {displayStoreName} – Alegría que se Expande
+                  <h3 className="font-display text-lg font-bold text-[#233345]">
+                    {displayStoreName} · Alegría que se Expande
                   </h3>
                 </div>
               </div>
-              <div className={`space-y-1.5 text-xs ${isAzul ? 'text-blue-100/90' : 'text-[#556E8A]'}`}>
+              <div className="space-y-1.5 text-xs text-[#556577]">
                 <p className="flex items-start gap-2">
-                  <MapPin className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${isAzul ? 'text-[#22A875]' : 'text-[#1266C5]'}`} />
+                  <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#5A738E]" />
                   <span>{displayAddress}</span>
                 </p>
                 <p className="flex items-center gap-2 font-mono tabular-nums">
-                  <Phone className={`w-3.5 h-3.5 shrink-0 text-[#22A875]`} />
+                  <Phone className="w-3.5 h-3.5 shrink-0 text-[#2E6F56]" />
                   <span>WhatsApp: {displayPhone}</span>
                 </p>
                 <p className="flex items-center gap-2">
-                  <Mail className={`w-3.5 h-3.5 shrink-0 ${isAzul ? 'text-blue-200' : 'text-[#1266C5]'}`} />
-                  <a href={`mailto:${displayEmail}`} className="hover:underline">
+                  <Mail className="w-3.5 h-3.5 shrink-0 text-[#5A738E]" />
+                  <a href={`mailto:${displayEmail}`} className="hover:underline text-[#233345]">
                     Correo: {displayEmail}
                   </a>
                 </p>
@@ -3025,26 +2956,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
             {/* Departments & Navigation */}
             <div className="space-y-3">
-              <p className={`text-xs font-bold uppercase tracking-wider ${isAzul ? 'text-blue-200' : 'text-[#073568]'}`}>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#233345]">
                 Tienda y categorías
               </p>
-              <div className={`grid grid-cols-2 gap-x-4 gap-y-2 text-xs ${isAzul ? 'text-blue-100' : 'text-[#556E8A]'}`}>
-                <button type="button" onClick={() => handleSelectDepartment('all')} className="text-left hover:underline">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs text-[#556577]">
+                <button type="button" onClick={() => handleSelectDepartment('all')} className="text-left hover:text-[#233345] hover:underline">
                   Inicio
                 </button>
-                <button type="button" onClick={() => handleSelectDepartment('tecnologia')} className="text-left hover:underline">
+                <button type="button" onClick={() => handleSelectDepartment('tecnologia')} className="text-left hover:text-[#233345] hover:underline">
                   Tecnología
                 </button>
-                <button type="button" onClick={() => handleSelectDepartment('hogar')} className="text-left hover:underline">
+                <button type="button" onClick={() => handleSelectDepartment('hogar')} className="text-left hover:text-[#233345] hover:underline">
                   Hogar
                 </button>
-                <button type="button" onClick={() => handleSelectDepartment('limpieza')} className="text-left hover:underline">
+                <button type="button" onClick={() => handleSelectDepartment('limpieza')} className="text-left hover:text-[#233345] hover:underline">
                   Limpieza
                 </button>
-                <button type="button" onClick={() => handleSelectDepartment('ofertas')} className="text-left hover:underline">
+                <button type="button" onClick={() => handleSelectDepartment('ofertas')} className="text-left hover:text-[#233345] hover:underline">
                   Ofertas
                 </button>
-                <button type="button" onClick={() => setCartOpen(true)} className="text-left font-semibold hover:underline">
+                <button type="button" onClick={() => setCartOpen(true)} className="text-left font-semibold text-[#233345] hover:underline">
                   Carrito ({cartCount})
                 </button>
                 <button
@@ -3053,7 +2984,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     setTrackLookupError(null);
                     setTrackOpen(true);
                   }}
-                  className="text-left font-semibold hover:underline col-span-2"
+                  className="text-left font-semibold text-[#233345] hover:underline col-span-2"
                 >
                   Seguir pedido
                 </button>
@@ -3062,26 +2993,26 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
             {/* Policies & Support */}
             <div className="space-y-3">
-              <p className={`text-xs font-bold uppercase tracking-wider ${isAzul ? 'text-blue-200' : 'text-[#073568]'}`}>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#233345]">
                 Políticas e información
               </p>
-              <div className={`flex flex-col items-start gap-2 text-xs ${isAzul ? 'text-blue-100' : 'text-[#556E8A]'}`}>
-                <button type="button" onClick={() => setPolicyModal('privacidad')} className="hover:underline">
+              <div className="flex flex-col items-start gap-2 text-xs text-[#556577]">
+                <button type="button" onClick={() => setPolicyModal('privacidad')} className="hover:text-[#233345] hover:underline">
                   Tratamiento de datos y privacidad
                 </button>
-                <button type="button" onClick={() => setPolicyModal('terminos')} className="hover:underline">
+                <button type="button" onClick={() => setPolicyModal('terminos')} className="hover:text-[#233345] hover:underline">
                   Términos y condiciones
                 </button>
-                <button type="button" onClick={() => setPolicyModal('envios')} className="hover:underline">
+                <button type="button" onClick={() => setPolicyModal('envios')} className="hover:text-[#233345] hover:underline">
                   Envíos y devoluciones
                 </button>
                 {onSendCustomerSupport && (
                   <button
                     type="button"
                     onClick={() => setSupportOpen(true)}
-                    className="inline-flex items-center gap-1.5 font-semibold hover:underline"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#233345] hover:underline"
                   >
-                    <Headphones className="w-3.5 h-3.5 text-[#22A875]" />
+                    <Headphones className="w-3.5 h-3.5 text-[#2E6F56]" />
                     Soporte y Atención al Cliente
                   </button>
                 )}
@@ -3090,7 +3021,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
             {/* Channels & Social */}
             <div className="space-y-3">
-              <p className={`text-xs font-bold uppercase tracking-wider ${isAzul ? 'text-blue-200' : 'text-[#073568]'}`}>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#233345]">
                 Canales y redes
               </p>
               <div className="flex flex-wrap items-center gap-2">
@@ -3099,7 +3030,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     href={generalWaUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[38px] px-3.5 rounded-xl bg-[#22A875] hover:bg-[#1C9164] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[38px] px-4 rounded-full bg-[#2E6F56] hover:bg-[#245844] text-[#FBF8F3] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     WhatsApp
@@ -3110,11 +3041,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     href={instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                      isAzul
-                        ? 'border-white/25 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-[#DCE5F0] bg-[#F3F7FC] text-[#073568] hover:border-[#1266C5]'
-                    }`}
+                    className="min-h-[38px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] hover:border-[#8AA1B8] transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Instagram
@@ -3125,11 +3052,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     href={facebookUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                      isAzul
-                        ? 'border-white/25 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-[#DCE5F0] bg-[#F3F7FC] text-[#073568] hover:border-[#1266C5]'
-                    }`}
+                    className="min-h-[38px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] hover:border-[#8AA1B8] transition-colors"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Facebook
@@ -3139,11 +3062,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onInstallPWA()}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors ${
-                      isAzul
-                        ? 'border-white/25 bg-white/10 text-white hover:bg-white/20'
-                        : 'border-[#DCE5F0] bg-[#F3F7FC] text-[#073568] hover:border-[#1266C5]'
-                    }`}
+                    className="min-h-[38px] px-3.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] hover:border-[#8AA1B8] transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Instalar App
@@ -3153,11 +3072,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </div>
           </div>
 
-          <div
-            className={`pt-5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-              isAzul ? 'border-white/15 text-blue-200' : 'border-[#DCE5F0] text-[#556E8A]'
-            }`}
-          >
+          <div className="pt-5 border-t border-[#DFD4C3] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#556577]">
             <span>
               © {new Date().getFullYear()} {displayStoreName} – Alegría que se Expande. Todos los derechos reservados.
             </span>
@@ -3166,15 +3081,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <img
                   src="/assets/aistudio/image_090fd411.png"
                   alt="YA'BI Store"
-                  className="h-7 w-auto rounded-md bg-white px-1.5 py-0.5 object-contain border border-white/50 brightness-[1.03] contrast-[1.02]"
+                  className="h-7 w-auto rounded-md bg-[#FBF8F3] px-1.5 py-0.5 object-contain border border-[#DFD4C3]"
                 />
-                <span className="font-semibold">Software POS YA’BI STORE</span>
+                <span className="font-semibold text-[#233345]">Software POS YA’BI STORE</span>
               </div>
               {onOpenSubscribe && (
                 <button
                   type="button"
                   onClick={onOpenSubscribe}
-                  className="hover:underline font-medium"
+                  className="hover:text-[#233345] hover:underline font-medium"
                 >
                   ¿Tienes un negocio? Crear tienda / Suscripción
                 </button>
@@ -3182,7 +3097,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => handleCopyShareLink()}
-                className="hover:underline font-semibold"
+                className="hover:text-[#233345] hover:underline font-semibold text-[#233345]"
               >
                 Compartir enlace de la tienda
               </button>
@@ -3205,15 +3120,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         return (
           <div
             onClick={() => setDetailProduct(null)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#073568]/55 backdrop-blur-sm p-0 sm:p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#233345]/50 backdrop-blur-sm p-0 sm:p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-3xl max-h-[92vh] overflow-y-auto bg-white border border-[#DCE5F0] rounded-t-3xl sm:rounded-2xl shadow-2xl"
+              className="w-full sm:max-w-3xl max-h-[92vh] overflow-y-auto bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-3xl shadow-2xl"
             >
               <div className="grid grid-cols-1 md:grid-cols-12">
                 {/* Left Gallery */}
-                <div className="md:col-span-6 bg-[#F7FAFE] border-b md:border-b-0 md:border-r border-[#DCE5F0] flex flex-col justify-between">
+                <div className="md:col-span-6 bg-[#F3ECE1] border-b md:border-b-0 md:border-r border-[#DFD4C3] flex flex-col justify-between">
                   <div
                     onPointerDown={() => setModalImgPressed(true)}
                     onPointerUp={() => setModalImgPressed(false)}
@@ -3239,7 +3154,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       type="button"
                       onClick={() => setDetailProduct(null)}
                       aria-label="Cerrar detalle"
-                      className="md:hidden absolute top-3 right-3 z-20 min-h-[42px] min-w-[42px] rounded-xl bg-white/95 border border-[#DCE5F0] shadow-md flex items-center justify-center text-[#073568]"
+                      className="md:hidden absolute top-3 right-3 z-20 min-h-[42px] min-w-[42px] rounded-full bg-[#FBF8F3]/95 border border-[#DFD4C3] shadow-md flex items-center justify-center text-[#233345]"
                     >
                       <X className="w-5 h-5" />
                     </button>
@@ -3249,7 +3164,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           type="button"
                           onClick={() => setDetailImgIdx((safeIdx - 1 + gallery.length) % gallery.length)}
                           aria-label="Imagen anterior"
-                          className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#073568]/75 text-white flex items-center justify-center hover:bg-[#073568]"
+                          className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#233345]/80 text-[#FBF8F3] flex items-center justify-center hover:bg-[#233345]"
                         >
                           <ChevronLeft className="w-5 h-5" />
                         </button>
@@ -3257,11 +3172,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           type="button"
                           onClick={() => setDetailImgIdx((safeIdx + 1) % gallery.length)}
                           aria-label="Siguiente imagen"
-                          className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#073568]/75 text-white flex items-center justify-center hover:bg-[#073568]"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#233345]/80 text-[#FBF8F3] flex items-center justify-center hover:bg-[#233345]"
                         >
                           <ChevronRight className="w-5 h-5" />
                         </button>
-                        <span className="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-[#073568]/80 text-[11px] font-mono text-white">
+                        <span className="absolute bottom-2.5 right-3 px-2.5 py-0.5 rounded-full bg-[#233345]/80 text-[11px] font-mono text-[#FBF8F3]">
                           {safeIdx + 1} / {gallery.length}
                         </span>
                       </>
@@ -3269,7 +3184,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   </div>
 
                   {gallery.length > 1 && (
-                    <div className="p-3 border-t border-[#DCE5F0] bg-white flex items-center gap-2 overflow-x-auto">
+                    <div className="p-3 border-t border-[#DFD4C3] bg-[#F7F3EC] flex items-center gap-2 overflow-x-auto">
                       {gallery.map((url, idx) => (
                         <button
                           key={url + idx}
@@ -3277,8 +3192,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           onClick={() => setDetailImgIdx(idx)}
                           className={`w-16 aspect-[4/3] rounded-lg overflow-hidden border-2 shrink-0 transition-all ${
                             idx === safeIdx
-                              ? 'border-[#1266C5] ring-2 ring-[#1266C5]/25'
-                              : 'border-[#DCE5F0] opacity-75 hover:opacity-100'
+                              ? 'border-[#233345] ring-2 ring-[#8AA1B8]/35'
+                              : 'border-[#DFD4C3] opacity-75 hover:opacity-100'
                           }`}
                         >
                           <ProductImage
@@ -3297,68 +3212,68 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
 
                 {/* Right Details & Actions */}
-                <div className="md:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-4 pb-safe">
+                <div className="md:col-span-6 p-5 sm:p-6 flex flex-col justify-between gap-4 pb-safe bg-[#FBF8F3]">
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="text-xs font-mono text-[#556E8A]">
+                      <p className="text-xs font-mono text-[#556577]">
                         {detailProduct.sku} · {detailProduct.cat}
                       </p>
                       <button
                         type="button"
                         onClick={() => setDetailProduct(null)}
                         aria-label="Cerrar detalle"
-                        className="hidden md:flex min-h-[36px] min-w-[36px] rounded-lg border border-[#DCE5F0] items-center justify-center text-[#556E8A] hover:text-[#073568]"
+                        className="hidden md:flex min-h-[36px] min-w-[36px] rounded-full border border-[#DFD4C3] bg-[#F7F3EC] items-center justify-center text-[#556577] hover:text-[#233345] hover:border-[#8AA1B8]"
                       >
                         <X className="w-4 h-4" />
                       </button>
                     </div>
 
-                    <h3 className="font-display text-xl font-bold text-[#073568] leading-snug">
+                    <h3 className="font-display text-xl font-bold text-[#233345] leading-snug">
                       {detailProduct.nombre}
                     </h3>
 
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-2xl font-bold font-mono tabular-nums text-[#073568]">
+                      <span className="text-2xl font-bold font-mono tabular-nums text-[#233345]">
                         {formatCOP(unitPrice)}
                       </span>
                       {promoPrice && (
-                        <span className="text-sm font-mono tabular-nums text-[#556E8A] line-through">
+                        <span className="text-sm font-mono tabular-nums text-[#556577] line-through">
                           {formatCOP(detailProduct.precio)}
                         </span>
                       )}
                       <span
                         className={`text-xs font-semibold ${
-                          inStock ? 'text-[#22A875]' : 'text-rose-600'
+                          inStock ? 'text-[#2E6F56]' : 'text-[#BA1A1A]'
                         }`}
                       >
                         {inStock ? `${detailProduct.stock} disponibles` : 'Agotado'}
                       </span>
                     </div>
 
-                    <p className="text-sm text-[#1E3A5F] leading-relaxed">
+                    <p className="text-sm text-[#556577] leading-relaxed">
                       {detailProduct.desc ||
                         'Disponible para compra en línea con envío nacional o recogida inmediata en tienda física.'}
                     </p>
 
                     {/* Real Product & Fulfillment Specs */}
-                    <div className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
+                    <div className="rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] p-3 grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]">
                       <div>
-                        <span className="block text-[#424654]">SKU / Ref.</span>
-                        <span className="font-mono font-semibold text-[#001848]">{detailProduct.sku}</span>
+                        <span className="block text-[#556577]">SKU / Ref.</span>
+                        <span className="font-mono font-semibold text-[#233345]">{detailProduct.sku}</span>
                       </div>
                       <div>
-                        <span className="block text-[#424654]">Categoría</span>
-                        <span className="font-semibold text-[#001848]">{detailProduct.cat || 'General'}</span>
+                        <span className="block text-[#556577]">Categoría</span>
+                        <span className="font-semibold text-[#233345]">{detailProduct.cat || 'General'}</span>
                       </div>
                       <div>
-                        <span className="block text-[#424654]">Despacho / Retiro</span>
-                        <span className="font-semibold text-[#001848]">
+                        <span className="block text-[#556577]">Despacho / Retiro</span>
+                        <span className="font-semibold text-[#233345]">
                           Desde {shippingCfg.ciudadBase} · Sede $0
                         </span>
                       </div>
                       <div>
-                        <span className="block text-[#424654]">Respaldo</span>
-                        <span className="font-semibold text-[#137333]">
+                        <span className="block text-[#556577]">Respaldo</span>
+                        <span className="font-semibold text-[#2E6F56]">
                           Vendido por {displayStoreName}
                         </span>
                       </div>
@@ -3367,24 +3282,24 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     {/* Quantity Selector */}
                     {inStock && (
                       <div className="flex items-center gap-3 pt-1">
-                        <span className="text-xs font-semibold text-[#556E8A]">Cantidad:</span>
-                        <div className="inline-flex items-center gap-1 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] p-1">
+                        <span className="text-xs font-semibold text-[#556577]">Cantidad:</span>
+                        <div className="inline-flex items-center gap-1 rounded-full border border-[#DFD4C3] bg-[#F3ECE1] p-1">
                           <button
                             type="button"
                             onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
                             aria-label="Reducir cantidad"
-                            className="w-8 h-8 rounded-lg bg-white border border-[#DCE5F0] flex items-center justify-center text-[#073568]"
+                            className="w-8 h-8 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] flex items-center justify-center text-[#233345]"
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="w-8 text-center text-sm font-mono font-bold text-[#073568]">
+                          <span className="w-8 text-center text-sm font-mono font-bold text-[#233345]">
                             {detailQty}
                           </span>
                           <button
                             type="button"
                             onClick={() => setDetailQty((q) => Math.min(detailProduct.stock, q + 1))}
                             aria-label="Aumentar cantidad"
-                            className="w-8 h-8 rounded-lg bg-white border border-[#DCE5F0] flex items-center justify-center text-[#073568]"
+                            className="w-8 h-8 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] flex items-center justify-center text-[#233345]"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -3393,7 +3308,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-2.5 pt-2 border-t border-[#DCE5F0]">
+                  <div className="space-y-2.5 pt-2 border-t border-[#DFD4C3]">
                     <button
                       type="button"
                       disabled={!inStock}
@@ -3401,7 +3316,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         addToCart(detailProduct, detailQty);
                         setDetailProduct(null);
                       }}
-                      className="w-full min-h-[46px] px-4 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] disabled:bg-[#DCE5F0] disabled:text-[#556E8A] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                      className="w-full min-h-[46px] px-4 rounded-full bg-[#233345] hover:bg-[#5A738E] disabled:bg-[#E8DEC9] disabled:text-[#556577] text-[#FBF8F3] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors"
                     >
                       <ShoppingCart className="w-4 h-4" />
                       {inStock ? `Agregar al carrito (${formatCOP(unitPrice * detailQty)})` : 'Sin stock'}
@@ -3411,9 +3326,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyShareLink(detailProduct)}
-                        className="min-h-[40px] px-3 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] hover:border-[#1266C5] text-[#073568] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                        className="min-h-[40px] px-3 rounded-full border border-[#DFD4C3] bg-[#F3ECE1] hover:border-[#8AA1B8] text-[#233345] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                       >
-                        <Share2 className="w-3.5 h-3.5 text-[#1266C5]" />
+                        <Share2 className="w-3.5 h-3.5 text-[#5A738E]" />
                         Compartir
                       </button>
                       {buildWhatsAppUrl(
@@ -3429,7 +3344,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           }
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[40px] px-3 rounded-xl bg-[#22A875] hover:bg-[#1C9164] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                          className="min-h-[40px] px-3 rounded-full bg-[#2E6F56] hover:bg-[#245844] text-[#FBF8F3] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           WhatsApp
@@ -3442,12 +3357,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
               {/* Related Products from Real Inventory */}
               {relatedDetailProducts.length > 0 && (
-                <div className="p-5 border-t border-[#C3C6D7] bg-[#FAF8FF] space-y-2.5">
+                <div className="p-5 border-t border-[#DFD4C3] bg-[#F7F3EC] space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#001848]">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-[#233345]">
                       Complementa tu equipo
                     </h4>
-                    <span className="text-[11px] text-[#424654]">Inventario disponible</span>
+                    <span className="text-[11px] text-[#556577]">Inventario disponible</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {relatedDetailProducts.map((rel) => {
@@ -3455,14 +3370,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       return (
                         <div
                           key={rel.id}
-                          className="rounded-xl border border-[#C3C6D7] bg-white p-2.5 flex items-center justify-between gap-2.5"
+                          className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-2.5 flex items-center justify-between gap-2.5"
                         >
                           <button
                             type="button"
                             onClick={() => openDetailModal(rel)}
                             className="flex items-center gap-2.5 min-w-0 text-left flex-1 group"
                           >
-                            <div className="w-11 h-11 rounded-lg overflow-hidden border border-[#C3C6D7] bg-[#F2F3FE] shrink-0">
+                            <div className="w-11 h-11 rounded-lg overflow-hidden border border-[#DFD4C3] bg-[#F3ECE1] shrink-0">
                               <ProductImage
                                 src={getProductGallery(rel)[0]}
                                 alt={rel.nombre}
@@ -3474,10 +3389,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               />
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-[#001848] group-hover:text-[#0041A7] truncate">
+                              <p className="text-xs font-semibold text-[#233345] group-hover:text-[#5A738E] truncate">
                                 {rel.nombre}
                               </p>
-                              <p className="text-[11px] font-mono tabular-nums font-bold text-[#0041A7]">
+                              <p className="text-[11px] font-mono tabular-nums font-bold text-[#233345]">
                                 {formatCOP(relPrice)}
                               </p>
                             </div>
@@ -3486,7 +3401,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             type="button"
                             onClick={() => addToCart(rel, 1)}
                             aria-label={`Agregar ${rel.nombre} al carrito`}
-                            className="w-8 h-8 rounded-lg bg-[#0041A7] hover:bg-[#0057D9] text-white flex items-center justify-center shrink-0"
+                            className="w-8 h-8 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] flex items-center justify-center shrink-0"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </button>
@@ -3498,17 +3413,17 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               )}
 
               {/* Product Approved Reviews & Quick Form */}
-              <div className="p-5 border-t border-[#DCE5F0] bg-[#F8FBFF] space-y-3">
+              <div className="p-5 border-t border-[#DFD4C3] bg-[#F3ECE1]/55 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs">
                     <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
                     {detailRating ? (
-                      <span className="font-mono tabular-nums font-semibold text-[#073568]">
+                      <span className="font-mono tabular-nums font-semibold text-[#233345]">
                         {detailRating.avg.toFixed(1)} · {detailRating.count} reseña
                         {detailRating.count === 1 ? '' : 's'}
                       </span>
                     ) : (
-                      <span className="text-[#556E8A]">Sin reseñas aprobadas aún</span>
+                      <span className="text-[#556577]">Sin reseñas aprobadas aún</span>
                     )}
                   </div>
                   {onSubmitReview && (
@@ -3518,7 +3433,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         setModalReviewSent(false);
                         setModalReviewOpen((o) => !o);
                       }}
-                      className="text-xs font-semibold text-[#1266C5] hover:underline"
+                      className="text-xs font-semibold text-[#5A738E] hover:text-[#233345] hover:underline"
                     >
                       {modalReviewOpen ? 'Cancelar' : 'Escribir reseña'}
                     </button>
@@ -3526,7 +3441,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
 
                 {modalReviewSent && (
-                  <p className="rounded-xl border border-[#22A875]/35 bg-[#22A875]/10 px-3 py-2 text-xs text-[#177853]">
+                  <p className="rounded-xl border border-[#2E6F56]/35 bg-[#2E6F56]/10 px-3 py-2 text-xs text-[#2E6F56]">
                     Reseña enviada para revisión. Se publicará al ser aprobada.
                   </p>
                 )}
@@ -3534,7 +3449,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 {modalReviewOpen && (
                   <form
                     onSubmit={handleModalReviewSubmit}
-                    className="rounded-xl border border-[#DCE5F0] bg-white p-3.5 space-y-2.5"
+                    className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center gap-1">
                       {([1, 2, 3, 4, 5] as const).map((s) => (
@@ -3549,7 +3464,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             className={`w-4 h-4 ${
                               s <= modalReviewRating
                                 ? 'fill-amber-400 text-amber-400'
-                                : 'text-[#DCE5F0]'
+                                : 'text-[#DFD4C3]'
                             }`}
                           />
                         </button>
@@ -3561,7 +3476,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       value={modalReviewName}
                       onChange={(e) => setModalReviewName(e.target.value)}
                       placeholder="Tu nombre"
-                      className="w-full h-9 px-3 rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] text-xs text-[#073568]"
+                      className="w-full h-9 px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#233345]"
                     />
                     <textarea
                       required
@@ -3569,12 +3484,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       value={modalReviewComment}
                       onChange={(e) => setModalReviewComment(e.target.value)}
                       placeholder={`¿Qué te pareció ${detailProduct.nombre}?`}
-                      className="w-full px-3 py-1.5 rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] text-xs text-[#073568]"
+                      className="w-full px-3 py-1.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#233345]"
                     />
                     <button
                       type="submit"
                       disabled={submittingModalReview}
-                      className="w-full min-h-[36px] rounded-lg bg-[#1266C5] text-white text-xs font-bold disabled:opacity-50"
+                      className="w-full min-h-[36px] rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-semibold disabled:opacity-50"
                     >
                       {submittingModalReview ? 'Enviando…' : 'Enviar reseña'}
                     </button>
@@ -3586,10 +3501,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     {prodReviews.slice(0, 4).map((rev) => (
                       <div
                         key={rev.id}
-                        className="rounded-xl border border-[#DCE5F0] bg-white p-3 space-y-1"
+                        className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-3 space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold text-[#073568]">
+                          <span className="font-semibold text-[#233345]">
                             {rev.clienteNombre}
                           </span>
                           <span className="inline-flex items-center gap-0.5 font-mono tabular-nums text-amber-500">
@@ -3597,12 +3512,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             {rev.calificacion}
                           </span>
                         </div>
-                        <p className="text-xs text-[#1E3A5F] leading-relaxed">
+                        <p className="text-xs text-[#556577] leading-relaxed">
                           {rev.comentario}
                         </p>
                         {rev.respuestaAdmin && (
-                          <p className="text-[11px] text-[#556E8A] pt-1">
-                            <span className="font-semibold text-[#073568]">
+                          <p className="text-[11px] text-[#556577] pt-1">
+                            <span className="font-semibold text-[#233345]">
                               {displayStoreName}:{' '}
                             </span>
                             {rev.respuestaAdmin}
@@ -3622,36 +3537,36 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       {cartOpen && (
         <div
           onClick={() => setCartOpen(false)}
-          className="fixed inset-0 z-50 flex justify-end bg-[#001848]/55 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex justify-end bg-[#233345]/50 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md bg-white h-full flex flex-col border-l border-[#C3C6D7] shadow-2xl"
+            className="w-full sm:max-w-md bg-[#FBF8F3] h-full flex flex-col border-l border-[#DFD4C3] shadow-2xl"
           >
             {/* Drawer Header */}
-            <div className="px-4 py-3 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+            <div className="px-4 py-3 border-b border-[#DFD4C3] bg-[#F3ECE1] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 {cart.length > 0 && cartStep === 'checkout' ? (
                   <button
                     type="button"
                     onClick={() => setCartStep('cart')}
                     aria-label="Volver al carrito"
-                    className="w-9 h-9 rounded-xl border border-[#C3C6D7] bg-white text-[#001848] hover:border-[#0041A7] flex items-center justify-center shrink-0 transition-colors"
+                    className="w-9 h-9 rounded-full border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] hover:border-[#8AA1B8] flex items-center justify-center shrink-0 transition-colors"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                 ) : (
-                  <div className="w-9 h-9 rounded-xl bg-[#0041A7] text-white flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[#233345] text-[#FBF8F3] flex items-center justify-center shrink-0">
                     <ShoppingCart className="w-4 h-4" />
                   </div>
                 )}
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#001848] truncate">
+                  <h3 className="font-display text-base font-bold text-[#233345] truncate">
                     {cart.length > 0 && cartStep === 'checkout'
                       ? 'Finalizar compra'
                       : 'Tu carrito de compras'}
                   </h3>
-                  <p className="text-[11px] text-[#424654] truncate">
+                  <p className="text-[11px] text-[#556577] truncate">
                     {cart.length > 0 && cartStep === 'checkout'
                       ? `Paso 2 de 2 · ${cartCount} ${cartCount === 1 ? 'artículo' : 'artículos'}`
                       : `${cartCount} ${cartCount === 1 ? 'artículo' : 'artículos'} · ${displayStoreName}`}
@@ -3669,7 +3584,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       onNotify('Carrito vaciado', 'info');
                     }}
                     title="Vaciar carrito"
-                    className="min-h-[36px] px-2.5 rounded-lg border border-[#C3C6D7] bg-white text-[11px] font-semibold text-[#424654] hover:text-[#BA1A1A] hover:border-rose-300 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
+                    className="min-h-[36px] px-3 rounded-full border border-[#DFD4C3] bg-[#FBF8F3] text-[11px] font-semibold text-[#556577] hover:text-[#BA1A1A] hover:border-rose-300 inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Vaciar
@@ -3679,7 +3594,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   type="button"
                   onClick={() => setCartOpen(false)}
                   aria-label="Cerrar carrito"
-                  className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C3C6D7] bg-white flex items-center justify-center text-[#424654] hover:text-[#001848] shrink-0"
+                  className="min-h-[40px] min-w-[40px] rounded-full border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345] shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -3688,21 +3603,21 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
             {/* Visual 3-Step Purchase Progress Bar */}
             {cart.length > 0 && (
-              <div className="px-4 py-2 border-b border-[#C3C6D7] bg-white grid grid-cols-3 gap-1.5 text-[11px] font-semibold shrink-0">
+              <div className="px-4 py-2 border-b border-[#DFD4C3] bg-[#F7F3EC] grid grid-cols-3 gap-1.5 text-[11px] font-semibold shrink-0">
                 <button
                   type="button"
                   onClick={() => setCartStep('cart')}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors text-left ${
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-full transition-colors text-left ${
                     cartStep === 'cart'
-                      ? 'bg-[#F2F3FE] text-[#0041A7]'
-                      : 'text-[#137333] hover:bg-[#FAF8FF]'
+                      ? 'bg-[#E7EEF6] text-[#233345]'
+                      : 'text-[#2E6F56] hover:bg-[#F3ECE1]'
                   }`}
                 >
                   <span
                     className={`w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
                       cartStep === 'cart'
-                        ? 'bg-[#0041A7] text-white'
-                        : 'bg-[#137333] text-white'
+                        ? 'bg-[#233345] text-[#FBF8F3]'
+                        : 'bg-[#2E6F56] text-[#FBF8F3]'
                     }`}
                   >
                     {cartStep === 'checkout' ? '✓' : '1'}
@@ -3710,23 +3625,23 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <span className="truncate">Carrito</span>
                 </button>
                 <div
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg ${
-                    cartStep === 'checkout' ? 'bg-[#F2F3FE] text-[#0041A7]' : 'text-[#424654]'
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-full ${
+                    cartStep === 'checkout' ? 'bg-[#E7EEF6] text-[#233345]' : 'text-[#556577]'
                   }`}
                 >
                   <span
                     className={`w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center shrink-0 ${
                       cartStep === 'checkout'
-                        ? 'bg-[#0041A7] text-white'
-                        : 'bg-[#E7E7F2] text-[#424654]'
+                        ? 'bg-[#233345] text-[#FBF8F3]'
+                        : 'bg-[#E8DEC9] text-[#556577]'
                     }`}
                   >
                     2
                   </span>
                   <span className="truncate">Envío y pago</span>
                 </div>
-                <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-[#424654]">
-                  <span className="w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center bg-[#E7E7F2] text-[#424654] shrink-0">
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded-full text-[#556577]">
+                  <span className="w-4 h-4 rounded-full text-[10px] font-mono font-bold flex items-center justify-center bg-[#E8DEC9] text-[#556577] shrink-0">
                     3
                   </span>
                   <span className="truncate">Ticket / Guía</span>
@@ -3736,13 +3651,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
             {cart.length === 0 ? (
               <div className="flex-1 overflow-y-auto p-6 flex flex-col items-center justify-center text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#F2F3FE] border border-[#C3C6D7] flex items-center justify-center text-[#0041A7]">
+                <div className="w-12 h-12 rounded-2xl bg-[#E7EEF6] border border-[#DFD4C3] flex items-center justify-center text-[#233345]">
                   <ShoppingCart className="w-6 h-6" />
                 </div>
-                <p className="text-sm font-semibold text-[#001848]">
+                <p className="text-sm font-semibold text-[#233345]">
                   Tu carrito está vacío
                 </p>
-                <p className="text-xs text-[#424654] max-w-xs">
+                <p className="text-xs text-[#556577] max-w-xs">
                   Agrega productos del catálogo para cotizar envío nacional o confirmar tu pedido.
                 </p>
                 {trackedOrders.length > 0 && (
@@ -3752,7 +3667,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       setCartOpen(false);
                       setTrackOpen(true);
                     }}
-                    className="min-h-[40px] px-4 rounded-full border border-[#C3C6D7] bg-[#F2F3FE] text-xs font-semibold text-[#0041A7] hover:border-[#0041A7] inline-flex items-center gap-1.5 whitespace-nowrap"
+                    className="min-h-[40px] px-4 rounded-full border border-[#DFD4C3] bg-[#F3ECE1] text-xs font-semibold text-[#233345] hover:border-[#8AA1B8] inline-flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <PackageCheck className="w-3.5 h-3.5" />
                     Ver mis pedidos ({trackedOrders.length})
@@ -3766,10 +3681,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {cart.map((item) => (
                     <div
                       key={item.product.id}
-                      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#C3C6D7] bg-[#FAF8FF]"
+                      className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC]"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-14 h-14 rounded-lg overflow-hidden border border-[#C3C6D7] bg-white shrink-0">
+                        <div className="w-14 h-14 rounded-xl overflow-hidden border border-[#DFD4C3] bg-[#F3ECE1] shrink-0">
                           <ProductImage
                             src={getProductGallery(item.product)[0]}
                             alt={item.product.nombre}
@@ -3781,14 +3696,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           />
                         </div>
                         <div className="min-w-0 space-y-0.5">
-                          <p className="text-xs sm:text-sm font-semibold text-[#191B23] truncate">
+                          <p className="text-xs sm:text-sm font-semibold text-[#233345] truncate">
                             {item.product.nombre}
                           </p>
-                          <p className="text-[11px] text-[#424654] font-mono tabular-nums">
+                          <p className="text-[11px] text-[#556577] font-mono tabular-nums">
                             {formatCOP(item.product.precio)} c/u
                             {item.qty >= item.product.stock ? ` · Máx. stock (${item.product.stock})` : ''}
                           </p>
-                          <p className="text-xs font-mono tabular-nums font-bold text-[#0041A7]">
+                          <p className="text-xs font-mono tabular-nums font-bold text-[#233345]">
                             {formatCOP(item.product.precio * item.qty)}
                           </p>
                         </div>
@@ -3798,7 +3713,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           type="button"
                           onClick={() => changeQty(item.product.id, -1)}
                           aria-label={item.qty === 1 ? 'Quitar producto' : 'Disminuir cantidad'}
-                          className="w-9 h-9 rounded-lg border border-[#C3C6D7] bg-white flex items-center justify-center text-[#001848] hover:border-[#0041A7]"
+                          className="w-9 h-9 rounded-full border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#233345] hover:border-[#8AA1B8]"
                         >
                           {item.qty === 1 ? (
                             <Trash2 className="w-3.5 h-3.5 text-[#BA1A1A]" />
@@ -3806,7 +3721,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <Minus className="w-3.5 h-3.5" />
                           )}
                         </button>
-                        <span className="w-7 text-center text-xs font-mono font-bold text-[#001848] tabular-nums">
+                        <span className="w-7 text-center text-xs font-mono font-bold text-[#233345] tabular-nums">
                           {item.qty}
                         </span>
                         <button
@@ -3814,7 +3729,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           onClick={() => changeQty(item.product.id, 1)}
                           disabled={item.qty >= item.product.stock}
                           aria-label="Aumentar cantidad"
-                          className="w-9 h-9 rounded-lg bg-[#0041A7] text-white flex items-center justify-center disabled:opacity-40"
+                          className="w-9 h-9 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] flex items-center justify-center disabled:opacity-40"
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -3823,14 +3738,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   ))}
 
                   {(shippingCfg.envioGratisDesde || 0) > 0 && (
-                    <div className="rounded-xl border border-[#22A875]/30 bg-[#22A875]/8 px-3.5 py-2.5 space-y-1.5">
+                    <div className="rounded-xl border border-[#2E6F56]/30 bg-[#2E6F56]/8 px-3.5 py-2.5 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-medium text-[#177853]">
+                        <span className="font-medium text-[#2E6F56]">
                           {cartTotal >= (shippingCfg.envioGratisDesde || 0)
                             ? 'Tu carrito ya alcanza el mínimo para envío gratis en zona habilitada'
                             : `Te faltan ${formatCOP((shippingCfg.envioGratisDesde || 0) - cartTotal)} para envío gratis`}
                         </span>
-                        <span className="font-mono tabular-nums text-[10px] text-[#424654]">
+                        <span className="font-mono tabular-nums text-[10px] text-[#556577]">
                           {Math.min(
                             100,
                             Math.round((cartTotal / (shippingCfg.envioGratisDesde || 1)) * 100)
@@ -3838,9 +3753,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           %
                         </span>
                       </div>
-                      <div className="w-full h-1.5 rounded-full bg-[#DCE5F0] overflow-hidden">
+                      <div className="w-full h-1.5 rounded-full bg-[#E8DEC9] overflow-hidden">
                         <div
-                          className="h-full bg-[#22A875] transition-all duration-300"
+                          className="h-full bg-[#2E6F56] transition-all duration-300"
                           style={{
                             width: `${Math.min(
                               100,
@@ -3853,15 +3768,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   )}
 
                   {shippingCfg.cuponActivo && couponPct > 0 && (
-                    <p className="text-[11px] text-[#424654] px-1">
-                      Cupón disponible: <span className="font-mono font-semibold text-[#0041A7]">{shippingCfg.cuponCodigo || 'BIENVENIDO10'}</span> ({couponPct}% dto.) — podrás aplicarlo al finalizar compra.
+                    <p className="text-[11px] text-[#556577] px-1">
+                      Cupón disponible: <span className="font-mono font-semibold text-[#233345]">{shippingCfg.cuponCodigo || 'BIENVENIDO10'}</span> ({couponPct}% dto.) — podrás aplicarlo al finalizar compra.
                     </p>
                   )}
 
                   {/* Cross-Sell Block: Real Inventory Complements */}
                   {cartUpsellProducts.length > 0 && (
-                    <div className="pt-2 border-t border-[#E7E7F2] space-y-2">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#001848]">
+                    <div className="pt-2 border-t border-[#DFD4C3] space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#233345]">
                         Completa tu pedido
                       </p>
                       <div className="space-y-2">
@@ -3870,10 +3785,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           return (
                             <div
                               key={upsell.id}
-                              className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-[#C3C6D7] bg-white"
+                              className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC]"
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#C3C6D7] bg-[#F2F3FE] shrink-0">
+                                <div className="w-10 h-10 rounded-lg overflow-hidden border border-[#DFD4C3] bg-[#F3ECE1] shrink-0">
                                   <ProductImage
                                     src={getProductGallery(upsell)[0]}
                                     alt={upsell.nombre}
@@ -3885,10 +3800,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                   />
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-[#001848] truncate">
+                                  <p className="text-xs font-semibold text-[#233345] truncate">
                                     {upsell.nombre}
                                   </p>
-                                  <p className="text-[11px] font-mono tabular-nums font-bold text-[#0041A7]">
+                                  <p className="text-[11px] font-mono tabular-nums font-bold text-[#233345]">
                                     {formatCOP(upsellPrice)}
                                   </p>
                                 </div>
@@ -3896,7 +3811,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => addToCart(upsell, 1)}
-                                className="min-h-[32px] px-2.5 rounded-lg border border-[#0041A7]/30 bg-[#F2F3FE] hover:bg-[#0041A7] hover:text-white text-[#0041A7] text-[11px] font-bold inline-flex items-center gap-1 transition-colors shrink-0 whitespace-nowrap"
+                                className="min-h-[32px] px-3 rounded-full border border-[#DFD4C3] bg-[#FBF8F3] hover:bg-[#233345] hover:text-[#FBF8F3] text-[#233345] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors shrink-0 whitespace-nowrap"
                               >
                                 <Plus className="w-3 h-3" />
                                 Agregar
@@ -3910,15 +3825,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
 
                 {/* Step 1 Sticky Footer */}
-                <div className="p-4 border-t border-[#C3C6D7] bg-white space-y-3 shrink-0 pb-safe">
+                <div className="p-4 border-t border-[#DFD4C3] bg-[#F7F3EC] space-y-3 shrink-0 pb-safe">
                   <div className="space-y-1">
-                    <div className="flex justify-between items-baseline text-xs text-[#424654]">
+                    <div className="flex justify-between items-baseline text-xs text-[#556577]">
                       <span>Subtotal ({cartCount} {cartCount === 1 ? 'artículo' : 'artículos'})</span>
-                      <span className="font-mono tabular-nums font-semibold text-[#001848]">
+                      <span className="font-mono tabular-nums font-semibold text-[#233345]">
                         {formatCOP(cartTotal)}
                       </span>
                     </div>
-                    <div className="flex justify-between items-baseline text-[11px] text-[#424654]">
+                    <div className="flex justify-between items-baseline text-[11px] text-[#556577]">
                       <span>Envío y forma de pago</span>
                       <span>Se seleccionan en el siguiente paso</span>
                     </div>
@@ -3929,7 +3844,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       recordStorefrontUxEvent(empresa.id, 'click', 'cart');
                       setCartStep('checkout');
                     }}
-                    className="w-full min-h-[46px] px-5 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
+                    className="w-full min-h-[46px] px-5 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm whitespace-nowrap"
                   >
                     <span>Finalizar compra ({formatCOP(cartTotal)})</span>
                     <ChevronRight className="w-4 h-4 shrink-0" />
@@ -3940,18 +3855,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               /* Step 2: Compact, Full-Readability Single-Scroll Finalizar Compra Form */
               <form
                 onSubmit={handleCheckout}
-                className="flex-1 flex flex-col min-h-0 bg-white"
+                className="flex-1 flex flex-col min-h-0 bg-[#FBF8F3]"
               >
                 <div className="flex-1 overflow-y-auto px-3.5 py-2.5 space-y-2.5">
                   {/* Compact 1-line Order Recap Strip */}
-                  <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold text-[#001848] truncate">
+                  <div className="rounded-xl border border-[#DFD4C3] bg-[#F3ECE1] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-[#233345] truncate">
                       {cart.map((i) => `${i.qty}× ${i.product.nombre}`).join(' · ')}
                     </p>
                     <button
                       type="button"
                       onClick={() => setCartStep('cart')}
-                      className="text-[11px] font-bold text-[#0041A7] hover:underline whitespace-nowrap shrink-0"
+                      className="text-[11px] font-bold text-[#5A738E] hover:text-[#233345] hover:underline whitespace-nowrap shrink-0"
                     >
                       Editar ({formatCOP(cartTotal)})
                     </button>
@@ -3960,7 +3875,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {/* Section 1: Delivery & Buyer Data */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#424654]">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#556577]">
                         1. Entrega y datos
                       </p>
                     </div>
@@ -3968,10 +3883,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setDeliveryType('Envío a domicilio')}
-                        className={`min-h-[36px] px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                        className={`min-h-[36px] px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                           deliveryType === 'Envío a domicilio'
-                            ? 'border-[#0041A7] bg-[#F2F3FE] text-[#0041A7]'
-                            : 'border-[#C3C6D7] bg-white text-[#424654]'
+                            ? 'border-[#233345] bg-[#E7EEF6] text-[#233345]'
+                            : 'border-[#DFD4C3] bg-[#F7F3EC] text-[#556577]'
                         }`}
                       >
                         <Truck className="w-3.5 h-3.5 shrink-0" />
@@ -3980,10 +3895,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setDeliveryType('Recoger en tienda física')}
-                        className={`min-h-[36px] px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+                        className={`min-h-[36px] px-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
                           deliveryType === 'Recoger en tienda física'
-                            ? 'border-[#22A875] bg-[#22A875]/10 text-[#177853]'
-                            : 'border-[#C3C6D7] bg-white text-[#424654]'
+                            ? 'border-[#2E6F56] bg-[#2E6F56]/12 text-[#2E6F56]'
+                            : 'border-[#DFD4C3] bg-[#F7F3EC] text-[#556577]'
                         }`}
                       >
                         <Store className="w-3.5 h-3.5 shrink-0" />
@@ -3998,7 +3913,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Nombre completo *"
-                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs sm:text-[13px] text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                       />
                       <input
                         type="tel"
@@ -4012,7 +3927,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           }
                         }}
                         placeholder="Celular / WhatsApp *"
-                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs sm:text-[13px] text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -4022,7 +3937,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         onChange={(e) => setCustomerDocId(e.target.value)}
                         placeholder="Cédula o NIT (opcional)"
                         aria-label="Cédula o NIT para factura o guía de envío"
-                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none font-mono tabular-nums"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs sm:text-[13px] text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none font-mono tabular-nums"
                       />
                       <input
                         type="email"
@@ -4036,7 +3951,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         }}
                         placeholder="Correo (opcional, recibo)"
                         aria-label="Correo electrónico opcional para comprobante"
-                        className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs sm:text-[13px] text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                       />
                     </div>
 
@@ -4053,7 +3968,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               setDeliveryCity(cities[0]?.ciudad || '__otra__');
                               setCustomCity('');
                             }}
-                            className="w-full h-9 px-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                            className="w-full h-9 px-2 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                           >
                             {COLOMBIA_DEPARTMENTS.map((dept) => (
                               <option key={dept} value={dept}>
@@ -4065,7 +3980,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             value={deliveryCity}
                             aria-label="Ciudad o municipio de entrega"
                             onChange={(e) => setDeliveryCity(e.target.value)}
-                            className="w-full h-9 px-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                            className="w-full h-9 px-2 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                           >
                             {deptCities.map((c) => (
                               <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
@@ -4082,7 +3997,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             value={customCity}
                             onChange={(e) => setCustomCity(e.target.value)}
                             placeholder={`Escribe el municipio de ${deliveryDepartment}`}
-                            className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                            className="w-full h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs sm:text-[13px] text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                           />
                         )}
                         <input
@@ -4091,11 +4006,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
                           placeholder="Dirección de entrega, barrio y referencias *"
-                          className="w-full h-9 px-2.5 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] text-xs sm:text-[13px] text-[#001848] focus:bg-white focus:border-[#0041A7] outline-none"
+                          className="w-full h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs sm:text-[13px] text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
                         />
-                        <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-[#001848]">{shippingQuote.etiqueta}</span>
-                          <span className="font-mono tabular-nums font-bold text-[#0041A7] shrink-0">
+                        <div className="rounded-lg border border-[#DFD4C3] bg-[#E7EEF6]/65 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-[#233345]">{shippingQuote.etiqueta}</span>
+                          <span className="font-mono tabular-nums font-bold text-[#233345] shrink-0">
                             {shippingQuote.alCobro
                               ? 'Al cobro'
                               : shippingQuote.costoEnvio === 0
@@ -4105,7 +4020,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         </div>
                       </div>
                     ) : (
-                      <p className="text-[11px] leading-snug text-[#177853] bg-[#22A875]/8 border border-[#22A875]/25 rounded-lg px-2.5 py-1.5">
+                      <p className="text-[11px] leading-snug text-[#2E6F56] bg-[#2E6F56]/10 border border-[#2E6F56]/25 rounded-lg px-2.5 py-1.5">
                         Retiro sin costo ($0 envío) en tienda: {displayAddress}.
                       </p>
                     )}
@@ -4113,13 +4028,13 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                   {/* Section 2: Compact First-purchase web coupon */}
                   {shippingCfg.cuponActivo && couponPct > 0 && (
-                    <div className="rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] px-2.5 py-2 space-y-1.5">
+                    <div className="rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] px-2.5 py-2 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="text-[11px] font-semibold text-[#001848] inline-flex items-center gap-1">
-                          <Tag className="w-3 h-3 text-[#0041A7]" />
+                        <span className="text-[11px] font-semibold text-[#233345] inline-flex items-center gap-1">
+                          <Tag className="w-3 h-3 text-[#5A738E]" />
                           Cupón {shippingCfg.cuponSoloPrimeraCompra !== false ? '1ra compra' : 'descuento'}
                         </span>
-                        <span className="text-[10px] font-mono tabular-nums text-[#424654]">
+                        <span className="text-[10px] font-mono tabular-nums text-[#556577]">
                           {shippingCfg.cuponCodigo || 'BIENVENIDO10'} · {couponPct}%{couponMin > 0 ? ` (mín. ${formatCOP(couponMin)})` : ''}
                         </span>
                       </div>
@@ -4130,7 +4045,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                           placeholder={`Código (${shippingCfg.cuponCodigo || 'BIENVENIDO10'})`}
                           disabled={Boolean(appliedCouponCode)}
-                          className="flex-1 h-8 px-2.5 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs uppercase text-[#001848] disabled:opacity-70"
+                          className="flex-1 h-8 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-xs uppercase text-[#233345] disabled:opacity-70"
                         />
                         {appliedCouponCode ? (
                           <button
@@ -4140,7 +4055,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               setCouponFeedback(null);
                               setBenefitChoice('auto');
                             }}
-                            className="h-8 px-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-rose-600 text-[11px] font-semibold shrink-0"
+                            className="h-8 px-2.5 rounded-full border border-rose-500/35 bg-rose-500/10 text-rose-600 text-[11px] font-semibold shrink-0"
                           >
                             Quitar
                           </button>
@@ -4149,7 +4064,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             type="button"
                             disabled={couponChecking}
                             onClick={handleApplyCoupon}
-                            className="h-8 px-3 rounded-lg bg-[#0041A7] text-white text-[11px] font-bold shrink-0 disabled:opacity-60"
+                            className="h-8 px-3 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-[11px] font-semibold shrink-0 disabled:opacity-60"
                           >
                             {couponChecking ? 'Validando…' : 'Aplicar'}
                           </button>
@@ -4158,7 +4073,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       {couponFeedback && (
                         <p
                           className={`text-[11px] font-medium ${
-                            couponFeedback.tone === 'success' ? 'text-[#177853]' : 'text-rose-600'
+                            couponFeedback.tone === 'success' ? 'text-[#2E6F56]' : 'text-rose-600'
                           }`}
                         >
                           {couponFeedback.text}
@@ -4178,10 +4093,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setBenefitChoice('coupon')}
-                              className={`min-h-[32px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                              className={`min-h-[32px] px-2 rounded-full border text-[11px] font-semibold transition-colors ${
                                 resolvedBenefit === 'coupon'
-                                  ? 'border-[#0041A7] bg-[#0041A7] text-white'
-                                  : 'border-[#C3C6D7] bg-white text-[#001848]'
+                                  ? 'border-[#233345] bg-[#233345] text-[#FBF8F3]'
+                                  : 'border-[#DFD4C3] bg-[#FBF8F3] text-[#233345]'
                               }`}
                             >
                               Cupón -{formatCOP(couponSavings)}
@@ -4189,10 +4104,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <button
                               type="button"
                               onClick={() => setBenefitChoice('free_shipping')}
-                              className={`min-h-[32px] px-2 rounded-lg border text-[11px] font-semibold transition-colors ${
+                              className={`min-h-[32px] px-2 rounded-full border text-[11px] font-semibold transition-colors ${
                                 resolvedBenefit === 'free_shipping'
-                                  ? 'border-[#22A875] bg-[#22A875] text-white'
-                                  : 'border-[#C3C6D7] bg-white text-[#001848]'
+                                  ? 'border-[#2E6F56] bg-[#2E6F56] text-[#FBF8F3]'
+                                  : 'border-[#DFD4C3] bg-[#FBF8F3] text-[#233345]'
                               }`}
                             >
                               Envío gratis (-{formatCOP(shippingSavings)})
@@ -4206,10 +4121,10 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {/* Section 3: Compact 2-Column Payment Method Selector */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#424654]">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#556577]">
                         2. Forma de pago
                       </label>
-                      <span className="text-[10px] font-semibold text-[#0041A7]">
+                      <span className="text-[10px] font-semibold text-[#5A738E]">
                         Pago previo · Ticket para envío
                       </span>
                     </div>
@@ -4234,8 +4149,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               spanFull ? 'col-span-2' : ''
                             } px-2.5 py-2 rounded-xl border text-left flex flex-col justify-between gap-1 transition-colors ${
                               selected
-                                ? 'border-[#0041A7] bg-[#F2F3FE] shadow-xs'
-                                : 'border-[#C3C6D7] bg-white hover:border-[#0041A7]/50'
+                                ? 'border-[#233345] bg-[#E7EEF6] shadow-xs'
+                                : 'border-[#DFD4C3] bg-[#F7F3EC] hover:border-[#8AA1B8]'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1.5 w-full">
@@ -4243,8 +4158,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                 <span
                                   className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${
                                     selected
-                                      ? 'bg-[#0041A7] text-white'
-                                      : 'bg-[#F2F3FE] text-[#424654]'
+                                      ? 'bg-[#233345] text-[#FBF8F3]'
+                                      : 'bg-[#F3ECE1] text-[#556577]'
                                   }`}
                                 >
                                   {opt.kind === 'online' ? (
@@ -4255,19 +4170,19 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                     <Banknote className="w-3.5 h-3.5" />
                                   )}
                                 </span>
-                                <span className="text-xs font-bold text-[#001848] leading-tight">
+                                <span className="text-xs font-bold text-[#233345] leading-tight">
                                   {opt.label}
                                 </span>
                               </div>
                               <span
                                 className={`text-[10px] font-semibold whitespace-nowrap shrink-0 ${
-                                  selected ? 'text-[#0041A7]' : 'text-[#424654]'
+                                  selected ? 'text-[#233345]' : 'text-[#556577]'
                                 }`}
                               >
                                 {opt.badge}
                               </span>
                             </div>
-                            <p className="text-[11px] leading-snug text-[#424654]">
+                            <p className="text-[11px] leading-snug text-[#556577]">
                               {opt.hint}
                             </p>
                           </button>
@@ -4277,7 +4192,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
 
                     {effectivePaymentMethod === 'Nequi' &&
                       (empresa.nequiNumero || empresa.llaveBreB) && (
-                        <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] p-2 text-[11px] text-[#001848] space-y-1">
+                        <div className="rounded-xl border border-[#DFD4C3] bg-[#F3ECE1] p-2 text-[11px] text-[#233345] space-y-1">
                           {empresa.nequiNumero && (
                             <div className="flex items-center justify-between gap-2">
                               <span>
@@ -4293,7 +4208,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                     onNotify(empresa.nequiNumero || '', 'info');
                                   }
                                 }}
-                                className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                                className="px-2 py-0.5 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] text-[10px] font-semibold shrink-0"
                               >
                                 Copiar
                               </button>
@@ -4314,7 +4229,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                     onNotify(empresa.llaveBreB || '', 'info');
                                   }
                                 }}
-                                className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                                className="px-2 py-0.5 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] text-[10px] font-semibold shrink-0"
                               >
                                 Copiar
                               </button>
@@ -4328,12 +4243,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     {effectivePaymentMethod === 'Nequi' &&
                       !empresa.nequiNumero &&
                       !empresa.llaveBreB && (
-                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] leading-snug text-amber-900">
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] leading-snug text-amber-900">
                           Pago previo requerido: confirma tu pedido o continúa por WhatsApp para recibir el Nequi y enviar tu ticket de pago antes del despacho.
                         </div>
                       )}
                     {effectivePaymentMethod === 'Transferencia' && (
-                      <div className="rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] p-2 text-[11px] text-[#001848] space-y-1">
+                      <div className="rounded-xl border border-[#DFD4C3] bg-[#F3ECE1] p-2 text-[11px] text-[#233345] space-y-1">
                         {empresa.bancoInfo && (
                           <div className="flex items-center justify-between gap-2">
                             <span>
@@ -4349,7 +4264,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                   onNotify(empresa.bancoInfo || '', 'info');
                                 }
                               }}
-                              className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                              className="px-2 py-0.5 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] text-[10px] font-semibold shrink-0"
                             >
                               Copiar
                             </button>
@@ -4370,7 +4285,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                   onNotify(empresa.llaveBreB || '', 'info');
                                 }
                               }}
-                              className="px-2 py-0.5 rounded bg-white border border-[#C3C6D7] text-[10px] font-semibold shrink-0"
+                              className="px-2 py-0.5 rounded-full bg-[#FBF8F3] border border-[#DFD4C3] text-[10px] font-semibold shrink-0"
                             >
                               Copiar
                             </button>
@@ -4387,11 +4302,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       effectivePaymentMethod === 'Tarjeta') && (
                       <div>
                         {hasWompiCheckout && effectivePaymentMethod === 'Wompi' ? (
-                          <p className="text-[11px] text-[#137333] px-1 font-medium">
+                          <p className="text-[11px] text-[#2E6F56] px-1 font-medium">
                             Serás dirigido a la pasarela segura Wompi para pagar en línea y activar tu despacho.
                           </p>
                         ) : safePayLink ? (
-                          <p className="text-[11px] text-[#0041A7] px-1 font-medium">
+                          <p className="text-[11px] text-[#5A738E] px-1 font-medium">
                             Al confirmar verás tu comprobante con el enlace de pago en línea y WhatsApp para enviar tu ticket.
                           </p>
                         ) : null}
@@ -4401,12 +4316,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 </div>
 
                 {/* Compact Sticky Final Checkout Footer */}
-                <div className="px-3.5 py-2.5 border-t border-[#C3C6D7] bg-white space-y-1.5 shrink-0 pb-safe">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-[#424654]">
+                <div className="px-3.5 py-2.5 border-t border-[#DFD4C3] bg-[#F7F3EC] space-y-1.5 shrink-0 pb-safe">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-[11px] text-[#556577]">
                     <span>
-                      Productos <strong className="font-mono tabular-nums text-[#001848]">{formatCOP(cartTotal)}</strong>
+                      Productos <strong className="font-mono tabular-nums text-[#233345]">{formatCOP(cartTotal)}</strong>
                       {effectiveDiscount > 0 && effectiveCouponCode ? (
-                        <span className="text-[#137333] font-semibold">
+                        <span className="text-[#2E6F56] font-semibold">
                           {' '}· {effectiveCouponCode} -{formatCOP(effectiveDiscount)}
                         </span>
                       ) : null}
@@ -4421,7 +4336,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                           : `Envío ${formatCOP(shippingQuote.costoEnvio)}`}
                       </span>
                     </span>
-                    <span className="text-base font-bold font-mono tabular-nums text-[#0041A7] ml-auto">
+                    <span className="text-base font-bold font-mono tabular-nums text-[#233345] ml-auto">
                       Total {formatCOP(orderTotal)}
                     </span>
                   </div>
@@ -4429,24 +4344,24 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   {/* Ley 1581 de 2012 Informed Consent Checkbox (Unchecked by default) */}
                   <label
                     htmlFor="storefront-privacy-consent"
-                    className="flex items-start gap-2 rounded-lg border border-[#C3C6D7] bg-[#FAF8FF] px-2.5 py-1.5 cursor-pointer"
+                    className="flex items-start gap-2 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] px-2.5 py-1.5 cursor-pointer"
                   >
                     <input
                       id="storefront-privacy-consent"
                       type="checkbox"
                       checked={privacyAccepted}
                       onChange={(e) => setPrivacyAccepted(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-[#C3C6D7] text-[#0041A7] focus:ring-[#0041A7] shrink-0"
+                      className="mt-0.5 h-4 w-4 rounded border-[#DFD4C3] text-[#233345] focus:ring-[#8AA1B8] shrink-0"
                     />
-                    <span className="text-[11px] leading-snug text-[#424654]">
-                      Autorizo a <strong className="text-[#001848]">{displayStoreName}</strong> el tratamiento de mis datos personales para gestionar mi pedido, pago y envío conforme a la{' '}
+                    <span className="text-[11px] leading-snug text-[#556577]">
+                      Autorizo a <strong className="text-[#233345]">{displayStoreName}</strong> el tratamiento de mis datos personales para gestionar mi pedido, pago y envío conforme a la{' '}
                       <button
                         type="button"
                         onClick={(ev) => {
                           ev.preventDefault();
                           setPolicyModal('privacidad');
                         }}
-                        className="font-semibold text-[#0041A7] hover:underline"
+                        className="font-semibold text-[#233345] hover:underline"
                       >
                         Política de Datos (Ley 1581 de 2012)
                       </button>
@@ -4457,7 +4372,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   <button
                     type="submit"
                     disabled={submitting || !privacyAccepted}
-                    className="w-full min-h-[42px] px-4 rounded-full bg-[#0041A7] hover:bg-[#0057D9] text-white text-[13px] sm:text-sm font-bold transition-colors shadow-sm disabled:opacity-55 whitespace-nowrap"
+                    className="w-full min-h-[42px] px-4 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-[13px] sm:text-sm font-semibold transition-colors shadow-sm disabled:opacity-55 whitespace-nowrap"
                   >
                     {submitting
                       ? 'Confirmando pedido…'
@@ -4473,7 +4388,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                       href={checkoutWaUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full min-h-[38px] px-4 rounded-full border border-[#22A875]/45 bg-[#22A875]/10 hover:bg-[#22A875]/18 text-[#177853] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                      className="w-full min-h-[38px] px-4 rounded-full border border-[#2E6F56]/45 bg-[#2E6F56]/10 hover:bg-[#2E6F56]/18 text-[#2E6F56] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                     >
                       <MessageCircle className="w-3.5 h-3.5 shrink-0" />
                       Terminar compra por WhatsApp
@@ -4490,29 +4405,29 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       {supportOpen && onSendCustomerSupport && (
         <div
           onClick={() => setSupportOpen(false)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#073568]/55 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#233345]/50 backdrop-blur-sm p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-md bg-white border border-[#DCE5F0] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl"
+            className="w-full sm:max-w-md bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl"
           >
-            <div className="px-5 py-4 border-b border-[#DCE5F0] bg-[#F3F7FC] flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Headphones className="w-4 h-4 text-[#1266C5]" />
-                <h3 className="text-base font-bold text-[#073568]">
+                <Headphones className="w-4 h-4 text-[#5A738E]" />
+                <h3 className="font-display text-base font-bold text-[#233345]">
                   Atención al Cliente · {displayStoreName}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSupportOpen(false)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[#556E8A]"
+                className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleSupportSubmit} className="p-5 space-y-3 pb-safe">
-              <p className="text-xs text-[#556E8A]">
+              <p className="text-xs text-[#556577]">
                 Envíanos dudas sobre productos, envíos, garantías o pedidos. También puedes escribirnos directo por WhatsApp.
               </p>
               <input
@@ -4521,7 +4436,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 value={supName}
                 onChange={(e) => setSupName(e.target.value)}
                 placeholder="Tu nombre completo"
-                className="w-full h-11 px-3.5 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568]"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
               />
               <input
                 required
@@ -4529,14 +4444,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 value={supContact}
                 onChange={(e) => setSupContact(e.target.value)}
                 placeholder="Tu WhatsApp o correo electrónico"
-                className="w-full h-11 px-3.5 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568]"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
               />
               <input
                 type="text"
                 value={supSubject}
                 onChange={(e) => setSupSubject(e.target.value)}
                 placeholder="Asunto (ej. Consulta de envío o producto)"
-                className="w-full h-11 px-3.5 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568]"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none"
               />
               <textarea
                 required
@@ -4544,14 +4459,14 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 value={supMsg}
                 onChange={(e) => setSupMsg(e.target.value)}
                 placeholder="Escribe tu mensaje aquí…"
-                className="w-full p-3.5 rounded-xl border border-[#DCE5F0] bg-[#F3F7FC] text-sm text-[#073568] resize-none"
+                className="w-full p-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] focus:bg-[#FBF8F3] focus:border-[#8AA1B8] outline-none resize-none"
               />
-              <p className="text-[11px] text-[#424654] leading-snug">
+              <p className="text-[11px] text-[#556577] leading-snug">
                 Al enviar esta consulta autorizas el uso de tus datos de contacto para responder tu solicitud según nuestra{' '}
                 <button
                   type="button"
                   onClick={() => setPolicyModal('privacidad')}
-                  className="font-semibold text-[#0041A7] hover:underline"
+                  className="font-semibold text-[#233345] hover:underline"
                 >
                   Política de Tratamiento de Datos
                 </button>
@@ -4563,7 +4478,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     href={generalWaUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[46px] px-4 rounded-xl border border-[#22A875]/40 bg-[#22A875]/10 text-[#177853] text-xs font-bold flex items-center justify-center gap-1.5"
+                    className="min-h-[46px] px-4 rounded-full border border-[#2E6F56]/40 bg-[#2E6F56]/10 text-[#2E6F56] text-xs font-semibold flex items-center justify-center gap-1.5"
                   >
                     <MessageCircle className="w-4 h-4" />
                     Ir a WhatsApp
@@ -4572,7 +4487,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 <button
                   type="submit"
                   disabled={sendingSupport}
-                  className="flex-1 min-h-[46px] rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                  className="flex-1 min-h-[46px] rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <Send className="w-4 h-4" />
                   {sendingSupport ? 'Enviando…' : 'Enviar consulta'}
@@ -4587,15 +4502,15 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       {policyModal && (
         <div
           onClick={() => setPolicyModal(null)}
-          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[#001848]/60 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[#233345]/55 backdrop-blur-sm p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-xl max-h-[88vh] bg-white border border-[#C3C6D7] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+            className="w-full sm:max-w-xl max-h-[88vh] bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col"
           >
-            <div className="px-5 py-4 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+            <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1] flex items-center justify-between gap-2 shrink-0">
               <div>
-                <h3 className="text-base font-bold text-[#001848]">
+                <h3 className="font-display text-base font-bold text-[#233345]">
                   {policyModal === 'privacidad'
                     ? 'Política de Tratamiento de Datos Personales'
                     : policyModal === 'terminos'
@@ -4603,7 +4518,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     : 'Política de envíos, garantías y devoluciones'}
                 </h3>
                 {policyModal === 'privacidad' && (
-                  <p className="text-[11px] font-medium text-[#0041A7] mt-0.5">
+                  <p className="text-[11px] font-medium text-[#5A738E] mt-0.5">
                     Cumplimiento Ley 1581 de 2012 y Decreto 1377 de 2013 · Colombia
                   </p>
                 )}
@@ -4612,34 +4527,34 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 type="button"
                 onClick={() => setPolicyModal(null)}
                 aria-label="Cerrar política"
-                className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C3C6D7] bg-white flex items-center justify-center text-[#424654] hover:text-[#001848]"
+                className="min-h-[40px] min-w-[40px] rounded-full border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-5 space-y-3.5 text-xs sm:text-[13px] text-[#191B23] leading-relaxed overflow-y-auto pb-safe">
+            <div className="p-5 space-y-3.5 text-xs sm:text-[13px] text-[#233345] leading-relaxed overflow-y-auto pb-safe">
               {policyModal === 'privacidad' && (
                 <>
-                  <div className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3 space-y-1">
-                    <p className="font-bold text-[#001848]">1. Responsable del tratamiento</p>
-                    <p className="text-[#424654]">
-                      <strong className="text-[#001848]">{displayStoreName}</strong>
+                  <div className="rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] p-3 space-y-1">
+                    <p className="font-bold text-[#233345]">1. Responsable del tratamiento</p>
+                    <p className="text-[#556577]">
+                      <strong className="text-[#233345]">{displayStoreName}</strong>
                       {empresa.nit ? ` (NIT ${empresa.nit})` : ''}, con sede en{' '}
-                      <strong>{displayAddress}</strong>. Canal oficial de atención de datos: correo{' '}
-                      <strong>{displayEmail}</strong> y WhatsApp <strong>{displayPhone}</strong>.
+                      <strong className="text-[#233345]">{displayAddress}</strong>. Canal oficial de atención de datos: correo{' '}
+                      <strong className="text-[#233345]">{displayEmail}</strong> y WhatsApp <strong className="text-[#233345]">{displayPhone}</strong>.
                     </p>
                   </div>
 
                   <div className="space-y-1">
-                    <p className="font-bold text-[#001848]">2. Datos recolectados</p>
-                    <p className="text-[#424654]">
-                      Solo solicitamos datos necesarios para tu compra o consulta: nombre completo, número de documento o NIT (opcional, para comprobante/guía), celular o WhatsApp, correo electrónico (opcional), departamento, ciudad, dirección de entrega y referencia o ticket de pago enviado por WhatsApp o Wompi. <strong>Nunca almacenamos números de tarjetas de crédito/débito ni códigos CVV.</strong>
+                    <p className="font-bold text-[#233345]">2. Datos recolectados</p>
+                    <p className="text-[#556577]">
+                      Solo solicitamos datos necesarios para tu compra o consulta: nombre completo, número de documento o NIT (opcional, para comprobante/guía), celular o WhatsApp, correo electrónico (opcional), departamento, ciudad, dirección de entrega y referencia o ticket de pago enviado por WhatsApp o Wompi. <strong className="text-[#233345]">Nunca almacenamos números de tarjetas de crédito/débito ni códigos CVV.</strong>
                     </p>
                   </div>
 
                   <div className="space-y-1">
-                    <p className="font-bold text-[#001848]">3. Finalidades del tratamiento</p>
-                    <ul className="list-disc pl-4 space-y-1 text-[#424654]">
+                    <p className="font-bold text-[#233345]">3. Finalidades del tratamiento</p>
+                    <ul className="list-disc pl-4 space-y-1 text-[#556577]">
                       <li>Procesar pedidos, validar tickets/comprobantes de pago previo y emitir recibos.</li>
                       <li>Coordinar despachos con transportadoras nacionales o entrega en tienda física.</li>
                       <li>Permitir la consulta de estado en «Seguir pedido», gestionar garantías, cambios y soporte al cliente.</li>
@@ -4648,36 +4563,36 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   </div>
 
                   <div className="space-y-1">
-                    <p className="font-bold text-[#001848]">4. Transferencia a terceros indispensables</p>
-                    <p className="text-[#424654]">
+                    <p className="font-bold text-[#233345]">4. Transferencia a terceros indispensables</p>
+                    <p className="text-[#556577]">
                       No vendemos ni cedemos tus datos a terceros con fines comerciales externos. Únicamente transmitimos la información estrictamente necesaria a empresas transportadoras para entregar tu envío, pasarelas de pago autorizadas (p. ej. Wompi) y el canal de WhatsApp cuando decides enviar tu comprobante o solicitar asesoría.
                     </p>
                   </div>
 
                   <div className="space-y-1">
-                    <p className="font-bold text-[#001848]">5. Derechos del titular (ARCO) y plazos</p>
-                    <p className="text-[#424654]">
-                      De acuerdo con el artículo 8 de la Ley 1581 de 2012, puedes <strong>conocer, actualizar, rectificar y suprimir</strong> tus datos personales, solicitar prueba de tu autorización, revocar el consentimiento cuando no exista deber legal o contractual que lo impida y presentar quejas ante la <strong>Superintendencia de Industria y Comercio (SIC)</strong>. Atendemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles escribiendo a <strong>{displayEmail}</strong> o al WhatsApp <strong>{displayPhone}</strong>.
+                    <p className="font-bold text-[#233345]">5. Derechos del titular (ARCO) y plazos</p>
+                    <p className="text-[#556577]">
+                      De acuerdo con el artículo 8 de la Ley 1581 de 2012, puedes <strong className="text-[#233345]">conocer, actualizar, rectificar y suprimir</strong> tus datos personales, solicitar prueba de tu autorización, revocar el consentimiento cuando no exista deber legal o contractual que lo impida y presentar quejas ante la <strong className="text-[#233345]">Superintendencia de Industria y Comercio (SIC)</strong>. Atendemos consultas en máximo 10 días hábiles y reclamos en máximo 15 días hábiles escribiendo a <strong className="text-[#233345]">{displayEmail}</strong> o al WhatsApp <strong className="text-[#233345]">{displayPhone}</strong>.
                     </p>
                   </div>
                 </>
               )}
               {policyModal === 'terminos' && (
                 <>
-                  <p className="text-[#424654]">
-                    Los precios publicados en <strong>{displayStoreName}</strong> corresponden a pesos colombianos (COP) y están sujetos a disponibilidad real de inventario sincronizado en tiempo real.
+                  <p className="text-[#556577]">
+                    Los precios publicados en <strong className="text-[#233345]">{displayStoreName}</strong> corresponden a pesos colombianos (COP) y están sujetos a disponibilidad real de inventario sincronizado en tiempo real.
                   </p>
-                  <p className="text-[#424654]">
-                    Todos los pedidos requieren confirmación de pago previo (Wompi, Nequi, Bre-B o transferencia bancaria) y envío del ticket de pago por WhatsApp para programar el despacho desde <strong>{displayAddress}</strong>.
+                  <p className="text-[#556577]">
+                    Todos los pedidos requieren confirmación de pago previo (Wompi, Nequi, Bre-B o transferencia bancaria) y envío del ticket de pago por WhatsApp para programar el despacho desde <strong className="text-[#233345]">{displayAddress}</strong>.
                   </p>
                 </>
               )}
               {policyModal === 'envios' && (
                 <>
-                  <p className="text-[#424654]">
+                  <p className="text-[#556577]">
                     Ofrecemos domicilio local en {shippingCfg.ciudadBase}, envío nacional calculado por departamento y ciudad de destino, y recogida sin costo ($0) en nuestra sede física ({displayAddress}).
                   </p>
-                  <p className="text-[#424654]">
+                  <p className="text-[#556577]">
                     En caso de novedad de calidad, defecto de fábrica o error de despacho, gestionamos cambios, garantía o devoluciones directamente con el código de orden y comprobante de tu pedido.
                   </p>
                 </>
@@ -4691,22 +4606,22 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       {trackOpen && (
         <div
           onClick={() => setTrackOpen(false)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#001848]/55 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#233345]/50 backdrop-blur-sm p-0 sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-lg max-h-[90vh] bg-white border border-[#C3C6D7] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+            className="w-full sm:max-w-lg max-h-[90vh] bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col"
           >
-            <div className="px-5 py-4 border-b border-[#C3C6D7] bg-[#F2F3FE] flex items-center justify-between gap-2 shrink-0">
+            <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#0041A7] text-white flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-full bg-[#233345] text-[#FBF8F3] flex items-center justify-center shrink-0">
                   <PackageCheck className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#001848] truncate">
+                  <h3 className="font-display text-base font-bold text-[#233345] truncate">
                     Seguimiento de pedido
                   </h3>
-                  <p className="text-[11px] text-[#424654] truncate">
+                  <p className="text-[11px] text-[#556577] truncate">
                     Consulta el estado y guía de despacho · {displayStoreName}
                   </p>
                 </div>
@@ -4715,7 +4630,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 type="button"
                 onClick={() => setTrackOpen(false)}
                 aria-label="Cerrar seguimiento"
-                className="min-h-[40px] min-w-[40px] rounded-xl border border-[#C3C6D7] bg-white flex items-center justify-center text-[#424654] hover:text-[#001848]"
+                className="min-h-[40px] min-w-[40px] rounded-full border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -4777,9 +4692,9 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     setTrackSearching(false);
                   }
                 }}
-                className="rounded-xl border border-[#C3C6D7] bg-[#FAF8FF] p-3.5 space-y-2.5"
+                className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-3.5 space-y-2.5"
               >
-                <p className="text-xs font-bold text-[#001848]">
+                <p className="text-xs font-bold text-[#233345]">
                   Consultar por código de orden
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
@@ -4789,7 +4704,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onChange={(e) => setTrackOrderInput(e.target.value.toUpperCase())}
                     placeholder="Ej. ORD-1024"
                     aria-label="Número de orden"
-                    className="sm:col-span-5 h-10 px-3 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs uppercase text-[#191B23] outline-none focus:border-[#0041A7]"
+                    className="sm:col-span-5 h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-xs uppercase text-[#233345] outline-none focus:border-[#8AA1B8]"
                   />
                   <input
                     type="tel"
@@ -4798,12 +4713,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     onChange={(e) => setTrackLast4Input(e.target.value.replace(/\D/g, '').slice(0, 4))}
                     placeholder="Últimos 4 cel"
                     aria-label="Últimos 4 dígitos del celular"
-                    className="sm:col-span-4 h-10 px-3 rounded-lg border border-[#C3C6D7] bg-white font-mono text-xs text-[#191B23] outline-none focus:border-[#0041A7]"
+                    className="sm:col-span-4 h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-xs text-[#233345] outline-none focus:border-[#8AA1B8]"
                   />
                   <button
                     type="submit"
                     disabled={trackSearching}
-                    className="sm:col-span-3 h-10 px-3 rounded-lg bg-[#0041A7] hover:bg-[#0057D9] text-white text-xs font-bold transition-colors disabled:opacity-60"
+                    className="sm:col-span-3 h-10 px-3 rounded-full bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-semibold transition-colors disabled:opacity-60"
                   >
                     {trackSearching ? 'Buscando…' : 'Consultar'}
                   </button>
@@ -4818,18 +4733,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 ...(trackLookupResult ? [trackLookupResult] : []),
                 ...trackedOrders.filter((o) => o.id !== trackLookupResult?.id),
               ].length === 0 ? (
-                <div className="rounded-xl border border-[#C3C6D7] bg-white p-6 text-center space-y-2">
-                  <Clock className="w-6 h-6 text-[#0041A7] mx-auto" />
-                  <p className="text-sm font-semibold text-[#001848]">
+                <div className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-6 text-center space-y-2">
+                  <Clock className="w-6 h-6 text-[#5A738E] mx-auto" />
+                  <p className="text-sm font-semibold text-[#233345]">
                     Aún no tienes pedidos guardados en este dispositivo
                   </p>
-                  <p className="text-xs text-[#424654] max-w-sm mx-auto">
+                  <p className="text-xs text-[#556577] max-w-sm mx-auto">
                     Cuando completes un pedido aquí aparecerá automáticamente su línea de seguimiento, o ingresa arriba tu código de orden.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <p className="text-xs font-bold text-[#001848]">
+                  <p className="text-xs font-bold text-[#233345]">
                     {trackLookupResult ? 'Resultado y pedidos recientes' : 'Tus pedidos en este dispositivo'}
                   </p>
                   {[
@@ -4851,18 +4766,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                     return (
                       <div
                         key={ord.id}
-                        className="rounded-xl border border-[#C3C6D7] bg-white p-4 space-y-3"
+                        className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] p-4 space-y-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-sm font-bold text-[#001848] tabular-nums">
+                              <span className="font-mono text-sm font-bold text-[#233345] tabular-nums">
                                 {ord.orden}
                               </span>
                               <span
                                 className={`text-[11px] font-bold ${
                                   isPaid
-                                    ? 'text-[#137333]'
+                                    ? 'text-[#2E6F56]'
                                     : isClosedErr
                                     ? 'text-[#BA1A1A]'
                                     : 'text-[#B06000]'
@@ -4871,11 +4786,11 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                 · {ord.estado}
                               </span>
                             </div>
-                            <p className="text-[11px] text-[#424654] font-mono tabular-nums mt-0.5">
+                            <p className="text-[11px] text-[#556577] font-mono tabular-nums mt-0.5">
                               {ord.fecha} {ord.hora ? `· ${ord.hora}` : ''} · {ord.pago}
                             </p>
                           </div>
-                          <span className="font-mono text-sm font-bold text-[#0041A7] tabular-nums shrink-0">
+                          <span className="font-mono text-sm font-bold text-[#233345] tabular-nums shrink-0">
                             {formatCOP(ord.total)}
                           </span>
                         </div>
@@ -4884,18 +4799,18 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         {!isClosedErr ? (
                           <div className="grid grid-cols-4 gap-1.5 pt-1 text-[10px] font-semibold">
                             <div className="space-y-1">
-                              <div className="h-1.5 rounded-full bg-[#137333]" />
-                              <span className="block text-[#137333] truncate">Recibido</span>
+                              <div className="h-1.5 rounded-full bg-[#2E6F56]" />
+                              <span className="block text-[#2E6F56] truncate">Recibido</span>
                             </div>
                             <div className="space-y-1">
                               <div
                                 className={`h-1.5 rounded-full ${
-                                  step2Done ? 'bg-[#137333]' : 'bg-[#0041A7]'
+                                  step2Done ? 'bg-[#2E6F56]' : 'bg-[#233345]'
                                 }`}
                               />
                               <span
                                 className={`block truncate ${
-                                  step2Done ? 'text-[#137333]' : 'text-[#0041A7]'
+                                  step2Done ? 'text-[#2E6F56]' : 'text-[#233345]'
                                 }`}
                               >
                                 {step2Done ? 'Pagado' : 'Validando pago'}
@@ -4904,12 +4819,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <div className="space-y-1">
                               <div
                                 className={`h-1.5 rounded-full ${
-                                  step3Done ? 'bg-[#137333]' : step2Done ? 'bg-[#41BEFD]' : 'bg-[#E7E7F2]'
+                                  step3Done ? 'bg-[#2E6F56]' : step2Done ? 'bg-[#8AA1B8]' : 'bg-[#E8DEC9]'
                                 }`}
                               />
                               <span
                                 className={`block truncate ${
-                                  step3Done ? 'text-[#137333]' : step2Done ? 'text-[#0041A7]' : 'text-[#424654]'
+                                  step3Done ? 'text-[#2E6F56]' : step2Done ? 'text-[#233345]' : 'text-[#556577]'
                                 }`}
                               >
                                 {isPickup ? 'Listo sede' : hasGuide ? 'Despachado' : 'Preparando'}
@@ -4918,12 +4833,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                             <div className="space-y-1">
                               <div
                                 className={`h-1.5 rounded-full ${
-                                  step3Done ? 'bg-[#137333]' : 'bg-[#E7E7F2]'
+                                  step3Done ? 'bg-[#2E6F56]' : 'bg-[#E8DEC9]'
                                 }`}
                               />
                               <span
                                 className={`block truncate ${
-                                  step3Done ? 'text-[#137333]' : 'text-[#424654]'
+                                  step3Done ? 'text-[#2E6F56]' : 'text-[#556577]'
                                 }`}
                               >
                                 {step3Done ? 'En ruta' : 'Entrega'}
@@ -4937,12 +4852,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         )}
 
                         {(ord.transportadora || ord.guia || ord.ciudadDestino) && (
-                          <div className="rounded-lg bg-[#F2F3FE] px-3 py-2 text-[11px] text-[#001848] flex flex-wrap items-center justify-between gap-2">
+                          <div className="rounded-xl bg-[#E7EEF6] px-3 py-2 text-[11px] text-[#233345] flex flex-wrap items-center justify-between gap-2">
                             <span>
                               {ord.ciudadDestino ? `Destino: ${ord.ciudadDestino}` : 'Entrega coordinada'}
                             </span>
                             {(ord.transportadora || ord.guia) && (
-                              <span className="font-mono font-semibold text-[#0041A7]">
+                              <span className="font-mono font-semibold text-[#233345]">
                                 {ord.transportadora || ''} {ord.guia ? `· Guía ${ord.guia}` : ''}
                               </span>
                             )}
@@ -4950,7 +4865,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                         )}
 
                         {ord.items && ord.items.length > 0 && (
-                          <p className="text-[11px] text-[#424654] truncate">
+                          <p className="text-[11px] text-[#556577] truncate">
                             {ord.items.map((it) => `${it.qty}× ${it.nombre}`).join(', ')}
                           </p>
                         )}
@@ -4990,7 +4905,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                                 setRefreshingOrderId(null);
                               }
                             }}
-                            className="min-h-[34px] px-3 rounded-lg border border-[#C3C6D7] bg-[#F2F3FE] hover:border-[#0041A7] text-[11px] font-semibold text-[#001848] inline-flex items-center gap-1.5 disabled:opacity-60"
+                            className="min-h-[34px] px-3.5 rounded-full border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-[11px] font-semibold text-[#233345] inline-flex items-center gap-1.5 disabled:opacity-60"
                           >
                             <RefreshCw
                               className={`w-3 h-3 ${refreshingOrderId === ord.id ? 'animate-spin' : ''}`}
@@ -5003,7 +4918,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                               href={waTrackHref}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="min-h-[34px] px-3 rounded-lg bg-[#22A875] hover:bg-[#1C9164] text-white text-[11px] font-bold inline-flex items-center gap-1.5"
+                              className="min-h-[34px] px-3.5 rounded-full bg-[#2E6F56] hover:bg-[#245844] text-[#FBF8F3] text-[11px] font-semibold inline-flex items-center gap-1.5"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                               WhatsApp
@@ -5042,7 +4957,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
           rel="noopener noreferrer"
           title="Chatear por WhatsApp"
           aria-label={`Chatear por WhatsApp con ${displayStoreName}`}
-          className="fixed right-3.5 bottom-20 lg:bottom-5 z-30 w-11 h-11 rounded-full bg-[#22A875] hover:bg-[#1C9164] text-white shadow-lg shadow-[#073568]/25 flex items-center justify-center active:scale-95 transition-transform"
+          className="fixed right-3.5 bottom-20 lg:bottom-5 z-30 w-11 h-11 rounded-full bg-[#2E6F56] hover:bg-[#245844] text-[#FBF8F3] shadow-lg shadow-[#233345]/20 flex items-center justify-center active:scale-95 transition-transform"
         >
           <MessageCircle className="w-5 h-5" />
         </a>
@@ -5057,7 +4972,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
         !policyModal && (
           <nav
             aria-label="Navegación rápida de tienda móvil"
-            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#C3C6D7] bg-white/95 backdrop-blur-md pb-safe shadow-[0_-6px_20px_-10px_rgba(0,24,72,0.18)]"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#DFD4C3] bg-[#FBF8F3]/95 backdrop-blur-md pb-safe shadow-[0_-6px_20px_-10px_rgba(35,51,69,0.14)]"
           >
             <div className="grid grid-cols-4 min-h-[54px] px-1">
               <button
@@ -5065,8 +4980,8 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                 onClick={() => handleSelectDepartment('all')}
                 className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors ${
                   departmentFilter === 'all' && category === 'Todas'
-                    ? 'text-[#0041A7]'
-                    : 'text-[#424654]'
+                    ? 'text-[#233345]'
+                    : 'text-[#556577]'
                 }`}
               >
                 <Store className="w-4 h-4" />
@@ -5075,7 +4990,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
               <button
                 type="button"
                 onClick={() => scrollToSection('web-catalogo')}
-                className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#424654] hover:text-[#0041A7] transition-colors"
+                className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#556577] hover:text-[#233345] transition-colors"
               >
                 <Search className="w-4 h-4" />
                 <span>Catálogo</span>
@@ -5086,12 +5001,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   recordStorefrontUxEvent(empresa.id, 'click', 'cart');
                   setCartOpen(true);
                 }}
-                className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#0041A7]"
+                className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#233345]"
               >
                 <div className="relative">
                   <ShoppingCart className="w-4 h-4" />
                   {cartCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0041A7] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#233345] text-[#FBF8F3] text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
                       {cartCount}
                     </span>
                   )}
@@ -5104,12 +5019,12 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
                   setTrackLookupError(null);
                   setTrackOpen(true);
                 }}
-                className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#424654] hover:text-[#0041A7] transition-colors"
+                className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#556577] hover:text-[#233345] transition-colors"
               >
                 <div className="relative">
                   <PackageCheck className="w-4 h-4" />
                   {trackedOrders.length > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#137333] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#2E6F56] text-[#FBF8F3] text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
                       {trackedOrders.length}
                     </span>
                   )}

@@ -1,16 +1,34 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --color-cream: #FBF8F3;
+  --color-cream-soft: #F7F3EC;
+  --color-beige: #F3ECE1;
+  --color-beige-deep: #E8DEC9;
+  --color-beige-border: #DFD4C3;
+  --color-cream-blue: #E7EEF6;
+  --color-cream-blue-deep: #D5E2F0;
+  --color-silver-blue: #8AA1B8;
+  --color-silver-blue-deep: #5A738E;
+  --color-slate-ink: #233345;
+  --color-slate-muted: #556577;
+  --color-sage-ok: #2E6F56;
+}
+
 @layer base {
   :root {
-    --font-display: 'Alatsi', system-ui, sans-serif;
-    --font-sans: 'Instrument Sans', system-ui, sans-serif;
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'Source Code Pro', ui-monospace, monospace;
   }
 
   html {
     font-family: var(--font-sans);
+    background-color: #FBF8F3;
+    color: #233345;
     -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -31,22 +49,22 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Architectural square grid ("cuadros") matching YA'BI Store design across all modules */
+/* Architectural cozy grid ("cuadros") in Minimalist Cream-Blue & Beige across POS and Admin */
 .yabi-grid-bg {
-  background-color: #E5F5FF;
+  background-color: #FBF8F3;
   background-image:
-    linear-gradient(to right, rgba(18, 102, 197, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(18, 102, 197, 0.055) 1px, transparent 1px),
-    linear-gradient(135deg, #D8F1FF 0%, #E5F5FF 50%, #EFF9FF 100%);
+    linear-gradient(to right, rgba(138, 161, 184, 0.085) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(138, 161, 184, 0.085) 1px, transparent 1px),
+    linear-gradient(135deg, #FBF8F3 0%, #F7F3EC 52%, #E7EEF6 100%);
   background-size: 48px 48px, 48px 48px, 100% 100%;
   background-attachment: scroll, scroll, fixed;
 }
 
 .dark .yabi-grid-bg {
-  background-color: #050a14;
+  background-color: #1A2431;
   background-image:
-    linear-gradient(to right, rgba(0, 200, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 200, 255, 0.08) 1px, transparent 1px);
+    linear-gradient(to right, rgba(138, 161, 184, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(138, 161, 184, 0.09) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 
@@ -61,12 +79,12 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.25);
+  background: rgba(90, 115, 142, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgba(90, 115, 142, 0.48);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -78,96 +96,104 @@
 }
 
 /* =========================================================
-   YA'BI E-COMMERCE DUAL THEME TOKENS
-   Tema 1: Azul Moderno Premium (Brand Navy + Cobalt + Cyan)
-   Tema 2: Gris Claro Premium (Superficie neutra + Navy accent)
+   YA'BI COZY CREAM-BLUE & BEIGE DUAL THEME TOKENS
+   Tema 1 ('azul'): Crema Azul Acogedor (#E7EEF6 + #FBF8F3 + #233345)
+   Tema 2 ('gris'): Crema Beige Minimalista (#FBF8F3 + #F3ECE1 + #233345)
    ========================================================= */
 [data-store-theme='azul'] {
-  --yb-bg: #F2F6FF;
-  --yb-bg-tint: #FAF8FF;
-  --yb-surface: #FFFFFF;
-  --yb-surface-soft: #F2F3FE;
-  --yb-surface-elevated: #FFFFFF;
-  --yb-border: #C3C6D7;
-  --yb-border-hover: #0057D9;
-  --yb-ink: #001848;
-  --yb-text: #191B23;
-  --yb-muted: #424654;
-  --yb-primary: #0041A7;
-  --yb-primary-hover: #0057D9;
-  --yb-deep: #001848;
-  --yb-luminous: #41BEFD;
-  --yb-green: #137333;
-  --yb-green-hover: #0F5D29;
-  --yb-header-bg: linear-gradient(135deg, #001848 0%, #003584 58%, #0041A7 100%);
-  --yb-nav-bg: rgba(255, 255, 255, 0.96);
-  --yb-hero-bg: linear-gradient(135deg, #001848 0%, #00276B 62%, #0041A7 100%);
-  --yb-footer-bg: linear-gradient(180deg, #001848 0%, #001033 100%);
-  --yb-card-shadow: 0 8px 24px -14px rgba(0, 24, 72, 0.14), 0 2px 6px -2px rgba(0, 65, 167, 0.06);
-  --yb-card-shadow-hover: 0 18px 36px -14px rgba(0, 65, 167, 0.22), 0 6px 14px -4px rgba(0, 24, 72, 0.10);
+  --yb-bg: #FBF8F3;
+  --yb-bg-tint: #E7EEF6;
+  --yb-surface: #F7F3EC;
+  --yb-surface-soft: #F3ECE1;
+  --yb-surface-elevated: #FBF8F3;
+  --yb-border: #DFD4C3;
+  --yb-border-hover: #8AA1B8;
+  --yb-ink: #233345;
+  --yb-text: #233345;
+  --yb-muted: #556577;
+  --yb-primary: #233345;
+  --yb-primary-hover: #5A738E;
+  --yb-deep: #233345;
+  --yb-luminous: #8AA1B8;
+  --yb-green: #2E6F56;
+  --yb-green-hover: #245844;
+  --yb-header-bg: rgba(251, 248, 243, 0.94);
+  --yb-nav-bg: rgba(251, 248, 243, 0.96);
+  --yb-hero-bg: linear-gradient(135deg, #E7EEF6 0%, #FBF8F3 52%, #F3ECE1 100%);
+  --yb-footer-bg: #F3ECE1;
+  --yb-card-shadow: 0 8px 24px -16px rgba(35, 51, 69, 0.14), 0 2px 6px -2px rgba(90, 115, 142, 0.08);
+  --yb-card-shadow-hover: 0 18px 34px -16px rgba(35, 51, 69, 0.2), 0 6px 14px -4px rgba(138, 161, 184, 0.16);
 }
 
 [data-store-theme='gris'] {
-  --yb-bg: #FAF8FF;
-  --yb-bg-tint: #F2F3FE;
-  --yb-surface: #FFFFFF;
-  --yb-surface-soft: #F2F3FE;
-  --yb-surface-elevated: #FFFFFF;
-  --yb-border: #C3C6D7;
-  --yb-border-hover: #0041A7;
-  --yb-ink: #001848;
-  --yb-text: #191B23;
-  --yb-muted: #424654;
-  --yb-primary: #0041A7;
-  --yb-primary-hover: #0057D9;
-  --yb-deep: #001848;
-  --yb-luminous: #41BEFD;
-  --yb-green: #137333;
-  --yb-green-hover: #0F5D29;
-  --yb-header-bg: #FFFFFF;
-  --yb-nav-bg: #FFFFFF;
-  --yb-hero-bg: linear-gradient(135deg, #001848 0%, #072863 68%, #003994 100%);
-  --yb-footer-bg: #FFFFFF;
-  --yb-card-shadow: 0 4px 16px -10px rgba(0, 24, 72, 0.09), 0 1px 4px -1px rgba(25, 27, 35, 0.04);
-  --yb-card-shadow-hover: 0 14px 28px -12px rgba(0, 24, 72, 0.15), 0 4px 10px -4px rgba(25, 27, 35, 0.06);
+  --yb-bg: #FBF8F3;
+  --yb-bg-tint: #F3ECE1;
+  --yb-surface: #F7F3EC;
+  --yb-surface-soft: #E8DEC9;
+  --yb-surface-elevated: #FBF8F3;
+  --yb-border: #DFD4C3;
+  --yb-border-hover: #8AA1B8;
+  --yb-ink: #233345;
+  --yb-text: #233345;
+  --yb-muted: #556577;
+  --yb-primary: #233345;
+  --yb-primary-hover: #5A738E;
+  --yb-deep: #233345;
+  --yb-luminous: #8AA1B8;
+  --yb-green: #2E6F56;
+  --yb-green-hover: #245844;
+  --yb-header-bg: rgba(251, 248, 243, 0.96);
+  --yb-nav-bg: rgba(251, 248, 243, 0.96);
+  --yb-hero-bg: linear-gradient(135deg, #FBF8F3 0%, #F7F3EC 50%, #E8DEC9 100%);
+  --yb-footer-bg: #F3ECE1;
+  --yb-card-shadow: 0 6px 18px -12px rgba(35, 51, 69, 0.1), 0 1px 4px -1px rgba(35, 51, 69, 0.05);
+  --yb-card-shadow-hover: 0 14px 28px -12px rgba(35, 51, 69, 0.16), 0 4px 10px -4px rgba(35, 51, 69, 0.08);
 }
 
 .yabi-store-canvas {
-  background-color: var(--yb-bg, #FAF8FF);
-  color: var(--yb-text, #191B23);
+  background-color: var(--yb-bg, #FBF8F3);
+  color: var(--yb-text, #233345);
 }
 
 [data-store-theme='azul'].yabi-store-canvas {
-  background-color: #EEF4FF;
+  background-color: #FBF8F3;
   background-image:
-    linear-gradient(to right, rgba(0, 65, 167, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 65, 167, 0.045) 1px, transparent 1px),
-    linear-gradient(160deg, #E8F1FF 0%, #F4F7FF 52%, #FAF8FF 100%);
+    linear-gradient(to right, rgba(138, 161, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(138, 161, 184, 0.06) 1px, transparent 1px),
+    radial-gradient(ellipse 90% 42% at 15% 0%, rgba(231, 238, 246, 0.85), transparent 65%);
   background-size: 48px 48px, 48px 48px, 100% 100%;
   background-attachment: scroll, scroll, fixed;
 }
 
 [data-store-theme='gris'].yabi-store-canvas {
-  background-color: #FAF8FF;
+  background-color: #FBF8F3;
   background-image:
-    linear-gradient(to right, rgba(0, 24, 72, 0.038) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(0, 24, 72, 0.038) 1px, transparent 1px),
-    radial-gradient(ellipse 80% 35% at 50% 0%, rgba(0, 87, 217, 0.04), transparent 72%);
+    linear-gradient(to right, rgba(138, 161, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(138, 161, 184, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse 80% 35% at 50% 0%, rgba(243, 236, 225, 0.75), transparent 72%);
   background-size: 48px 48px, 48px 48px, 100% 100%;
 }
 
 .yabi-store-card {
-  background-color: var(--yb-surface, #FFFFFF);
-  border-color: var(--yb-border, #C3C6D7);
+  background-color: var(--yb-surface, #F7F3EC);
+  border-color: var(--yb-border, #DFD4C3);
   box-shadow: var(--yb-card-shadow);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms ease;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease;
 }
 
 .yabi-store-card:hover {
-  border-color: var(--yb-border-hover, #0057D9);
+  border-color: var(--yb-border-hover, #8AA1B8);
   box-shadow: var(--yb-card-shadow-hover);
+}
+
+.yabi-hover-zoom {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .yabi-hover-zoom {
+  transform: scale(1.04);
 }
 
 /* Thermal UX Heatmap Overlay Blobs */
@@ -180,23 +206,29 @@
   filter: blur(12px);
 }
 .heat-critical {
-  background: radial-gradient(circle, rgba(239, 68, 68, 0.85) 0%, rgba(245, 158, 11, 0.65) 38%, rgba(0, 163, 224, 0.28) 70%, rgba(0, 87, 217, 0) 100%);
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.85) 0%, rgba(245, 158, 11, 0.65) 38%, rgba(90, 115, 142, 0.28) 70%, rgba(35, 51, 69, 0) 100%);
 }
 .heat-high {
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.82) 0%, rgba(34, 197, 94, 0.5) 45%, rgba(0, 163, 224, 0.2) 75%, rgba(0, 87, 217, 0) 100%);
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.82) 0%, rgba(46, 111, 86, 0.5) 45%, rgba(90, 115, 142, 0.2) 75%, rgba(35, 51, 69, 0) 100%);
 }
 .heat-medium {
-  background: radial-gradient(circle, rgba(34, 197, 94, 0.72) 0%, rgba(0, 163, 224, 0.45) 50%, rgba(0, 87, 217, 0) 100%);
+  background: radial-gradient(circle, rgba(46, 111, 86, 0.72) 0%, rgba(138, 161, 184, 0.45) 50%, rgba(35, 51, 69, 0) 100%);
 }
 .heat-low {
-  background: radial-gradient(circle, rgba(0, 163, 224, 0.6) 0%, rgba(0, 87, 217, 0.25) 55%, rgba(0, 87, 217, 0) 100%);
+  background: radial-gradient(circle, rgba(90, 115, 142, 0.6) 0%, rgba(138, 161, 184, 0.25) 55%, rgba(35, 51, 69, 0) 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .group:hover .yabi-hover-zoom {
+    transform: none;
   }
 }
 
@@ -207,7 +239,7 @@
 
   html, body {
     background: #ffffff !important;
-    color: #073568 !important;
+    color: #233345 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }

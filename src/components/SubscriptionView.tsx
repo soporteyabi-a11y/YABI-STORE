@@ -81,11 +81,11 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
   return (
     <div className="space-y-6 pb-24 lg:pb-8 max-w-6xl">
       {unlinkedAccount && onClaimOwner && (
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
-            <p className="font-bold">Tu cuenta aún no está vinculada en la tabla usuarios de Supabase</p>
-            <p>
-              Si ya ejecutaste el SQL de <strong>Configuración → Copiar Solo Tablas (20 KB)</strong>, pulsa este botón para activar <strong>DIGITAL YA&apos;BI</strong> como Propietario con <strong>Plan Oro ($0/mes)</strong>.
+        <div className="rounded-2xl bg-[#9A6B26]/10 border border-[#9A6B26]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-[#233345] space-y-1">
+            <p className="font-bold text-[#9A6B26]">Tu cuenta aún no está vinculada en la tabla usuarios de Supabase</p>
+            <p className="text-[#556577]">
+              Si ya ejecutaste el SQL de <strong className="text-[#233345]">Configuración → Copiar Solo Tablas (20 KB)</strong>, pulsa este botón para activar <strong className="text-[#233345]">DIGITAL YA&apos;BI</strong> como Propietario con <strong className="text-[#233345]">Plan Oro ($0/mes)</strong>.
             </p>
           </div>
           <button
@@ -99,7 +99,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                 setClaiming(false);
               }
             }}
-            className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs font-bold shrink-0 whitespace-nowrap"
+            className="min-h-[40px] px-4 rounded-xl bg-[#9A6B26] hover:opacity-90 disabled:opacity-50 text-[#FBF8F3] text-xs font-bold shrink-0 whitespace-nowrap transition-opacity"
           >
             {claiming ? 'Activando…' : 'Activar Plan Oro Dueño ($0)'}
           </button>
@@ -110,20 +110,20 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
         <div
           className={`rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
             subEval.isBlocked
-              ? 'bg-rose-500/10 border-rose-500/35'
+              ? 'bg-[#BA1A1A]/10 border-[#BA1A1A]/35'
               : subEval.status === 'trial'
-              ? 'bg-amber-500/10 border-amber-500/35'
-              : 'bg-emerald-500/10 border-emerald-500/30'
+              ? 'bg-[#9A6B26]/10 border-[#9A6B26]/35'
+              : 'bg-[#2E6F56]/10 border-[#2E6F56]/30'
           }`}
         >
           <div className="flex items-start gap-3">
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 subEval.isBlocked
-                  ? 'bg-rose-500/20 text-rose-600 dark:text-rose-300'
+                  ? 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
                   : subEval.status === 'trial'
-                  ? 'bg-amber-500/20 text-amber-600 dark:text-amber-300'
-                  : 'bg-emerald-500/20 text-emerald-600 dark:text-[#00E87C]'
+                  ? 'bg-[#9A6B26]/15 text-[#9A6B26]'
+                  : 'bg-[#2E6F56]/15 text-[#2E6F56]'
               }`}
             >
               {subEval.isBlocked ? (
@@ -133,19 +133,19 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
               )}
             </div>
             <div className="space-y-1 text-xs">
-              <p className="font-bold text-slate-900 dark:text-white text-sm">
+              <p className="font-bold text-[#233345] text-sm">
                 {subEval.label}
               </p>
-              <p className="text-slate-700 dark:text-slate-200">{subEval.detail}</p>
+              <p className="text-[#556577]">{subEval.detail}</p>
               {subEval.endsAtIso && !subEval.isBlocked && subEval.status === 'trial' && (
-                <p className="text-slate-600 dark:text-slate-300">
+                <p className="text-[#556577]">
                   Para evitar que tu tienda se pause el{' '}
-                  <strong>{formatShortDateEs(subEval.endsAtIso)}</strong>, reporta el pago de{' '}
-                  <strong className="font-mono">{formatCOP(currentPrice)}</strong> antes de vencer el período de prueba.
+                  <strong className="text-[#233345]">{formatShortDateEs(subEval.endsAtIso)}</strong>, reporta el pago de{' '}
+                  <strong className="font-mono text-[#233345]">{formatCOP(currentPrice)}</strong> antes de vencer el período de prueba.
                 </p>
               )}
               {(platformOwner?.nequiNumero || platformOwner?.llaveBreB || platformOwner?.bancoInfo) && (
-                <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300 pt-0.5">
+                <p className="text-[11px] font-mono text-[#556577] pt-0.5">
                   {[
                     platformOwner?.nequiNumero ? `Nequi: ${platformOwner.nequiNumero}` : '',
                     platformOwner?.llaveBreB ? `Bre-B: ${platformOwner.llaveBreB}` : '',
@@ -167,7 +167,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                   href={safePayLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[40px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center whitespace-nowrap"
+                  className="min-h-[40px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center justify-center whitespace-nowrap transition-colors"
                 >
                   Pagar en línea
                 </a>
@@ -178,7 +178,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                 href={waPayUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[40px] px-4 rounded-xl bg-[#2E6F56] hover:opacity-90 text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-opacity"
               >
                 <MessageCircle className="w-4 h-4" />
                 Reportar pago por WhatsApp
@@ -189,29 +189,29 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
       )}
 
       {/* Current Plan Summary */}
-      <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#00C8FF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] border-t-2 border-t-[#5A738E] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="flex items-start gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#233345] flex items-center justify-center shrink-0">
             <Crown className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-mono text-[#556577]">
               {empresa.nombre} · ID {empresa.id}
             </p>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Plan actual: <span className="text-sky-600 dark:text-[#00C8FF]">{activePlan.toUpperCase()}</span>
+            <h2 className="font-display text-lg font-bold text-[#233345]">
+              Plan actual: <span className="text-[#5A738E]">{activePlan.toUpperCase()}</span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[#556577] mt-0.5">
               Uso actual: {productsCount} productos en catálogo · {employeesCount} usuarios activos
               {isOwner ? ' · Cuenta Propietario (exenta de cobro)' : ''}
             </p>
           </div>
         </div>
         <div className="text-left sm:text-right">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#556577]">
             {isOwner ? 'Licencia de Propietario' : 'Facturación mensual'}
           </p>
-          <p className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-[#00E87C]">
+          <p className="text-lg font-bold font-mono tabular-nums text-[#2E6F56]">
             {formatCOP(currentPrice)} / mes
           </p>
         </div>
@@ -225,42 +225,42 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
           return (
             <div
               key={plan.id}
-              className={`rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border p-5 flex flex-col justify-between gap-5 ${
+              className={`rounded-2xl bg-[#F7F3EC] border p-5 flex flex-col justify-between gap-5 shadow-xs ${
                 isCurrent
-                  ? 'border-[#00C8FF] ring-1 ring-[#00C8FF]/30'
-                  : 'border-slate-200/80 dark:border-[#0D1E35]'
+                  ? 'border-[#5A738E] ring-1 ring-[#8AA1B8]/40 bg-[#E7EEF6]/45'
+                  : 'border-[#DFD4C3]'
               }`}
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  <h3 className="font-display text-base font-bold text-[#233345]">
                     {plan.id}
                   </h3>
                   {isCurrent && (
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                    <span className="px-2 py-0.5 rounded-full bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[11px] font-bold uppercase tracking-wider text-[#233345]">
                       Activo
                     </span>
                   )}
                 </div>
                 <div className="flex items-baseline gap-2 flex-wrap">
-                  <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  <p className="text-2xl font-bold font-mono tabular-nums text-[#233345]">
                     {formatCOP(displayPrice)}
-                    <span className="text-xs font-sans font-normal text-slate-400"> /mes</span>
+                    <span className="text-xs font-sans font-normal text-[#556577]"> /mes</span>
                   </p>
                   {isOwner && (
-                    <span className="text-[11px] font-mono line-through text-slate-400">
+                    <span className="text-[11px] font-mono line-through text-[#556577]">
                       {formatCOP(plan.price)}
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{plan.desc}</p>
-                <ul className="space-y-2 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
+                <p className="text-xs text-[#556577]">{plan.desc}</p>
+                <ul className="space-y-2 pt-2 border-t border-[#DFD4C3]">
                   {plan.features.map((feat) => (
                     <li
                       key={feat}
-                      className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2"
+                      className="text-xs text-[#233345] flex items-start gap-2"
                     >
-                      <Check className="w-3.5 h-3.5 text-emerald-500 dark:text-[#00E87C] shrink-0 mt-0.5" />
+                      <Check className="w-3.5 h-3.5 text-[#2E6F56] shrink-0 mt-0.5" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -271,7 +271,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                 <button
                   type="button"
                   disabled
-                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold bg-slate-100/70 dark:bg-[#070E1A]/55 text-slate-400 cursor-default"
+                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold bg-[#E8DEC9] text-[#556577] cursor-default"
                 >
                   Plan activo
                 </button>
@@ -279,7 +279,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangePlan(plan.id)}
-                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] hover:opacity-90"
+                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3]"
                 >
                   {`Activar ${plan.id} ($0)`}
                 </button>
@@ -303,7 +303,7 @@ export const SubscriptionView: React.FC<SubscriptionViewProps> = ({
                       onChangePlan(plan.id);
                     }
                   }}
-                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] hover:opacity-90 inline-flex items-center justify-center"
+                  className="w-full min-h-[42px] rounded-xl text-xs font-semibold transition-colors bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] inline-flex items-center justify-center"
                 >
                   {`Solicitar ${plan.id}`}
                 </a>

@@ -146,14 +146,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   return (
     <div className="space-y-5 pb-24 lg:pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center p-1 bg-slate-100/70 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl w-fit">
+        <div className="flex items-center p-1 bg-[#F3ECE1] border border-[#DFD4C3] rounded-xl w-fit">
           <button
             type="button"
             onClick={() => setSegment('customers')}
             className={`min-h-[38px] px-4 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
               segment === 'customers'
-                ? 'bg-white/90 dark:bg-[#0F1E34]/80 text-slate-900 dark:text-[#00C8FF] shadow-sm font-semibold'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-[#233345] text-[#FBF8F3] shadow-xs font-semibold'
+                : 'text-[#556577] hover:text-[#233345]'
             }`}
           >
             Clientes ({customers.length})
@@ -163,8 +163,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             onClick={() => setSegment('suppliers')}
             className={`min-h-[38px] px-4 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
               segment === 'suppliers'
-                ? 'bg-white/90 dark:bg-[#0F1E34]/80 text-slate-900 dark:text-[#00C8FF] shadow-sm font-semibold'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-[#233345] text-[#FBF8F3] shadow-xs font-semibold'
+                : 'text-[#556577] hover:text-[#233345]'
             }`}
           >
             Proveedores ({suppliers.length})
@@ -173,19 +173,19 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
 
         <div className="flex items-center gap-2.5 flex-1 sm:max-w-md justify-end">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#556577] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={segment === 'customers' ? 'Buscar cliente…' : 'Buscar proveedor o NIT…'}
-              className="w-full h-11 pl-10 pr-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/45 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8] focus:ring-2 focus:ring-[#E7EEF6]"
             />
           </div>
           <button
             type="button"
             onClick={openCreateModal}
-            className="min-h-[44px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-bold flex items-center gap-2 whitespace-nowrap shrink-0 transition-colors"
           >
             <Plus className="w-4 h-4" />
             Agregar
@@ -194,36 +194,36 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       </div>
 
       {segment === 'customers' ? (
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
-          <div className="divide-y divide-slate-100 dark:divide-[#0D1E35]">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
+          <div className="divide-y divide-[#DFD4C3]/75">
             {filteredCustomers.length === 0 ? (
-              <p className="py-12 text-center text-sm text-slate-500">
+              <p className="py-12 text-center text-sm text-[#556577]">
                 No se encontraron clientes.
               </p>
             ) : (
               filteredCustomers.map((c) => (
                 <div
                   key={c.id}
-                  className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/40"
+                  className="p-4 flex items-center justify-between gap-3 hover:bg-[#F3ECE1]/55 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <p className="text-sm font-semibold text-[#233345] truncate">
                       {c.nombre}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-xs text-[#556577] truncate mt-0.5">
                       {c.ciudad} · {c.dir}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums text-right hidden sm:block">
+                    <div className="text-xs text-[#233345] font-mono tabular-nums text-right hidden sm:block">
                       <p>{c.tel}</p>
-                      <p className="text-slate-400 font-sans">{c.email}</p>
+                      <p className="text-[#556577] font-sans">{c.email}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => openEditCustomer(c)}
                       aria-label={`Editar ${c.nombre}`}
-                      className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-500 hover:text-[#00C8FF] hover:border-[#00C8FF]"
+                      className="min-h-[38px] min-w-[38px] rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345] hover:border-[#8AA1B8]"
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
@@ -242,14 +242,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                                 setDeletingId(null);
                               }
                             }}
-                            className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                            className="min-h-[38px] px-2.5 rounded-lg bg-[#BA1A1A] text-[#FBF8F3] text-xs font-bold"
                           >
                             {deletingId === `c:${c.id}` ? '…' : 'Borrar'}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-500"
+                            className="min-h-[38px] px-2 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#556577]"
                           >
                             No
                           </button>
@@ -259,7 +259,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                           type="button"
                           onClick={() => setConfirmDeleteId(`c:${c.id}`)}
                           aria-label={`Eliminar ${c.nombre}`}
-                          className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:border-rose-500/40"
+                          className="min-h-[38px] min-w-[38px] rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/40"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -271,39 +271,39 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
-          <div className="divide-y divide-slate-100 dark:divide-[#0D1E35]">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
+          <div className="divide-y divide-[#DFD4C3]/75">
             {filteredSuppliers.length === 0 ? (
-              <p className="py-12 text-center text-sm text-slate-500">
+              <p className="py-12 text-center text-sm text-[#556577]">
                 No se encontraron proveedores.
               </p>
             ) : (
               filteredSuppliers.map((s) => (
                 <div
                   key={s.id}
-                  className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/40"
+                  className="p-4 flex items-center justify-between gap-3 hover:bg-[#F3ECE1]/55 transition-colors"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                    <p className="text-sm font-semibold text-[#233345] truncate">
                       {s.empresa}
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-[#556577] mt-0.5">
                       <span className="font-mono">{s.nit}</span> · {s.contacto} · {s.cat}
                       {s.dir ? ` · ${s.dir}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     <div className="text-xs font-mono tabular-nums text-right hidden sm:block">
-                      <p className="text-slate-900 dark:text-white font-semibold">
+                      <p className="text-[#233345] font-semibold">
                         Saldo {formatCOP(s.saldo)}
                       </p>
-                      <p className="text-slate-400 font-sans">Plazo {s.plazo} · {s.tel}</p>
+                      <p className="text-[#556577] font-sans">Plazo {s.plazo} · {s.tel}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => openEditSupplier(s)}
                       aria-label={`Editar ${s.empresa}`}
-                      className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-500 hover:text-[#00C8FF] hover:border-[#00C8FF]"
+                      className="min-h-[38px] min-w-[38px] rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345] hover:border-[#8AA1B8]"
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
@@ -322,14 +322,14 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                                 setDeletingId(null);
                               }
                             }}
-                            className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 text-white text-xs font-bold"
+                            className="min-h-[38px] px-2.5 rounded-lg bg-[#BA1A1A] text-[#FBF8F3] text-xs font-bold"
                           >
                             {deletingId === `s:${s.id}` ? '…' : 'Borrar'}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[38px] px-2 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs text-slate-500"
+                            className="min-h-[38px] px-2 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#556577]"
                           >
                             No
                           </button>
@@ -339,7 +339,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                           type="button"
                           onClick={() => setConfirmDeleteId(`s:${s.id}`)}
                           aria-label={`Eliminar ${s.empresa}`}
-                          className="min-h-[38px] min-w-[38px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-400 hover:text-rose-500 hover:border-rose-500/40"
+                          className="min-h-[38px] min-w-[38px] rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/40"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -353,10 +353,10 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#233345]/45 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1]/60 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-[#233345]">
                 {segment === 'customers'
                   ? editingCustomer
                     ? 'Editar cliente'
@@ -368,7 +368,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -382,33 +382,33 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     value={cNombre}
                     onChange={(e) => setCNombre(e.target.value)}
                     placeholder="Nombre completo"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                   <input
                     value={cTel}
                     onChange={(e) => setCTel(e.target.value)}
                     placeholder="Teléfono / WhatsApp"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                   <input
                     type="email"
                     value={cEmail}
                     onChange={(e) => setCEmail(e.target.value)}
                     placeholder="Correo electrónico"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                   <div className="grid grid-cols-2 gap-2.5">
                     <input
                       value={cCiudad}
                       onChange={(e) => setCCiudad(e.target.value)}
                       placeholder="Ciudad"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                     <input
                       value={cDir}
                       onChange={(e) => setCDir(e.target.value)}
                       placeholder="Dirección"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                 </>
@@ -419,46 +419,46 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     value={sEmpresa}
                     onChange={(e) => setSEmpresa(e.target.value)}
                     placeholder="Razón social / Empresa"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                   <div className="grid grid-cols-2 gap-2.5">
                     <input
                       value={sNit}
                       onChange={(e) => setSNit(e.target.value)}
                       placeholder="NIT"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white font-mono"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] font-mono placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                     <input
                       value={sCat}
                       onChange={(e) => setSCat(e.target.value)}
                       placeholder="Categoría"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <input
                     value={sContacto}
                     onChange={(e) => setSContacto(e.target.value)}
                     placeholder="Nombre de contacto"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                   <input
                     value={sTel}
                     onChange={(e) => setSTel(e.target.value)}
                     placeholder="Teléfono"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                   <input
                     value={sDir}
                     onChange={(e) => setSDir(e.target.value)}
                     placeholder="Dirección"
-                    className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50 dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                 </>
               )}
 
               <button
                 type="submit"
-                className="w-full min-h-[46px] rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-bold mt-2"
+                className="w-full min-h-[46px] rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-bold mt-2 transition-colors"
               >
                 Guardar registro
               </button>

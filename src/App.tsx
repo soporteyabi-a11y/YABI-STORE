@@ -557,10 +557,10 @@ export default function App() {
       themeMeta.setAttribute(
         'content',
         activeTab === 'storefront' && storeTheme === 'azul'
-          ? '#073568'
+          ? '#233345'
           : storeTheme === 'azul'
-          ? '#E5F5FF'
-          : '#F3F7FC'
+          ? '#E7EEF6'
+          : '#FBF8F3'
       );
     }
     try {
@@ -3803,14 +3803,14 @@ export default function App() {
   return (
     <div
       data-store-theme={storeTheme}
-      className="min-h-screen flex relative overflow-x-clip yabi-store-canvas text-[#073568] transition-colors duration-200"
+      className="min-h-screen flex relative overflow-x-clip yabi-store-canvas text-[#233345] transition-colors duration-200"
     >
       {/* Subtle decorative concentric orbital rings matching YA'BI Store Admin canvas */}
       {!isStorefrontActive && !isPosActive && (
         <svg
           aria-hidden="true"
           className={`pointer-events-none fixed top-0 right-0 w-[440px] h-[440px] z-0 ${
-            isAzulTheme ? 'text-[#1266C5]/10' : 'text-slate-400/15'
+            isAzulTheme ? 'text-[#8AA1B8]/25' : 'text-[#DFD4C3]/55'
           }`}
           viewBox="0 0 400 400"
           fill="none"
@@ -3826,27 +3826,27 @@ export default function App() {
       <aside
         className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r backdrop-blur-md ${
           isAzulTheme
-            ? 'border-[#BCE3FA] bg-white/75'
-            : 'border-[#DCE5F0] bg-white/90'
+            ? 'border-[#DFD4C3] bg-[#F7F3EC]/95'
+            : 'border-[#DFD4C3] bg-[#F3ECE1]/95'
         }`}
       >
         {/* Brand Header & Multi-Empresa Switcher */}
-        <div ref={empresaMenuRef} className={`px-4 py-3.5 border-b relative ${isAzulTheme ? 'border-[#BCE3FA]/80' : 'border-[#DCE5F0]'}`}>
-          <div className={`rounded-xl border px-3 py-2.5 shadow-sm bg-white ${isAzulTheme ? 'border-[#BCE3FA]' : 'border-[#DCE5F0]'}`}>
+        <div ref={empresaMenuRef} className="px-4 py-3.5 border-b relative border-[#DFD4C3]">
+          <div className="rounded-xl border border-[#DFD4C3] px-3 py-2.5 shadow-xs bg-[#FBF8F3]">
             <img
               src="/assets/aistudio/image_090fd411.png"
               alt="YA'BI Store"
               className="w-full h-auto rounded-lg object-contain block brightness-[1.03] contrast-[1.02]"
             />
           </div>
-          <p className="mt-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#1266C5] truncate">
+          <p className="mt-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#5A738E] truncate">
             Software POS · Gestión
           </p>
 
           <button
             type="button"
             onClick={() => setEmpresaMenuOpen((o) => !o)}
-            className="mt-2.5 w-full p-2.5 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#0B1525]/60 hover:border-[#00C8FF] text-left transition-colors"
+            className="mt-2.5 w-full p-2.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-left transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -3854,30 +3854,30 @@ export default function App() {
                   <img
                     src={resolveEmpresaLogo(empresa)!}
                     alt={`Logo ${empresa.nombre}`}
-                    className="w-8 h-8 rounded-full object-cover scale-[1.06] border border-[#BCE3FA] bg-white shrink-0 shadow-xs"
+                    className="w-8 h-8 rounded-full object-cover scale-[1.06] border border-[#DFD4C3] bg-[#FBF8F3] shrink-0 shadow-xs"
                   />
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-white truncate">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#233345] truncate">
                     {empresa.nombre}
                   </p>
                   <div className="mt-0.5 flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-semibold text-sky-600 dark:text-[#00C8FF]">
+                    <span className="font-mono text-[10px] font-semibold text-[#5A738E]">
                       {empresa.id}
                     </span>
-                    <span className="px-1.5 py-0.5 rounded border border-purple-500/50 bg-purple-500/10 text-[9px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300">
+                    <span className="px-1.5 py-0.5 rounded border border-[#8AA1B8]/40 bg-[#E7EEF6] text-[9px] font-bold uppercase tracking-wider text-[#233345]">
                       {(empresa.plan || 'Pro').toUpperCase()}
                     </span>
                   </div>
                 </div>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                className={`w-4 h-4 text-[#556577] shrink-0 transition-transform ${
                   empresaMenuOpen ? 'rotate-180' : ''
                 }`}
               />
             </div>
-            <p className="mt-1 text-[10px] text-slate-400 truncate">
+            <p className="mt-1 text-[10px] text-[#556577] truncate">
               {dataSource === 'cloud' ? 'Supabase Live' : 'Caché Offline / Local'}
               {pendingSyncCount > 0 ? ` · ${pendingSyncCount} pend.` : ''}
               {canSwitchEmpresas && empresas.length > 1 ? ` · ${empresas.length} empresas` : ''}
@@ -3885,8 +3885,8 @@ export default function App() {
           </button>
 
           {empresaMenuOpen && (
-            <div className="absolute left-3 right-3 top-full mt-1.5 z-50 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] shadow-xl p-2 space-y-1">
-              <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+            <div className="absolute left-3 right-3 top-full mt-1.5 z-50 rounded-2xl border border-[#DFD4C3] bg-[#FBF8F3] shadow-xl p-2 space-y-1">
+              <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-widest text-[#556577]">
                 Cambiar empresa
               </p>
               <div className="max-h-48 overflow-y-auto space-y-1">
@@ -3901,15 +3901,15 @@ export default function App() {
                       onClick={() => handleSwitchEmpresa(empItem.id)}
                       className={`w-full px-2.5 py-2 rounded-xl text-left flex items-center justify-between gap-2 text-xs transition-colors ${
                         isCurrent
-                          ? 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] font-semibold'
-                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#070E1A] disabled:opacity-45'
+                          ? 'bg-[#E7EEF6] text-[#233345] font-semibold'
+                          : 'text-[#233345] hover:bg-[#F3ECE1] disabled:opacity-45'
                       }`}
                     >
                       <span className="min-w-0 truncate">
-                        <span className="font-mono text-[10px] mr-1.5">{empItem.id}</span>
+                        <span className="font-mono text-[10px] mr-1.5 text-[#5A738E]">{empItem.id}</span>
                         {empItem.nombre}
                       </span>
-                      {isCurrent && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      {isCurrent && <Check className="w-3.5 h-3.5 shrink-0 text-[#2E6F56]" />}
                     </button>
                   );
                 })}
@@ -3920,7 +3920,7 @@ export default function App() {
                   setEmpresaMenuOpen(false);
                   setActiveTab('empresas');
                 }}
-                className="w-full mt-1 px-2.5 py-2 rounded-xl border-t border-slate-100 dark:border-[#0D1E35] text-xs font-semibold text-sky-600 dark:text-[#00C8FF] hover:bg-slate-50 dark:hover:bg-[#070E1A] flex items-center gap-2"
+                className="w-full mt-1 px-2.5 py-2 rounded-xl border-t border-[#DFD4C3] text-xs font-semibold text-[#5A738E] hover:text-[#233345] hover:bg-[#F3ECE1] flex items-center gap-2"
               >
                 <Building2 className="w-3.5 h-3.5" />
                 Gestionar Multi-Empresas
@@ -3938,7 +3938,7 @@ export default function App() {
             return (
               <div
                 key={group}
-                className="rounded-xl border border-slate-200/70 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#0B1525]/35 overflow-hidden"
+                className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] overflow-hidden"
               >
                 <button
                   type="button"
@@ -3948,8 +3948,8 @@ export default function App() {
                   }
                   className={`w-full min-h-[42px] px-3 py-2 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
                     activeItemInGroup || isGroupOpen
-                      ? 'bg-sky-500/10 dark:bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-[#0B1525]'
+                      ? 'bg-[#E7EEF6]/80 text-[#233345]'
+                      : 'text-[#556577] hover:bg-[#F3ECE1]'
                   }`}
                 >
                   <div className="min-w-0">
@@ -3957,13 +3957,13 @@ export default function App() {
                       {group}
                     </p>
                     {activeItemInGroup && !isGroupOpen && (
-                      <p className="text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      <p className="text-[11px] font-semibold text-[#233345] truncate">
                         {activeItemInGroup.label}
                       </p>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
+                    <span className="text-[10px] font-mono tabular-nums text-[#556577]">
                       {items.length}
                     </span>
                     <ChevronDown
@@ -3975,7 +3975,7 @@ export default function App() {
                 </button>
 
                 {isGroupOpen && (
-                  <div className="p-1.5 space-y-1 border-t border-slate-200/70 dark:border-[#0D1E35] bg-white/75 dark:bg-[#070E1A]/55">
+                  <div className="p-1.5 space-y-1 border-t border-[#DFD4C3] bg-[#FBF8F3]">
                     {items.map((item) => {
                       const Icon = item.icon;
                       const active = activeTab === item.id;
@@ -3987,8 +3987,8 @@ export default function App() {
                           onClick={() => handleEnterModule(item.id)}
                           className={`w-full min-h-[36px] px-2.5 rounded-lg text-[13px] font-medium flex items-center justify-between gap-2 transition-colors whitespace-nowrap cursor-pointer ${
                             active
-                              ? 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-sky-500/30 dark:border-[#00C8FF]/30'
-                              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0B1525] border border-transparent'
+                              ? 'bg-[#233345] text-[#FBF8F3] border border-[#233345]'
+                              : 'text-[#556577] hover:text-[#233345] hover:bg-[#F3ECE1] border border-transparent'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
@@ -3999,8 +3999,8 @@ export default function App() {
                             <span
                               className={`min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-mono font-bold flex items-center justify-center ${
                                 active
-                                  ? 'bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14]'
-                                  : 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF]'
+                                  ? 'bg-[#E7EEF6] text-[#233345]'
+                                  : 'bg-[#E7EEF6] text-[#5A738E]'
                               }`}
                             >
                               {count}
@@ -4017,14 +4017,14 @@ export default function App() {
         </nav>
 
         {/* Bottom Storefront Link */}
-        <div className="p-3 border-t border-slate-200 dark:border-[#0D1E35] space-y-2">
+        <div className="p-3 border-t border-[#DFD4C3] space-y-2">
           <button
             type="button"
             onClick={() => setActiveTab('storefront')}
-            className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
+            className={`w-full min-h-[40px] px-3 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
               activeTab === 'storefront'
-                ? 'bg-sky-500/15 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF]'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#0B1525]'
+                ? 'bg-[#233345] text-[#FBF8F3]'
+                : 'text-[#233345] bg-[#FBF8F3] border border-[#DFD4C3] hover:border-[#8AA1B8]'
             }`}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -4032,13 +4032,13 @@ export default function App() {
           </button>
 
           {userProfile ? (
-            <div className="p-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#0B1525]/60 space-y-2">
+            <div className="p-2.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] space-y-2">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-slate-800 dark:text-white truncate">
+                  <p className="text-[11px] font-semibold text-[#233345] truncate">
                     {userProfile.nombre}
                   </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[10px] text-[#556577] truncate">
                     {userProfile.email || userProfile.rol}
                   </p>
                 </div>
@@ -4047,7 +4047,7 @@ export default function App() {
                   title="Cerrar sesión"
                   aria-label="Cerrar sesión"
                   onClick={handleLogout}
-                  className="min-h-[30px] min-w-[30px] rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-500 hover:text-rose-500 hover:border-rose-500/40 shrink-0"
+                  className="min-h-[30px] min-w-[30px] rounded-lg border border-[#DFD4C3] flex items-center justify-center text-[#556577] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/40 shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
@@ -4055,9 +4055,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
-                className="w-full min-h-[32px] px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-[11px] font-medium text-sky-600 dark:text-[#00C8FF] hover:bg-slate-100 dark:hover:bg-[#070E1A] flex items-center justify-center gap-1.5"
+                className="w-full min-h-[32px] px-2.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-[11px] font-medium text-[#233345] hover:border-[#8AA1B8] flex items-center justify-center gap-1.5"
               >
-                <LogIn className="w-3 h-3" />
+                <LogIn className="w-3 h-3 text-[#5A738E]" />
                 Cambiar cuenta / Registrar
               </button>
             </div>
@@ -4065,9 +4065,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
-              className="w-full min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#0B1525] flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full min-h-[38px] px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345] hover:border-[#8AA1B8] flex items-center justify-center gap-2 cursor-pointer"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#00C8FF]" />
+              <LogIn className="w-3.5 h-3.5 text-[#5A738E]" />
               Iniciar sesión
             </button>
           )}
@@ -4083,11 +4083,11 @@ export default function App() {
           className={`sticky top-0 z-30 h-14 px-4 sm:px-6 border-b backdrop-blur-md flex items-center justify-between gap-3 ${
             isPosActive
               ? isAzulTheme
-                ? 'border-b-2 border-[#1266C5] bg-white/88 text-[#073568] shadow-[0_6px_18px_-12px_rgba(7,53,104,0.28)]'
-                : 'border-[#DCE5F0] bg-white/95 text-[#073568]'
+                ? 'border-b-2 border-[#8AA1B8] bg-[#FBF8F3]/95 text-[#233345] shadow-xs'
+                : 'border-[#DFD4C3] bg-[#F3ECE1]/95 text-[#233345]'
               : isAzulTheme
-              ? 'border-[#BCE3FA] bg-white/80 text-[#073568]'
-              : 'border-[#DCE5F0] bg-white/95 text-[#073568]'
+              ? 'border-[#DFD4C3] bg-[#FBF8F3]/95 text-[#233345]'
+              : 'border-[#DFD4C3] bg-[#F3ECE1]/95 text-[#233345]'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -4096,7 +4096,7 @@ export default function App() {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Abrir menú de módulos"
-                className="lg:hidden min-h-[36px] min-w-[36px] shrink-0 rounded-lg border border-slate-200/80 bg-white/85 flex items-center justify-center text-[#073568]"
+                className="lg:hidden min-h-[36px] min-w-[36px] shrink-0 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] flex items-center justify-center text-[#233345]"
               >
                 <Menu className="w-4 h-4" />
               </button>
@@ -4105,11 +4105,11 @@ export default function App() {
               <img
                 src="/assets/aistudio/image_090fd411.png"
                 alt="YA'BI Store"
-                className="h-7 sm:h-9 w-auto rounded-lg border border-[#BCE3FA] bg-white px-1.5 sm:px-2 py-0.5 object-contain shrink-0 shadow-xs brightness-[1.03] contrast-[1.02]"
+                className="h-7 sm:h-9 w-auto rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] px-1.5 sm:px-2 py-0.5 object-contain shrink-0 shadow-xs brightness-[1.03] contrast-[1.02]"
               />
             </div>
-            <span className={`${isPublicCustomerView ? 'hidden sm:inline' : 'hidden sm:inline lg:hidden'} text-slate-300`}>/</span>
-            <h1 className="hidden sm:block text-sm sm:text-base font-bold truncate text-[#073568]">
+            <span className={`${isPublicCustomerView ? 'hidden sm:inline' : 'hidden sm:inline lg:hidden'} text-[#8AA1B8]`}>/</span>
+            <h1 className="hidden sm:block text-sm sm:text-base font-display font-bold truncate text-[#233345]">
               {isPublicCustomerView ? empresa.nombre : activeTitle}
             </h1>
             {!isPublicCustomerView && (
@@ -4117,10 +4117,10 @@ export default function App() {
                 type="button"
                 onClick={() => setActiveTab('empresas')}
                 title="Ver o cambiar empresa activa"
-                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 hover:border-[#00C8FF] text-[11px] font-semibold text-slate-700 dark:text-slate-200 max-w-[180px]"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] hover:border-[#8AA1B8] text-[11px] font-semibold text-[#233345] max-w-[180px]"
               >
-                <Building2 className="w-3.5 h-3.5 text-[#00C8FF] shrink-0" />
-                <span className="font-mono text-sky-600 dark:text-[#00C8FF] shrink-0">{empresa.id}</span>
+                <Building2 className="w-3.5 h-3.5 text-[#5A738E] shrink-0" />
+                <span className="font-mono text-[#5A738E] shrink-0">{empresa.id}</span>
                 <span className="truncate">{empresa.nombre}</span>
               </button>
             )}
@@ -4128,7 +4128,7 @@ export default function App() {
 
           <div className="flex items-center gap-2 shrink-0">
             {!isOnline && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-amber-500 font-medium px-2">
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#9A6B26] font-medium px-2">
                 <WifiOff className="w-3.5 h-3.5" />
                 Offline{pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
               </span>
@@ -4144,26 +4144,26 @@ export default function App() {
                     title="Pedidos online y alertas"
                     className={`relative min-h-[36px] min-w-[36px] px-2.5 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors ${
                       unreadNotificationsCount > 0
-                        ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-300'
-                        : 'border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-slate-700 dark:text-slate-200 hover:border-[#00C8FF]'
+                        ? 'border-[#9A6B26]/40 bg-[#9A6B26]/10 text-[#9A6B26]'
+                        : 'border-[#DFD4C3] bg-[#F7F3EC] text-[#233345] hover:border-[#8AA1B8]'
                     }`}
                   >
                     <Bell className="w-4 h-4" />
                     {unreadNotificationsCount > 0 && (
-                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-[#050A14] text-[10px] font-mono font-extrabold flex items-center justify-center">
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#9A6B26] text-[#FBF8F3] text-[10px] font-mono font-extrabold flex items-center justify-center">
                         {unreadNotificationsCount}
                       </span>
                     )}
                   </button>
 
                   {notifMenuOpen && (
-                    <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] shadow-2xl z-50 overflow-hidden">
-                      <div className="px-4 py-3 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between gap-2">
+                    <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-[#DFD4C3] bg-[#FBF8F3] shadow-2xl z-50 overflow-hidden">
+                      <div className="px-4 py-3 border-b border-[#DFD4C3] bg-[#F3ECE1] flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          <p className="text-xs font-bold text-[#233345]">
                             Pedidos Tienda Online
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-[#556577]">
                             {pendingOnlineOrders.length} pendiente(s) por validar pago
                           </p>
                         </div>
@@ -4172,7 +4172,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={handleRequestBrowserNotifications}
-                              className="px-2 py-1 rounded-lg bg-sky-500/15 text-sky-700 dark:text-[#00C8FF] text-[10px] font-semibold"
+                              className="px-2 py-1 rounded-lg bg-[#E7EEF6] text-[#233345] text-[10px] font-semibold"
                             >
                               Activar avisos
                             </button>
@@ -4185,7 +4185,7 @@ export default function App() {
                                   prev.map((n) => ({...n, read: true}))
                                 )
                               }
-                              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-[10px] font-medium text-slate-500 dark:text-slate-300"
+                              className="px-2 py-1 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-[10px] font-medium text-[#556577]"
                             >
                               Leídas
                             </button>
@@ -4193,10 +4193,10 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-[#0D1E35]">
+                      <div className="max-h-80 overflow-y-auto divide-y divide-[#DFD4C3]/70">
                         {trialDueEmpresas.length > 0 && (
-                          <div className="px-4 py-2.5 bg-amber-500/10 space-y-1.5">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                          <div className="px-4 py-2.5 bg-[#9A6B26]/10 space-y-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B26]">
                               Suscripciones por revisar ({trialDueEmpresas.length})
                             </p>
                             {trialDueEmpresas.map((subEmp) => {
@@ -4211,10 +4211,10 @@ export default function App() {
                                   }}
                                   className="w-full text-left flex items-center justify-between gap-2 text-[11px] hover:underline"
                                 >
-                                  <span className="font-semibold text-slate-900 dark:text-white truncate">
+                                  <span className="font-semibold text-[#233345] truncate">
                                     {subEmp.nombre} ({subEmp.id})
                                   </span>
-                                  <span className="font-mono text-[10px] text-amber-700 dark:text-amber-300 shrink-0">
+                                  <span className="font-mono text-[10px] text-[#9A6B26] shrink-0">
                                     {ev.label}
                                   </span>
                                 </button>
@@ -4225,7 +4225,7 @@ export default function App() {
                         {pendingOnlineOrders.length === 0 &&
                         orderNotifications.length === 0 &&
                         trialDueEmpresas.length === 0 ? (
-                          <p className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                          <p className="px-4 py-8 text-center text-xs text-[#556577]">
                             Cuando un cliente compre en tu tienda online recibirás una alerta aquí al instante.
                           </p>
                         ) : (
@@ -4243,24 +4243,24 @@ export default function App() {
                                   setNotifMenuOpen(false);
                                   setActiveTab('sales');
                                 }}
-                                className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-[#0E1A2E]/60 transition-colors flex items-start justify-between gap-2.5"
+                                className="w-full px-4 py-3 text-left hover:bg-[#F3ECE1] transition-colors flex items-start justify-between gap-2.5"
                               >
                                 <div className="min-w-0">
-                                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  <p className="text-xs font-bold text-[#233345] truncate">
                                     {po.orden} · {po.cliente}
                                   </p>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                  <p className="text-[11px] text-[#556577] truncate mt-0.5">
                                     {po.producto} · {po.pago}
                                   </p>
-                                  <p className="text-[10px] text-amber-600 dark:text-amber-300 mt-0.5 font-medium">
+                                  <p className="text-[10px] text-[#9A6B26] mt-0.5 font-medium">
                                     Verificar comprobante antes de aprobar o entregar
                                   </p>
                                 </div>
                                 <div className="text-right shrink-0">
-                                  <p className="text-xs font-mono font-bold text-slate-900 dark:text-white">
+                                  <p className="text-xs font-mono font-bold text-[#233345]">
                                     {formatCOP(po.total)}
                                   </p>
-                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[9px] font-bold uppercase">
+                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#9A6B26]/12 text-[#9A6B26] text-[9px] font-bold uppercase">
                                     Pendiente
                                   </span>
                                 </div>
@@ -4283,17 +4283,17 @@ export default function App() {
                                     setNotifMenuOpen(false);
                                     setActiveTab('sales');
                                   }}
-                                  className="w-full px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-[#0E1A2E]/60 transition-colors flex items-center justify-between gap-2"
+                                  className="w-full px-4 py-3 text-left hover:bg-[#F3ECE1] transition-colors flex items-center justify-between gap-2"
                                 >
                                   <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                    <p className="text-xs font-semibold text-[#233345] truncate">
                                       {n.orden} · {n.cliente}
                                     </p>
-                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    <p className="text-[11px] text-[#556577]">
                                       {n.pago} · {n.fecha} {n.hora || ''}
                                     </p>
                                   </div>
-                                  <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                                  <span className="text-xs font-mono font-bold text-[#233345] shrink-0">
                                     {formatCOP(n.total)}
                                   </span>
                                 </button>
@@ -4309,9 +4309,9 @@ export default function App() {
                   type="button"
                   onClick={() => setScannerOpen(true)}
                   aria-label="Escáner"
-                  className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
+                  className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-[11px] font-bold uppercase tracking-wider text-[#233345] hover:border-[#8AA1B8] items-center gap-1.5"
                 >
-                  <Camera className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  <Camera className="w-3.5 h-3.5 text-[#5A738E]" />
                   <span>Escáner</span>
                 </button>
 
@@ -4319,9 +4319,9 @@ export default function App() {
                   type="button"
                   onClick={() => setEmailsOpen(true)}
                   aria-label="Emails"
-                  className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
+                  className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-[11px] font-bold uppercase tracking-wider text-[#233345] hover:border-[#8AA1B8] items-center gap-1.5"
                 >
-                  <Mail className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  <Mail className="w-3.5 h-3.5 text-[#5A738E]" />
                   <span>Emails</span>
                 </button>
 
@@ -4329,9 +4329,9 @@ export default function App() {
                   type="button"
                   onClick={handleExportActiveCSV}
                   aria-label="Exportar CSV"
-                  className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
+                  className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-[11px] font-bold uppercase tracking-wider text-[#233345] hover:border-[#8AA1B8] items-center gap-1.5"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#00C8FF]" />
+                  <Download className="w-3.5 h-3.5 text-[#5A738E]" />
                   <span>CSV</span>
                 </button>
 
@@ -4349,9 +4349,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={install}
-                className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 text-xs font-semibold text-sky-600 dark:text-[#00C8FF] items-center gap-1.5 whitespace-nowrap"
+                className="hidden md:inline-flex min-h-[36px] px-3 rounded-lg border border-[#8AA1B8]/40 bg-[#E7EEF6] text-xs font-semibold text-[#233345] items-center gap-1.5 whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-3.5 h-3.5 text-[#5A738E]" />
                 Instalar
               </button>
             )}
@@ -4359,41 +4359,37 @@ export default function App() {
             <div
               role="group"
               aria-label="Selector de tema global de la aplicación"
-              className={`inline-flex items-center p-0.5 rounded-lg border shrink-0 ${
-                isAzulTheme
-                  ? 'bg-[#EAF7FF]/90 border-[#BCE3FA]'
-                  : 'bg-[#F3F7FC] border-[#DCE5F0]'
-              }`}
+              className="inline-flex items-center p-0.5 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] shrink-0"
             >
               <button
                 type="button"
                 onClick={() => setStoreTheme('azul')}
                 aria-pressed={isAzulTheme}
-                aria-label="Tema Azul Celeste"
-                title="Tema Azul Celeste en toda la app"
+                aria-label="Tema Crema Azul"
+                title="Tema Crema Azul en toda la app"
                 className={`h-7 px-2 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
                   isAzulTheme
-                    ? 'bg-[#1266C5] text-white shadow-sm'
-                    : 'text-[#556E8A] hover:text-[#073568]'
+                    ? 'bg-[#233345] text-[#FBF8F3] shadow-xs'
+                    : 'text-[#556577] hover:text-[#233345]'
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-[#8DD8FF] border border-white/70 shrink-0" />
-                <span className="hidden xl:inline">Azul</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E7EEF6] border border-[#8AA1B8] shrink-0" />
+                <span className="hidden xl:inline">Crema Azul</span>
               </button>
               <button
                 type="button"
                 onClick={() => setStoreTheme('gris')}
                 aria-pressed={!isAzulTheme}
-                aria-label="Tema Gris Claro"
-                title="Tema Gris Claro en toda la app"
+                aria-label="Tema Beige"
+                title="Tema Beige en toda la app"
                 className={`h-7 px-2 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
                   !isAzulTheme
-                    ? 'bg-white text-[#073568] border border-[#DCE5F0] shadow-sm'
-                    : 'text-[#556E8A] hover:text-[#073568]'
+                    ? 'bg-[#233345] text-[#FBF8F3] shadow-xs'
+                    : 'text-[#556577] hover:text-[#233345]'
                 }`}
               >
-                <span className="w-2.5 h-2.5 rounded-full bg-[#DCE5F0] border border-slate-400/50 shrink-0" />
-                <span className="hidden xl:inline">Gris Claro</span>
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E8DEC9] border border-[#DFD4C3] shrink-0" />
+                <span className="hidden xl:inline">Beige</span>
               </button>
             </div>
 
@@ -4401,9 +4397,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('dashboard')}
-                className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-slate-200/80 dark:border-[#0D1E35] bg-white/65 dark:bg-[#0B1525]/50 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-[#00C8FF] items-center gap-1.5"
+                className="hidden sm:inline-flex min-h-[36px] px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs font-medium text-[#233345] hover:border-[#8AA1B8] items-center gap-1.5"
               >
-                <LayoutDashboard className="w-3.5 h-3.5 text-[#00C8FF]" />
+                <LayoutDashboard className="w-3.5 h-3.5 text-[#5A738E]" />
                 Panel
               </button>
             )}
@@ -4413,7 +4409,7 @@ export default function App() {
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
                 title="Cuenta conectada · Cambiar cuenta o cerrar sesión"
-                className="inline-flex min-h-[36px] px-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
+                className="inline-flex min-h-[36px] px-3 rounded-lg border border-[#2E6F56]/30 bg-[#2E6F56]/12 text-[#2E6F56] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
               >
                 <UserCheck className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline max-w-[120px] truncate">
@@ -4427,7 +4423,7 @@ export default function App() {
                   setAuthModalMode('login');
                   setAuthModalOpen(true);
                 }}
-                className="inline-flex min-h-[36px] px-2.5 sm:px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold items-center gap-1.5 whitespace-nowrap"
+                className="inline-flex min-h-[36px] px-2.5 sm:px-3.5 rounded-lg bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5 shrink-0" />
                 <span className="sm:hidden">{isPublicCustomerView ? 'Acceso' : 'Entrar'}</span>
@@ -4452,9 +4448,9 @@ export default function App() {
             activeSubEval.status === 'trial' &&
             activeTab !== 'storefront' &&
             activeTab !== 'subscription' && (
-              <div className="mb-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-amber-900 dark:text-amber-200">
-                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+              <div className="mb-4 rounded-xl border border-[#9A6B26]/35 bg-[#9A6B26]/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-[#233345]">
+                  <Clock className="w-4 h-4 text-[#9A6B26] shrink-0" />
                   <span>
                     <strong>Prueba gratis de 7 días:</strong> te quedan{' '}
                     <strong>{activeSubEval.daysLeft} día(s)</strong> (vence el{' '}
@@ -4464,7 +4460,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('subscription')}
-                  className="min-h-[32px] px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#050A14] text-xs font-bold shrink-0"
+                  className="min-h-[32px] px-3 rounded-lg bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold shrink-0"
                 >
                   Ver pago y plan
                 </button>
@@ -4473,9 +4469,9 @@ export default function App() {
 
           {loading && activeTab !== 'storefront' && products.length === 0 ? (
             <div className="py-10 flex flex-col items-center justify-center gap-5">
-              <div className="w-full max-w-sm rounded-2xl border border-[#BCE3FA] bg-white/95 px-6 py-6 shadow-lg text-center space-y-3">
-                <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-[#D8F1FF] via-[#56B9FF] to-[#0E5CC0] p-1.5 shadow-md flex items-center justify-center">
-                  <div className="w-full h-full rounded-xl bg-white p-1.5 flex items-center justify-center">
+              <div className="w-full max-w-sm rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] px-6 py-6 shadow-md text-center space-y-3">
+                <div className="w-20 h-20 mx-auto rounded-2xl bg-[#E7EEF6] border border-[#DFD4C3] p-1.5 shadow-xs flex items-center justify-center">
+                  <div className="w-full h-full rounded-xl bg-[#FBF8F3] p-1.5 flex items-center justify-center">
                     <img
                       src="/assets/aistudio/image_76d8be1c.png"
                       alt="Ícono YA'BI Store"
@@ -4488,7 +4484,7 @@ export default function App() {
                   alt="YA'BI Store"
                   className="w-full max-w-[220px] mx-auto h-auto rounded-xl object-contain brightness-[1.03] contrast-[1.02]"
                 />
-                <p className="text-xs font-semibold text-[#1266C5]">
+                <p className="text-xs font-semibold text-[#5A738E]">
                   Iniciando YA&apos;BI STORE · Sincronizando datos…
                 </p>
               </div>
@@ -4496,7 +4492,7 @@ export default function App() {
                 {[1, 2, 3, 4].map((n) => (
                   <div
                     key={n}
-                    className="h-28 rounded-2xl bg-white/60 border border-[#BCE3FA]/60"
+                    className="h-28 rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3]"
                   />
                 ))}
               </div>
@@ -4504,22 +4500,22 @@ export default function App() {
           ) : isSubscriberWorkspaceLocked && activeTab !== 'storefront' && activeTab !== 'support' ? (
             <Suspense
               fallback={
-                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="py-12 text-center text-xs text-[#556577]">
                   Cargando módulo…
                 </div>
               }
             >
               <div className="space-y-5">
-                <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-2xl border border-[#BA1A1A]/30 bg-[#BA1A1A]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#BA1A1A]/15 text-[#BA1A1A] flex items-center justify-center shrink-0">
                       <Lock className="w-5 h-5" />
                     </div>
                     <div className="text-xs space-y-1">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      <p className="text-sm font-bold text-[#233345]">
                         Tu tienda está temporalmente pausada por vencimiento de prueba o pago pendiente
                       </p>
-                      <p className="text-slate-700 dark:text-slate-200">
+                      <p className="text-[#556577]">
                         Tus productos, clientes y ventas están guardados de forma segura. Reporta el pago de tu plan para reactivar el POS y tu tienda en línea.
                       </p>
                     </div>
@@ -4540,7 +4536,7 @@ export default function App() {
           ) : (
             <Suspense
               fallback={
-                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="py-12 text-center text-xs text-[#556577]">
                   Cargando módulo…
                 </div>
               }
@@ -4750,14 +4746,14 @@ export default function App() {
               )}
               {activeTab === 'storefront' &&
                 (isPublicStorePaused ? (
-                  <div className="max-w-xl mx-auto my-10 rounded-3xl border border-slate-200/90 dark:border-[#0D1E35] bg-white/85 dark:bg-[#0B1525]/80 p-7 sm:p-9 text-center space-y-4 shadow-sm">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center mx-auto">
+                  <div className="max-w-xl mx-auto my-10 rounded-3xl border border-[#DFD4C3] bg-[#F7F3EC] p-7 sm:p-9 text-center space-y-4 shadow-sm">
+                    <div className="w-12 h-12 rounded-2xl bg-[#9A6B26]/12 text-[#9A6B26] flex items-center justify-center mx-auto">
                       <AlertTriangle className="w-6 h-6" />
                     </div>
-                    <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                    <h2 className="text-xl font-display font-bold text-[#233345]">
                       Tienda temporalmente pausada
                     </h2>
-                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    <p className="text-sm text-[#556577] leading-relaxed">
                       Esta tienda se encuentra en revisión o pendiente de renovación de suscripción en YA&apos;BI Store. Si eres el administrador del negocio, inicia sesión para reactivarla.
                     </p>
                     <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -4765,7 +4761,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setActiveTab('subscription')}
-                          className="min-h-[42px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold"
+                          className="min-h-[42px] px-5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold transition-colors"
                         >
                           Ir a Mi Suscripción
                         </button>
@@ -4776,7 +4772,7 @@ export default function App() {
                             setAuthModalMode('login');
                             setAuthModalOpen(true);
                           }}
-                          className="min-h-[42px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold"
+                          className="min-h-[42px] px-5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold transition-colors"
                         >
                           Acceso administrador
                         </button>
@@ -4785,7 +4781,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleSwitchEmpresa('EMP001')}
-                          className="min-h-[42px] px-5 rounded-xl border border-slate-300 dark:border-[#0D1E35] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-[#00C8FF]"
+                          className="min-h-[42px] px-5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345] hover:border-[#8AA1B8]"
                         >
                           Ver tienda principal
                         </button>
@@ -4845,10 +4841,8 @@ export default function App() {
       {/* Mobile Fixed Bottom Tab Bar (5 tabs, <= 64px) */}
       {!isPublicCustomerView && (
       <nav
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t pb-safe backdrop-blur-md ${
-          isAzulTheme
-            ? 'bg-white/88 border-[#BCE3FA]'
-            : 'bg-white/95 border-[#DCE5F0]'
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[#DFD4C3] pb-safe backdrop-blur-md ${
+          isAzulTheme ? 'bg-[#FBF8F3]/95' : 'bg-[#F3ECE1]/95'
         }`}
         aria-label="Navegación móvil"
       >
@@ -4866,7 +4860,7 @@ export default function App() {
                   setActiveTab(item.id);
                 }}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-                  active ? 'text-[#1266C5]' : 'text-[#556E8A]'
+                  active ? 'text-[#233345] font-semibold' : 'text-[#556577]'
                 }`}
               >
                 <Icon className="w-5 h-5" />
@@ -4881,8 +4875,8 @@ export default function App() {
             onClick={() => setMobileMenuOpen(true)}
             className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
               !mobilePrimaryTabs.includes(activeTab)
-                ? 'text-sky-600 dark:text-[#00C8FF]'
-                : 'text-slate-500 dark:text-slate-400'
+                ? 'text-[#233345] font-semibold'
+                : 'text-[#556577]'
             }`}
           >
             <Menu className="w-5 h-5" />
@@ -4896,30 +4890,30 @@ export default function App() {
       {mobileMenuOpen && (
         <div
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/70 backdrop-blur-sm"
+          className="lg:hidden fixed inset-0 z-50 flex flex-col justify-end bg-[#233345]/45 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white dark:bg-[#0B1525] rounded-t-3xl border-t border-slate-200 dark:border-[#0D1E35] p-5 space-y-3 pb-safe max-h-[82vh] overflow-y-auto"
+            className="bg-[#FBF8F3] rounded-t-3xl border-t border-[#DFD4C3] p-5 space-y-3 pb-safe max-h-[82vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src="/assets/aistudio/image_090fd411.png"
                   alt="YA'BI Store"
-                  className="h-9 w-auto rounded-lg border border-[#BCE3FA] bg-white px-2 py-0.5 object-contain shrink-0 brightness-[1.03] contrast-[1.02]"
+                  className="h-9 w-auto rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] px-2 py-0.5 object-contain shrink-0 brightness-[1.03] contrast-[1.02]"
                 />
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold text-[#073568] truncate">
+                  <h3 className="text-base font-display font-bold text-[#233345] truncate">
                     Módulos de YA&apos;BI Store
                   </h3>
-                  <p className="text-xs text-[#556E8A] truncate">{empresa.nombre}</p>
+                  <p className="text-xs text-[#556577] truncate">{empresa.nombre}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -4933,7 +4927,7 @@ export default function App() {
                 return (
                   <div
                     key={group}
-                    className="rounded-2xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/60 overflow-hidden"
+                    className="rounded-2xl border border-[#DFD4C3] bg-[#F7F3EC] overflow-hidden"
                   >
                     <button
                       type="button"
@@ -4943,8 +4937,8 @@ export default function App() {
                       }
                       className={`w-full min-h-[46px] px-4 py-2.5 flex items-center justify-between gap-2 text-left ${
                         activeItemInGroup || isGroupOpen
-                          ? 'text-sky-600 dark:text-[#00C8FF]'
-                          : 'text-slate-700 dark:text-slate-200'
+                          ? 'text-[#233345]'
+                          : 'text-[#556577]'
                       }`}
                     >
                       <div className="min-w-0">
@@ -4952,7 +4946,7 @@ export default function App() {
                           {group}
                         </p>
                         {activeItemInGroup && !isGroupOpen && (
-                          <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                          <p className="text-xs font-semibold text-[#233345] truncate">
                             {activeItemInGroup.label}
                           </p>
                         )}
@@ -4965,7 +4959,7 @@ export default function App() {
                     </button>
 
                     {isGroupOpen && (
-                      <div className="p-2.5 pt-2 border-t border-slate-200/80 dark:border-[#0D1E35] grid grid-cols-2 gap-2 bg-white dark:bg-[#0B1525]">
+                      <div className="p-2.5 pt-2 border-t border-[#DFD4C3] grid grid-cols-2 gap-2 bg-[#FBF8F3]">
                         {items.map((item) => {
                           const Icon = item.icon;
                           const active = activeTab === item.id;
@@ -4976,8 +4970,8 @@ export default function App() {
                               onClick={() => handleEnterModule(item.id)}
                               className={`min-h-[46px] px-3 py-2.5 rounded-xl border text-left flex items-center gap-2.5 ${
                                 active
-                                  ? 'bg-sky-600 dark:bg-[#00C8FF] border-transparent text-white dark:text-[#050A14]'
-                                  : 'bg-slate-50 dark:bg-[#070E1A] border-slate-200 dark:border-[#0D1E35] text-slate-800 dark:text-slate-200'
+                                  ? 'bg-[#233345] border-transparent text-[#FBF8F3]'
+                                  : 'bg-[#F7F3EC] border-[#DFD4C3] text-[#233345]'
                               }`}
                             >
                               <Icon className="w-4 h-4 shrink-0" />
@@ -4996,8 +4990,8 @@ export default function App() {
                 onClick={() => handleEnterModule('storefront')}
                 className={`w-full min-h-[46px] px-4 rounded-2xl border text-left flex items-center gap-3 ${
                   activeTab === 'storefront'
-                    ? 'bg-sky-600 dark:bg-[#00C8FF] border-transparent text-white dark:text-[#050A14]'
-                    : 'bg-slate-50 dark:bg-[#070E1A] border-slate-200 dark:border-[#0D1E35] text-slate-800 dark:text-slate-200'
+                    ? 'bg-[#233345] border-transparent text-[#FBF8F3]'
+                    : 'bg-[#F7F3EC] border-[#DFD4C3] text-[#233345]'
                 }`}
               >
                 <ShoppingBag className="w-4 h-4 shrink-0" />
@@ -5011,7 +5005,7 @@ export default function App() {
                 setMobileMenuOpen(false);
                 setAuthModalOpen(true);
               }}
-              className="w-full min-h-[46px] rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold flex items-center justify-center gap-2"
+              className="w-full min-h-[46px] rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2"
             >
               {userProfile ? <UserCheck className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
               {userProfile ? `Cuenta: ${userProfile.email || userProfile.nombre}` : 'Iniciar sesión'}
@@ -5107,14 +5101,10 @@ export default function App() {
               key={t.id}
               className={`px-4 py-3 rounded-xl border text-xs font-medium shadow-lg pointer-events-auto ${
                 t.tone === 'error'
-                  ? 'bg-rose-600 border-rose-500 text-white'
+                  ? 'bg-[#BA1A1A] border-[#BA1A1A] text-[#FBF8F3]'
                   : t.tone === 'success'
-                  ? isStorefrontActive
-                    ? 'bg-[#073568] border-[#1266C5] text-white font-semibold'
-                    : 'bg-slate-900 dark:bg-[#00C8FF] border-slate-800 dark:border-[#00C8FF] text-white dark:text-[#050A14] font-semibold'
-                  : isStorefrontActive
-                  ? 'bg-white border-[#DCE5F0] text-[#073568]'
-                  : 'bg-white dark:bg-[#0B1525] border-slate-200 dark:border-[#0D1E35] text-slate-900 dark:text-white'
+                  ? 'bg-[#233345] border-[#233345] text-[#FBF8F3] font-semibold'
+                  : 'bg-[#F7F3EC] border-[#DFD4C3] text-[#233345]'
               }`}
             >
               {t.text}
@@ -5124,17 +5114,17 @@ export default function App() {
       )}
       {/* Deferred App Update Banner (only shown if user was actively typing or viewing a modal) */}
       {pendingUpdateApply && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[calc(100%-1.5rem)] rounded-2xl bg-[#073568] border border-[#1684E8]/60 text-white px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[calc(100%-1.5rem)] rounded-2xl bg-[#233345] border border-[#5A738E] text-[#FBF8F3] px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold">Nueva versión disponible</p>
-            <p className="text-[11px] text-blue-100 truncate">
+            <p className="text-[11px] text-[#E7EEF6] truncate">
               Se detectó una actualización reciente de YA&apos;BI Store.
             </p>
           </div>
           <button
             type="button"
             onClick={() => pendingUpdateApply()}
-            className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-[#1684E8] hover:bg-[#1266C5] text-white text-xs font-bold transition-colors"
+            className="shrink-0 min-h-[36px] px-3.5 rounded-xl bg-[#E7EEF6] hover:bg-[#D5E2F0] text-[#233345] text-xs font-bold transition-colors"
           >
             Actualizar ahora
           </button>

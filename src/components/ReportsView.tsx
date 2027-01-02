@@ -179,7 +179,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     nombre: "YA'BI Store",
     iva: 0,
     plan: 'Pro',
-    color: '#00C8FF',
+    color: '#5A738E',
     activa: true,
   };
   const storeLogo = resolveEmpresaLogo(resolvedEmpresa);
@@ -204,18 +204,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           onClick={() => setSubTab('summary')}
           className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
             subTab === 'summary'
-              ? 'bg-white dark:bg-[#0F1E34] border-sky-500/50 dark:border-[#00C8FF]/50 shadow-sm'
-              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-slate-300 dark:hover:border-[#1B3357]'
+              ? 'bg-[#FBF8F3] border-[#8AA1B8] shadow-xs'
+              : 'bg-[#F7F3EC] border-[#DFD4C3] hover:border-[#8AA1B8]/70'
           }`}
         >
-          <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#E7EEF6] text-[#233345] flex items-center justify-center shrink-0">
             <BarChart3 className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+            <p className="text-sm font-bold text-[#233345] truncate">
               Resumen y Ventas ({sales.length})
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-[#556577] truncate">
               Ingresos, utilidad, medios de pago, top productos e historial
             </p>
           </div>
@@ -226,18 +226,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           onClick={() => setSubTab('flow')}
           className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
             subTab === 'flow'
-              ? 'bg-white dark:bg-[#0F1E34] border-emerald-500/50 dark:border-[#00E87C]/50 shadow-sm'
-              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-emerald-500/35 dark:hover:border-[#00E87C]/35'
+              ? 'bg-[#FBF8F3] border-[#2E6F56] shadow-xs'
+              : 'bg-[#F7F3EC] border-[#DFD4C3] hover:border-[#2E6F56]/50'
           }`}
         >
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#2E6F56]/12 text-[#2E6F56] flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+            <p className="text-sm font-bold text-[#233345] truncate">
               Tendencia de Flujo y Clientes
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-[#556577] truncate">
               Control interno (no DIAN) · $ y %, gastos internos, cliente top y venta récord
             </p>
           </div>
@@ -248,18 +248,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           onClick={() => setSubTab('heatmap')}
           className={`p-4 rounded-2xl border text-left flex items-center gap-3.5 transition-colors ${
             subTab === 'heatmap'
-              ? 'bg-white dark:bg-[#0F1E34] border-[#0057D9]/55 dark:border-[#41BEFD]/55 shadow-sm'
-              : 'bg-white/55 dark:bg-[#0B1525]/45 border-slate-200/80 dark:border-[#0D1E35] hover:border-[#0057D9]/35 dark:hover:border-[#41BEFD]/35'
+              ? 'bg-[#FBF8F3] border-[#5A738E] shadow-xs'
+              : 'bg-[#F7F3EC] border-[#DFD4C3] hover:border-[#8AA1B8]'
           }`}
         >
-          <div className="w-10 h-10 rounded-xl bg-[#0057D9]/10 text-[#0041A7] dark:text-[#41BEFD] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#E7EEF6] text-[#5A738E] flex items-center justify-center shrink-0">
             <Flame className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+            <p className="text-sm font-bold text-[#233345] truncate">
               Mapa de calor Tienda
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-xs text-[#556577] truncate">
               Analítica UX · Clics, puntero y atención en Tienda Online
             </p>
           </div>
@@ -287,7 +287,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <>
       {/* Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center p-1 bg-slate-100/70 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl w-fit">
+        <div className="flex items-center p-1 bg-[#F3ECE1] border border-[#DFD4C3] rounded-xl w-fit">
           {(
             [
               {id: 'all', label: 'Todos los canales'},
@@ -301,8 +301,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               onClick={() => setChannelFilter(tab.id)}
               className={`min-h-[38px] px-3.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                 channelFilter === tab.id
-                  ? 'bg-white/90 dark:bg-[#0F1E34]/80 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
+                  ? 'bg-[#233345] text-[#FBF8F3] shadow-xs font-semibold'
+                  : 'text-[#556577] hover:text-[#233345]'
               }`}
             >
               {tab.label}
@@ -317,7 +317,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearReports(true)}
-                className="min-h-[44px] px-3.5 rounded-xl border border-rose-200 bg-rose-50/90 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                className="min-h-[44px] px-3.5 rounded-xl border border-[#BA1A1A]/30 bg-[#BA1A1A]/10 hover:bg-[#BA1A1A]/15 text-[#BA1A1A] text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
                 Reiniciar reportes y ventas de prueba
@@ -326,7 +326,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={() => setPrintReportOpen(true)}
-            className="min-h-[44px] px-4 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors"
           >
             <Printer className="w-4 h-4" />
             Imprimir / PDF
@@ -334,19 +334,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <button
             type="button"
             onClick={handleExportCSV}
-            className="min-h-[44px] px-4 rounded-xl border border-slate-200/80 bg-white/80 text-sm font-medium text-[#073568] hover:border-[#1266C5] flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm font-medium text-[#233345] hover:border-[#8AA1B8] flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
           >
-            <Download className="w-4 h-4 text-[#1266C5]" />
+            <Download className="w-4 h-4 text-[#5A738E]" />
             Exportar CSV
           </button>
         </div>
       </div>
 
       {onClearAllSales && confirmClearReports && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50/95 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs sm:text-sm text-rose-900">
+        <div className="rounded-2xl border border-[#BA1A1A]/30 bg-[#BA1A1A]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm text-[#233345]">
             <strong>¿Eliminar ventas de prueba y reiniciar los reportes a $0?</strong>{' '}
-            <span className="text-rose-700">Se borrarán las ventas de prueba y gastos de prueba registrados; tu catálogo e inventario no cambian.</span>
+            <span className="text-[#BA1A1A]">Se borrarán las ventas de prueba y gastos de prueba registrados; tu catálogo e inventario no cambian.</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -361,7 +361,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   setClearingReports(false);
                 }
               }}
-              className="min-h-[38px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap disabled:opacity-60"
+              className="min-h-[38px] px-4 rounded-xl bg-[#BA1A1A] hover:opacity-90 text-[#FBF8F3] text-xs font-bold whitespace-nowrap disabled:opacity-60"
             >
               {clearingReports ? 'Limpiando…' : 'Confirmar reinicio'}
             </button>
@@ -369,7 +369,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               type="button"
               disabled={clearingReports}
               onClick={() => setConfirmClearReports(false)}
-              className="min-h-[38px] px-3.5 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="min-h-[38px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345] hover:border-[#8AA1B8]"
             >
               Cancelar
             </button>
@@ -379,44 +379,40 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* KPI Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Ingresos totales</p>
-          <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 truncate">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-4 shadow-xs">
+          <p className="text-xs text-[#556577]">Ingresos totales</p>
+          <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#233345] mt-1 truncate">
             {formatCOP(stats.revenue)}
           </p>
           {stats.totalShipping > 0 && (
-            <p className="text-[11px] text-sky-600 dark:text-sky-400 mt-0.5 truncate">
+            <p className="text-[11px] text-[#5A738E] mt-0.5 truncate">
               Incluye {formatCOP(stats.totalShipping)} en envíos
             </p>
           )}
         </div>
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Utilidad estimada</p>
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-4 shadow-xs">
+          <p className="text-xs text-[#556577]">Utilidad estimada</p>
           <p
             className={`text-xl sm:text-2xl font-bold font-mono tabular-nums mt-1 truncate ${
-              stats.profit < 0
-                ? 'text-rose-600 dark:text-rose-400'
-                : 'text-emerald-600 dark:text-emerald-400'
+              stats.profit < 0 ? 'text-[#BA1A1A]' : 'text-[#2E6F56]'
             }`}
           >
             {formatCOP(stats.profit)}
           </p>
         </div>
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Margen bruto</p>
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-4 shadow-xs">
+          <p className="text-xs text-[#556577]">Margen bruto</p>
           <p
             className={`text-xl sm:text-2xl font-bold font-mono tabular-nums mt-1 ${
-              stats.marginPct < 0
-                ? 'text-rose-600 dark:text-rose-400'
-                : 'text-slate-900 dark:text-white'
+              stats.marginPct < 0 ? 'text-[#BA1A1A]' : 'text-[#233345]'
             }`}
           >
             {stats.marginPct}%
           </p>
         </div>
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Ticket promedio</p>
-          <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1 truncate">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-4 shadow-xs">
+          <p className="text-xs text-[#556577]">Ticket promedio</p>
+          <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#233345] mt-1 truncate">
             {formatCOP(stats.avgTicket)}
           </p>
         </div>
@@ -424,12 +420,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Breakdown Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-5 space-y-4 shadow-xs">
+          <h3 className="text-sm font-semibold text-[#233345]">
             Recaudo por método de pago
           </h3>
           {stats.paymentBreakdown.length === 0 ? (
-            <p className="text-xs text-slate-500">Sin ventas registradas.</p>
+            <p className="text-xs text-[#556577]">Sin ventas registradas.</p>
           ) : (
             <div className="space-y-3">
               {stats.paymentBreakdown.map(([method, amount]) => {
@@ -437,14 +433,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 return (
                   <div key={method} className="space-y-1.5">
                     <div className="flex justify-between text-xs">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">{method}</span>
-                      <span className="font-mono tabular-nums text-slate-900 dark:text-white">
+                      <span className="font-medium text-[#233345]">{method}</span>
+                      <span className="font-mono tabular-nums text-[#233345]">
                         {formatCOP(amount)} · {pct}%
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-[#E8DEC9] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-sky-600"
+                        className="h-full rounded-full bg-[#5A738E]"
                         style={{width: `${pct}%`}}
                       />
                     </div>
@@ -455,21 +451,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
         </div>
 
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-4">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-5 space-y-4 shadow-xs">
+          <h3 className="text-sm font-semibold text-[#233345]">
             Productos más vendidos
           </h3>
           {stats.topProducts.length === 0 ? (
-            <p className="text-xs text-slate-500">Sin ventas registradas.</p>
+            <p className="text-xs text-[#556577]">Sin ventas registradas.</p>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="divide-y divide-[#DFD4C3]/75">
               {stats.topProducts.map((item) => (
                 <div key={item.name} className="py-2.5 flex items-center justify-between gap-3 text-sm">
                   <div className="min-w-0">
-                    <p className="font-medium text-slate-900 dark:text-white truncate">{item.name}</p>
-                    <p className="text-xs text-slate-500 font-mono tabular-nums">{item.qty} uds.</p>
+                    <p className="font-medium text-[#233345] truncate">{item.name}</p>
+                    <p className="text-xs text-[#556577] font-mono tabular-nums">{item.qty} uds.</p>
                   </div>
-                  <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">
+                  <span className="font-mono font-semibold tabular-nums text-[#233345] shrink-0">
                     {formatCOP(item.total)}
                   </span>
                 </div>
@@ -480,30 +476,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       </div>
 
       {/* Sales Ledger */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
+        <div className="px-5 py-3.5 border-b border-[#DFD4C3] bg-[#F3ECE1]/60 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-[#233345]">
             Historial de ventas ({filteredSales.length})
           </h3>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-[#556577]">
             Cobradas: {formatCOP(stats.paidSum)} · Pendientes: {formatCOP(stats.pendingSum)}
             {stats.excludedCount > 0 ? ` · ${stats.excludedCount} devueltas/canceladas excluidas` : ''}
           </p>
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+        <div className="divide-y divide-[#DFD4C3]/75">
           {filteredSales.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-500">
+            <p className="py-10 text-center text-sm text-[#556577]">
               Aún no hay ventas en este filtro.
             </p>
           ) : (
             filteredSales.map((s) => (
               <div
                 key={s.id}
-                className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/40"
+                className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[#F3ECE1]/55 transition-colors"
               >
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#556577]">
+                    <span className="font-mono font-semibold text-[#233345]">
                       {s.orden}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -515,29 +511,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <span
                       className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
                         s.estado === 'Pagada'
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-[#00E87C]'
+                          ? 'bg-[#2E6F56]/15 text-[#2E6F56]'
                           : s.estado === 'Pendiente'
-                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          ? 'bg-[#9A6B26]/15 text-[#9A6B26]'
                           : s.estado === 'Devuelta'
-                          ? 'bg-purple-500/15 text-purple-600 dark:text-purple-300'
-                          : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          ? 'bg-[#E7EEF6] text-[#5A738E]'
+                          : 'bg-[#BA1A1A]/15 text-[#BA1A1A]'
                       }`}
                     >
                       {s.estado}
                     </span>
                   </div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-white truncate mt-0.5">
+                  <p className="text-sm font-medium text-[#233345] truncate mt-0.5">
                     {s.producto} — {s.cliente}
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                  <span className="text-sm font-bold font-mono tabular-nums text-[#233345]">
                     {formatCOP(s.total)}
                   </span>
                   <button
                     type="button"
                     onClick={() => onInspectSale(s)}
-                    className="min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    className="min-h-[40px] min-w-[40px] rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345] hover:border-[#8AA1B8]"
                     aria-label="Ver recibo"
                   >
                     <Receipt className="w-4 h-4" />
@@ -553,17 +549,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       {/* Printable Commercial Report Document Modal */}
       {printReportOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full sm:max-w-2xl bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#0D1E35] flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#073568] dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#233345]/45 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-2xl bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1]/60 flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#233345]">
                 Documento de Reporte Comercial
               </h3>
               <button
                 type="button"
                 onClick={() => setPrintReportOpen(false)}
                 aria-label="Cerrar documento de reporte"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-700"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -571,12 +567,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="p-5 overflow-y-auto space-y-4">
               <div
                 id="yabi-print-target"
-                className="rounded-xl border border-[#DCE5F0] bg-white p-5 space-y-4 text-xs text-[#073568]"
+                className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-5 space-y-4 text-xs text-[#233345]"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DCE5F0] pb-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DFD4C3] pb-4">
                   <div className="flex items-center gap-3.5">
                     {storeLogo && (
-                      <div className="w-16 h-16 rounded-full border-2 border-[#BCE3FA] bg-white shadow-sm overflow-hidden shrink-0 flex items-center justify-center">
+                      <div className="w-16 h-16 rounded-full border-2 border-[#8AA1B8]/50 bg-[#FBF8F3] shadow-xs overflow-hidden shrink-0 flex items-center justify-center">
                         <img
                           src={storeLogo}
                           alt={`Logo ${resolvedEmpresa.nombre}`}
@@ -585,60 +581,60 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </div>
                     )}
                     <div>
-                      <p className="text-base font-bold text-[#073568]">{resolvedEmpresa.nombre}</p>
-                      {resolvedEmpresa.nit && <p className="text-[#556E8A]">NIT {resolvedEmpresa.nit}</p>}
+                      <p className="text-base font-bold text-[#233345]">{resolvedEmpresa.nombre}</p>
+                      {resolvedEmpresa.nit && <p className="text-[#556577]">NIT {resolvedEmpresa.nit}</p>}
                       {(resolvedEmpresa.direccion || resolvedEmpresa.ciudad) && (
-                        <p className="text-[#556E8A]">
+                        <p className="text-[#556577]">
                           {[resolvedEmpresa.direccion, resolvedEmpresa.ciudad].filter(Boolean).join(' · ')}
                         </p>
                       )}
                       {resolvedEmpresa.telefono && (
-                        <p className="text-[#556E8A]">Tel {resolvedEmpresa.telefono}</p>
+                        <p className="text-[#556577]">Tel {resolvedEmpresa.telefono}</p>
                       )}
                     </div>
                   </div>
                   <div className="sm:text-right">
-                    <p className="font-bold text-[#1266C5] uppercase tracking-wider">
+                    <p className="font-bold text-[#5A738E] uppercase tracking-wider">
                       Reporte Comercial
                     </p>
-                    <p className="text-[#556E8A]">
+                    <p className="text-[#556577]">
                       Canal: {channelFilter === 'all' ? 'Todos los canales' : channelFilter}
                     </p>
-                    <p className="font-mono text-[#556E8A]">
+                    <p className="font-mono text-[#556577]">
                       Fecha: {new Date().toLocaleDateString('es-CO')}
                     </p>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
-                    <p className="text-[10px] text-[#556E8A]">Ingresos totales</p>
+                  <div className="rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] p-2.5">
+                    <p className="text-[10px] text-[#556577]">Ingresos totales</p>
                     <p className="text-sm font-bold font-mono">{formatCOP(stats.revenue)}</p>
                   </div>
-                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
-                    <p className="text-[10px] text-[#556E8A]">Utilidad estimada</p>
-                    <p className="text-sm font-bold font-mono text-[#22A875]">
+                  <div className="rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] p-2.5">
+                    <p className="text-[10px] text-[#556577]">Utilidad estimada</p>
+                    <p className="text-sm font-bold font-mono text-[#2E6F56]">
                       {formatCOP(stats.profit)}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
-                    <p className="text-[10px] text-[#556E8A]">Ticket promedio</p>
+                  <div className="rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] p-2.5">
+                    <p className="text-[10px] text-[#556577]">Ticket promedio</p>
                     <p className="text-sm font-bold font-mono">{formatCOP(stats.avgTicket)}</p>
                   </div>
-                  <div className="rounded-lg border border-[#DCE5F0] bg-[#F3F7FC] p-2.5">
-                    <p className="text-[10px] text-[#556E8A]">Órdenes activas</p>
+                  <div className="rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] p-2.5">
+                    <p className="text-[10px] text-[#556577]">Órdenes activas</p>
                     <p className="text-sm font-bold font-mono">{filteredSales.length}</p>
                   </div>
                 </div>
 
                 {stats.paymentBreakdown.length > 0 && (
                   <div className="space-y-1.5">
-                    <p className="font-bold text-[#073568]">Desglose por medio de pago</p>
+                    <p className="font-bold text-[#233345]">Desglose por medio de pago</p>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {stats.paymentBreakdown.map(([method, amount]) => (
                         <div
                           key={method}
-                          className="flex justify-between gap-2 rounded-lg border border-[#DCE5F0] px-2.5 py-1.5"
+                          className="flex justify-between gap-2 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] px-2.5 py-1.5"
                         >
                           <span>{method}</span>
                           <span className="font-mono font-semibold">{formatCOP(amount)}</span>
@@ -649,14 +645,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 )}
 
                 <div className="space-y-1.5">
-                  <p className="font-bold text-[#073568]">
+                  <p className="font-bold text-[#233345]">
                     Detalle de movimientos ({filteredSales.slice(0, 25).length})
                   </p>
                   {filteredSales.length === 0 ? (
-                    <p className="text-[#556E8A] py-2">No hay ventas registradas en el período.</p>
+                    <p className="text-[#556577] py-2">No hay ventas registradas en el período.</p>
                   ) : (
-                    <div className="border border-[#DCE5F0] rounded-lg overflow-hidden">
-                      <div className="divide-y divide-[#DCE5F0]">
+                    <div className="border border-[#DFD4C3] rounded-lg overflow-hidden">
+                      <div className="divide-y divide-[#DFD4C3]">
                         {filteredSales.slice(0, 25).map((s) => (
                           <div key={s.id} className="px-3 py-1.5 flex items-center justify-between gap-2">
                             <span className="truncate">
@@ -671,18 +667,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </div>
               </div>
             </div>
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-[#0D1E35] flex justify-end gap-2">
+            <div className="px-5 py-4 border-t border-[#DFD4C3] bg-[#F3ECE1]/60 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setPrintReportOpen(false)}
-                className="min-h-[42px] px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+                className="min-h-[42px] px-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#556577] hover:text-[#233345]"
               >
                 Cerrar
               </button>
               <button
                 type="button"
                 onClick={handlePrintReportDoc}
-                className="min-h-[42px] px-5 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-xs font-bold inline-flex items-center gap-2"
+                className="min-h-[42px] px-5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-2 transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 Imprimir / Guardar PDF

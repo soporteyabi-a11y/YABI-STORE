@@ -110,8 +110,8 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({onDet
           onClick={active ? stopCamera : startCamera}
           className={`min-h-[40px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
             active
-              ? 'border-rose-500/40 bg-rose-500/10 text-rose-500'
-              : 'border-[#00C8FF]/40 bg-[#00C8FF]/10 text-sky-700 dark:text-[#00C8FF]'
+              ? 'border-[#BA1A1A]/40 bg-[#BA1A1A]/10 text-[#BA1A1A]'
+              : 'border-[#8AA1B8]/50 bg-[#E7EEF6] hover:bg-[#D5E2F0] text-[#233345]'
           }`}
         >
           {active ? (
@@ -127,26 +127,26 @@ export const CameraBarcodeScanner: React.FC<CameraBarcodeScannerProps> = ({onDet
           )}
         </button>
         {active && (
-          <span className="text-[11px] font-mono text-emerald-500 dark:text-[#00E87C]">
+          <span className="text-[11px] font-mono text-[#2E6F56]">
             Enfocando código…
           </span>
         )}
       </div>
 
       {active && (
-        <div className="relative rounded-xl overflow-hidden border border-[#00C8FF]/40 bg-black aspect-[16/9]">
+        <div className="relative rounded-xl overflow-hidden border border-[#8AA1B8]/60 bg-[#233345] aspect-[16/9]">
           <video
             ref={videoRef}
             playsInline
             muted
             className="w-full h-full object-cover"
           />
-          <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-[#00C8FF]/80 shadow-[0_0_12px_#00C8FF]" />
+          <div className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 bg-[#E7EEF6] shadow-[0_0_10px_rgba(231,238,246,0.9)]" />
         </div>
       )}
 
       {statusMsg && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">{statusMsg}</p>
+        <p className="text-xs text-[#9A6B26]">{statusMsg}</p>
       )}
     </div>
   );

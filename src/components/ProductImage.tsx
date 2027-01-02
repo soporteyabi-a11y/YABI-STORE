@@ -66,8 +66,8 @@ export const ProductImage: React.FC<ProductImageProps> = ({
       <div
         className={`flex flex-col items-center justify-center ${
           tone === 'studio'
-            ? 'bg-gradient-to-br from-[#F3F7FC] to-[#E6EFFA] text-[#556E8A]'
-            : 'bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 text-slate-400 dark:text-slate-500'
+            ? 'bg-gradient-to-br from-[#F3ECE1] to-[#E7EEF6] text-[#5A738E]'
+            : 'bg-gradient-to-br from-[#F7F3EC] to-[#E7EEF6] dark:from-[#233345] dark:to-[#1A2431] text-[#5A738E] dark:text-[#8AA1B8]'
         } ${className}`}
         aria-label={alt}
       >
@@ -80,14 +80,14 @@ export const ProductImage: React.FC<ProductImageProps> = ({
     if (tone === 'studio') {
       return (
         <div
-          className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-[#F9FBFE] to-[#EEF4FC] ${className}`}
+          className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-[#FBF8F3] to-[#F3ECE1] ${className}`}
         >
           <img
             src={safeSrc}
             alt={alt}
             referrerPolicy="no-referrer"
             onError={() => setFailed(true)}
-            className={`relative z-10 w-full h-full object-contain ${flush ? 'p-2' : 'p-3 sm:p-3.5'} transition-transform duration-200 ease-out ${imgClassName}`}
+            className={`relative z-10 w-full h-full object-contain ${flush ? 'p-2' : 'p-3 sm:p-3.5'} transition-transform duration-300 ease-out yabi-hover-zoom ${imgClassName}`}
             loading="lazy"
             decoding="async"
           />
@@ -97,14 +97,14 @@ export const ProductImage: React.FC<ProductImageProps> = ({
 
     return (
       <div
-        className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-slate-100 to-slate-200/80 dark:from-[#0B172A] dark:to-[#070E1A] ${className}`}
+        className={`relative overflow-hidden flex items-center justify-center bg-gradient-to-b from-[#FBF8F3] to-[#F3ECE1] dark:from-[#233345] dark:to-[#1A2431] ${className}`}
       >
         <img
           src={safeSrc}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-35 dark:opacity-25 pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-cover scale-125 blur-xl opacity-30 dark:opacity-25 pointer-events-none select-none"
           loading="lazy"
           decoding="async"
         />
@@ -113,7 +113,7 @@ export const ProductImage: React.FC<ProductImageProps> = ({
           alt={alt}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={`relative z-10 w-full h-full object-contain ${flush ? '' : 'p-2 sm:p-2.5'} drop-shadow-[0_10px_18px_rgba(2,6,23,0.22)] transition-all duration-200 ease-out ${imgClassName}`}
+          className={`relative z-10 w-full h-full object-contain ${flush ? '' : 'p-2 sm:p-2.5'} drop-shadow-[0_10px_18px_rgba(35,51,69,0.16)] transition-all duration-300 ease-out yabi-hover-zoom ${imgClassName}`}
           loading="lazy"
           decoding="async"
         />

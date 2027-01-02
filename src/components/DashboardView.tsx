@@ -113,56 +113,52 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab('sales')}
-          className="text-left rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#00C8FF] p-4 sm:p-5 transition-colors hover:border-[#00C8FF]/60"
+          className="text-left rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] border-t-2 border-t-[#5A738E] p-4 sm:p-5 transition-colors hover:border-[#8AA1B8] shadow-xs"
         >
-          <div className="w-9 h-9 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center mb-3">
+          <div className="w-9 h-9 rounded-xl bg-[#E7EEF6] text-[#5A738E] flex items-center justify-center mb-3">
             <DollarSign className="w-4 h-4" />
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#556577]">
             Ventas pagadas
           </p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#233345]">
             {formatCOP(stats.paidRevenue)}
           </p>
-          <p className="mt-1.5 text-xs font-medium text-emerald-600 dark:text-[#00E87C]">
-            {stats.paidCount} órdenes
-          </p>
+          <p className="mt-1.5 text-xs font-medium text-[#2E6F56]">{stats.paidCount} órdenes</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab('sales')}
-          className="text-left rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#00E87C] p-4 sm:p-5 transition-colors hover:border-[#00E87C]/60"
+          className="text-left rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] border-t-2 border-t-[#2E6F56] p-4 sm:p-5 transition-colors hover:border-[#2E6F56]/60 shadow-xs"
         >
-          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center mb-3">
+          <div className="w-9 h-9 rounded-xl bg-[#2E6F56]/12 text-[#2E6F56] flex items-center justify-center mb-3">
             <ClipboardList className="w-4 h-4" />
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#556577]">
             Total órdenes
           </p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#233345]">
             {stats.totalOrders}
           </p>
-          <p className="mt-1.5 text-xs font-medium text-emerald-600 dark:text-[#00E87C]">
-            {stats.pendingCount} pendientes
-          </p>
+          <p className="mt-1.5 text-xs font-medium text-[#2E6F56]">{stats.pendingCount} pendientes</p>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigateTab('customers')}
-          className="text-left rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#A855F7] p-4 sm:p-5 transition-colors hover:border-[#A855F7]/60"
+          className="text-left rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] border-t-2 border-t-[#8AA1B8] p-4 sm:p-5 transition-colors hover:border-[#8AA1B8] shadow-xs"
         >
-          <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-[#A855F7] flex items-center justify-center mb-3">
+          <div className="w-9 h-9 rounded-xl bg-[#E7EEF6] text-[#233345] flex items-center justify-center mb-3">
             <Users className="w-4 h-4" />
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#556577]">
             Clientes activos
           </p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#233345]">
             {stats.activeCustomers}
           </p>
-          <p className="mt-1.5 text-xs font-medium text-emerald-600 dark:text-[#00E87C]">
+          <p className="mt-1.5 text-xs font-medium text-[#5A738E]">
             de {stats.totalCustomers} totales
           </p>
         </button>
@@ -172,18 +168,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={() =>
             onNavigateTab(stats.lowStockProducts.length > 0 ? 'inventory' : 'purchases')
           }
-          className="text-left rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] border-t-2 border-t-[#FF4D6D] p-4 sm:p-5 transition-colors hover:border-[#FF4D6D]/60"
+          className="text-left rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] border-t-2 border-t-[#BA1A1A] p-4 sm:p-5 transition-colors hover:border-[#BA1A1A]/60 shadow-xs"
         >
-          <div className="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-600 dark:text-[#FF4D6D] flex items-center justify-center mb-3">
+          <div className="w-9 h-9 rounded-xl bg-[#BA1A1A]/10 text-[#BA1A1A] flex items-center justify-center mb-3">
             <AlertTriangle className="w-4 h-4" />
           </div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Alertas
-          </p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#556577]">Alertas</p>
+          <p className="mt-1 text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#233345]">
             {stats.totalAlerts}
           </p>
-          <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-[#FF4D6D]">
+          <p className="mt-1.5 text-xs font-medium text-[#BA1A1A]">
             {stats.lowStockProducts.length} stock · {stats.pendingPurchases} compras
           </p>
         </button>
@@ -191,18 +185,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Omnichannel Split: Tienda Física (POS) + Tienda en Línea */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-4 sm:p-5 flex items-center justify-between gap-4">
+        <div className="rounded-2xl bg-[#E7EEF6]/65 border border-[#DFD4C3] p-4 sm:p-5 flex items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/10 dark:bg-[#00C8FF]/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] text-[#5A738E] flex items-center justify-center shrink-0">
               <Store className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#556577]">
                 Tienda Física · Caja POS
               </p>
-              <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              <p className="text-lg font-bold font-mono tabular-nums text-[#233345]">
                 {formatCOP(stats.posRevenue)}{' '}
-                <span className="text-xs font-sans font-normal text-slate-400">
+                <span className="text-xs font-sans font-normal text-[#556577]">
                   · {stats.posCount} ventas
                 </span>
               </p>
@@ -211,25 +205,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('pos')}
-            className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/55 text-xs font-semibold text-slate-800 dark:text-[#00C8FF] hover:border-[#00C8FF] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+            className="min-h-[38px] px-3.5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-xs font-semibold text-[#FBF8F3] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
           >
             <Monitor className="w-3.5 h-3.5" />
             Abrir POS
           </button>
         </div>
 
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-4 sm:p-5 flex items-center justify-between gap-4">
+        <div className="rounded-2xl bg-[#F3ECE1] border border-[#DFD4C3] p-4 sm:p-5 flex items-center justify-between gap-4 shadow-xs">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] text-[#2E6F56] flex items-center justify-center shrink-0">
               <Globe className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#556577]">
                 Tienda en Línea · Catálogo Web
               </p>
-              <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+              <p className="text-lg font-bold font-mono tabular-nums text-[#233345]">
                 {formatCOP(stats.webRevenue)}{' '}
-                <span className="text-xs font-sans font-normal text-slate-400">
+                <span className="text-xs font-sans font-normal text-[#556577]">
                   · {stats.webCount} pedidos
                 </span>
               </p>
@@ -238,9 +232,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateTab('storefront')}
-            className="min-h-[38px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/70 dark:bg-[#070E1A]/55 text-xs font-semibold text-slate-800 dark:text-[#00E87C] hover:border-[#00E87C] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
+            className="min-h-[38px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-xs font-semibold text-[#233345] inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors"
           >
-            <Globe className="w-3.5 h-3.5" />
+            <Globe className="w-3.5 h-3.5 text-[#2E6F56]" />
             Ver Tienda
           </button>
         </div>
@@ -249,18 +243,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Middle 2-Column Analytical Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Left: Ventas por producto */}
-        <section className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5">
+        <section className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 shadow-xs">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2">
-              <BarChart2 className="w-4 h-4 text-[#00C8FF]" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Ventas por producto
-              </h2>
+              <BarChart2 className="w-4 h-4 text-[#5A738E]" />
+              <h2 className="text-sm font-display font-bold text-[#233345]">Ventas por producto</h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('reports')}
-              className="text-xs font-medium text-sky-600 dark:text-[#00C8FF] hover:underline flex items-center gap-1"
+              className="text-xs font-semibold text-[#5A738E] hover:text-[#233345] flex items-center gap-1"
             >
               Reportes
               <ArrowRight className="w-3.5 h-3.5" />
@@ -269,13 +261,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {stats.salesByProduct.length === 0 ? (
             <div className="py-10 text-center">
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Aún no hay ventas registradas hoy.
-              </p>
+              <p className="text-sm text-[#556577]">Aún no hay ventas registradas hoy.</p>
               <button
                 type="button"
                 onClick={() => onNavigateTab('pos')}
-                className="mt-3 min-h-[40px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-semibold"
+                className="mt-3 min-h-[40px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-semibold transition-colors"
               >
                 Abrir Punto de Venta
               </button>
@@ -289,16 +279,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={item.name}
                     className="grid grid-cols-[minmax(110px,1fr)_1.4fr_auto] items-center gap-3"
                   >
-                    <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
-                      {item.name}
-                    </span>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-[#070E1A] overflow-hidden">
+                    <span className="text-xs text-[#233345] font-medium truncate">{item.name}</span>
+                    <div className="h-2 rounded-full bg-[#E8DEC9] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-sky-500 dark:bg-[#00C8FF]"
+                        className="h-full rounded-full bg-[#5A738E]"
                         style={{width: `${pct}%`}}
                       />
                     </div>
-                    <span className="text-xs font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                    <span className="text-xs font-mono tabular-nums font-semibold text-[#233345]">
                       {formatCOP(item.total)}
                     </span>
                   </div>
@@ -309,18 +297,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
 
         {/* Right: Actividad reciente */}
-        <section className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5">
+        <section className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 shadow-xs">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-amber-400" />
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Actividad reciente
-              </h2>
+              <Zap className="w-4 h-4 text-[#9A6B26]" />
+              <h2 className="text-sm font-display font-bold text-[#233345]">Actividad reciente</h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('sales')}
-              className="text-xs font-medium text-sky-600 dark:text-[#00C8FF] hover:underline flex items-center gap-1"
+              className="text-xs font-semibold text-[#5A738E] hover:text-[#233345] flex items-center gap-1"
             >
               Ver ventas
               <ArrowRight className="w-3.5 h-3.5" />
@@ -328,36 +314,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {recentActivity.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              Sin movimientos recientes.
-            </p>
+            <p className="py-10 text-center text-sm text-[#556577]">Sin movimientos recientes.</p>
           ) : (
-            <div className="divide-y divide-slate-100 dark:divide-[#0D1E35]">
+            <div className="divide-y divide-[#DFD4C3]/70">
               {recentActivity.map((sale) => (
                 <button
                   key={sale.id}
                   type="button"
                   onClick={() => onInspectSale(sale)}
-                  className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/45 px-2 -mx-2 rounded-lg transition-colors"
+                  className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1] px-2 -mx-2 rounded-lg transition-colors"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         sale.estado === 'Pagada'
-                          ? 'bg-[#00C8FF]'
+                          ? 'bg-[#2E6F56]'
                           : sale.estado === 'Pendiente'
-                          ? 'bg-amber-400'
+                          ? 'bg-[#9A6B26]'
                           : sale.estado === 'Devuelta'
-                          ? 'bg-purple-500'
-                          : 'bg-rose-500'
+                          ? 'bg-[#5A738E]'
+                          : 'bg-[#BA1A1A]'
                       }`}
                     />
-                    <span className="text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                    <span className="text-xs sm:text-sm font-medium text-[#233345] truncate">
                       {sale.orden} · {sale.cliente} ·{' '}
                       <span className="font-mono tabular-nums font-semibold">
                         {formatCOP(sale.total)}
                       </span>{' '}
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-[#556577]">
                         ({sale.origen === 'Tienda Online' ? 'Online' : 'Física'})
                       </span>
                     </span>
@@ -365,12 +349,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <span
                     className={`shrink-0 px-2.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider ${
                       sale.estado === 'Pagada'
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C]'
+                        ? 'border-[#2E6F56]/30 bg-[#2E6F56]/12 text-[#2E6F56]'
                         : sale.estado === 'Pendiente'
-                        ? 'border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                        ? 'border-[#9A6B26]/35 bg-[#9A6B26]/12 text-[#9A6B26]'
                         : sale.estado === 'Devuelta'
-                        ? 'border-purple-500/40 bg-purple-500/10 text-purple-600 dark:text-purple-300'
-                        : 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-[#FF4D6D]'
+                        ? 'border-[#8AA1B8]/40 bg-[#E7EEF6] text-[#233345]'
+                        : 'border-[#BA1A1A]/30 bg-[#BA1A1A]/10 text-[#BA1A1A]'
                     }`}
                   >
                     {sale.estado}
@@ -383,32 +367,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Bottom Full-Width Alertas de stock */}
-      <section className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-[#0D1E35] flex items-center justify-between gap-3">
+      <section className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] overflow-hidden shadow-xs">
+        <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1]/60 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Alertas de stock
-            </h2>
+            <AlertTriangle className="w-4 h-4 text-[#9A6B26]" />
+            <h2 className="text-sm font-display font-bold text-[#233345]">Alertas de stock</h2>
           </div>
           <button
             type="button"
             onClick={() => onNavigateTab('inventory')}
-            className="text-xs font-medium text-sky-600 dark:text-[#00C8FF] hover:underline"
+            className="text-xs font-semibold text-[#5A738E] hover:text-[#233345]"
           >
             Gestionar inventario
           </button>
         </div>
 
         {stats.lowStockProducts.length === 0 ? (
-          <div className="px-5 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+          <div className="px-5 py-8 text-center text-sm text-[#556577]">
             Todo tu catálogo está por encima del stock mínimo configurado.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto bg-[#FBF8F3]">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-100 dark:border-[#0D1E35] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#DFD4C3] bg-[#F3ECE1]/50 text-[11px] font-semibold uppercase tracking-wider text-[#556577]">
                   <th className="px-5 py-3">Producto</th>
                   <th className="px-4 py-3">Stock</th>
                   <th className="px-4 py-3">Mínimo</th>
@@ -416,9 +398,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <th className="px-5 py-3 text-right">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#0D1E35] text-sm">
+              <tbody className="divide-y divide-[#DFD4C3]/70 text-sm">
                 {stats.lowStockProducts.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/45">
+                  <tr key={p.id} className="hover:bg-[#F3ECE1]/60">
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3 min-w-[200px]">
                         <ProductImage
@@ -428,29 +410,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           className="w-10 h-10 rounded-lg shrink-0"
                         />
                         <div className="min-w-0">
-                          <p className="font-semibold text-slate-900 dark:text-white truncate">
-                            {p.nombre}
-                          </p>
-                          <p className="text-xs font-mono text-slate-400">{p.sku}</p>
+                          <p className="font-semibold text-[#233345] truncate">{p.nombre}</p>
+                          <p className="text-xs font-mono text-[#556577]">{p.sku}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono tabular-nums font-bold text-amber-500">
+                    <td className="px-4 py-3 font-mono tabular-nums font-bold text-[#9A6B26]">
                       {p.stock}
                     </td>
-                    <td className="px-4 py-3 font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {p.minStock}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                      {p.proveedor || 'Sin asignar'}
-                    </td>
+                    <td className="px-4 py-3 font-mono tabular-nums text-[#556577]">{p.minStock}</td>
+                    <td className="px-4 py-3 text-[#233345]">{p.proveedor || 'Sin asignar'}</td>
                     <td className="px-5 py-3 text-right">
                       <button
                         type="button"
                         onClick={() => onQuickRestock(p)}
-                        className="min-h-[36px] px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-sky-500/20 whitespace-nowrap"
+                        className="min-h-[36px] px-3 rounded-lg border border-[#8AA1B8]/40 bg-[#E7EEF6] text-[#233345] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#D5E2F0] whitespace-nowrap transition-colors"
                       >
-                        <ShoppingCart className="w-3.5 h-3.5" />
+                        <ShoppingCart className="w-3.5 h-3.5 text-[#5A738E]" />
                         Reponer
                       </button>
                     </td>

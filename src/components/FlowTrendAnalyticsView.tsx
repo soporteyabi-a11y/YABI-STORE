@@ -694,16 +694,16 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Main Analytics Header & Trend Card */}
-      <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5 space-y-5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-slate-200/70 dark:border-[#0D1E35] pb-4">
+      <div className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 space-y-5 shadow-xs">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#DFD4C3] pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-sky-600 dark:text-[#00C8FF] shrink-0" />
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              <TrendingUp className="w-5 h-5 text-[#5A738E] shrink-0" />
+              <h2 className="font-display text-lg font-bold text-[#233345]">
                 Tendencia de Facturación, Gastos y Flujo
               </h2>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#556577]">
               <span>{formatMonthLabel(selectedMonth)}</span>
               <span aria-hidden="true">·</span>
               <span>Control interno operativo (no DIAN)</span>
@@ -720,7 +720,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 setSelectedMonth(e.target.value);
                 setHoveredIdx(null);
               }}
-              className="h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/75 dark:bg-[#070E1A]/60 text-xs font-medium text-slate-800 dark:text-slate-100"
+              className="h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-medium text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
             >
               {availableMonths.map((m) => (
                 <option key={m} value={m}>
@@ -730,7 +730,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               <option value="all">Todo el historial</option>
             </select>
 
-            <div className="flex items-center p-1 bg-slate-100/80 dark:bg-[#070E1A]/70 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl">
+            <div className="flex items-center p-1 bg-[#F3ECE1] border border-[#DFD4C3] rounded-xl">
               {(
                 [
                   {id: 'daily', label: 'Día a Día'},
@@ -745,10 +745,10 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                     setGranularity(mode.id);
                     setHoveredIdx(null);
                   }}
-                  className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     granularity === mode.id
-                      ? 'bg-white dark:bg-[#0F1E34] text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-[#233345] text-[#FBF8F3] shadow-xs'
+                      : 'text-[#556577] hover:text-[#233345]'
                   }`}
                 >
                   {mode.label}
@@ -760,7 +760,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowExpenseForm((v) => !v)}
-                className="min-h-[40px] px-3.5 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="min-h-[40px] px-3.5 rounded-xl border border-[#BA1A1A]/35 bg-[#BA1A1A]/10 hover:bg-[#BA1A1A]/15 text-[#BA1A1A] text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 Gasto interno
@@ -770,9 +770,9 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
             <button
               type="button"
               onClick={handleExportFlowCsv}
-              className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#070E1A]/60 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#0E1A2E] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345] hover:border-[#8AA1B8] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
             >
-              <Download className="w-4 h-4 text-sky-600 dark:text-[#00C8FF]" />
+              <Download className="w-4 h-4 text-[#5A738E]" />
               Exportar CSV
             </button>
           </div>
@@ -780,7 +780,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
 
         {/* Channel Filter Row */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100/75 dark:bg-[#070E1A]/60 border border-slate-200/80 dark:border-[#0D1E35] rounded-xl">
+          <div className="flex items-center gap-1 p-1 bg-[#F3ECE1] border border-[#DFD4C3] rounded-xl">
             {(
               [
                 {id: 'all', label: 'Todos los canales'},
@@ -792,10 +792,10 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 key={ch.id}
                 type="button"
                 onClick={() => setChannelFilter(ch.id)}
-                className={`min-h-[32px] px-3 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   channelFilter === ch.id
-                    ? 'bg-white dark:bg-[#0F1E34] text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-[#233345] text-[#FBF8F3] shadow-xs'
+                    : 'text-[#556577] hover:text-[#233345]'
                 }`}
               >
                 {ch.label}
@@ -809,8 +809,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               onClick={() => setShowSalesSeries((v) => !v)}
               className={`min-h-[34px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
                 showSalesSeries
-                  ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF]'
-                  : 'border-slate-200 dark:border-[#0D1E35] text-slate-400'
+                  ? 'border-[#8AA1B8] bg-[#E7EEF6] text-[#233345]'
+                  : 'border-[#DFD4C3] bg-[#FBF8F3] text-[#556577]'
               }`}
             >
               Facturación (Ventas)
@@ -820,8 +820,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               onClick={() => setShowOutflowSeries((v) => !v)}
               className={`min-h-[34px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
                 showOutflowSeries
-                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
-                  : 'border-slate-200 dark:border-[#0D1E35] text-slate-400'
+                  ? 'border-[#BA1A1A]/40 bg-[#BA1A1A]/10 text-[#BA1A1A]'
+                  : 'border-[#DFD4C3] bg-[#FBF8F3] text-[#556577]'
               }`}
             >
               Compras y Gastos
@@ -831,8 +831,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               onClick={() => setShowNetSeries((v) => !v)}
               className={`min-h-[34px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
                 showNetSeries
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C]'
-                  : 'border-slate-200 dark:border-[#0D1E35] text-slate-400'
+                  ? 'border-[#2E6F56]/40 bg-[#2E6F56]/10 text-[#2E6F56]'
+                  : 'border-[#DFD4C3] bg-[#FBF8F3] text-[#556577]'
               }`}
             >
               Flujo Neto
@@ -844,14 +844,14 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
         {showExpenseForm && onSaveEmpresa && (
           <form
             onSubmit={handleAddExpense}
-            className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/5 space-y-3"
+            className="p-4 rounded-xl border border-[#BA1A1A]/30 bg-[#BA1A1A]/5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                <p className="text-sm font-semibold text-[#233345]">
                   Registrar gasto operativo interno
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#556577]">
                   Suma egresos reales (arriendo, servicios, pauta o fletes) al cálculo de flujo neto.
                 </p>
               </div>
@@ -859,7 +859,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 type="button"
                 onClick={() => setShowExpenseForm(false)}
                 aria-label="Cerrar formulario de gasto"
-                className="w-8 h-8 rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                className="w-8 h-8 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -870,12 +870,12 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 value={expConcepto}
                 onChange={(e) => setExpConcepto(e.target.value)}
                 placeholder="Ej. Arriendo local o guías"
-                className="lg:col-span-2 h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] text-sm text-slate-900 dark:text-white"
+                className="lg:col-span-2 h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
               />
               <select
                 value={expCategoria}
                 onChange={(e) => setExpCategoria(e.target.value as OperatingExpense['categoria'])}
-                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] text-xs font-medium text-slate-900 dark:text-white"
+                className="h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-medium text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
               >
                 {EXPENSE_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -891,19 +891,19 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 value={expMonto}
                 onChange={(e) => setExpMonto(e.target.value)}
                 placeholder="Valor $ COP"
-                className="h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] font-mono text-sm text-slate-900 dark:text-white"
+                className="h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
               />
               <div className="flex gap-2">
                 <input
                   type="date"
                   value={expFecha}
                   onChange={(e) => setExpFecha(e.target.value)}
-                  className="flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#070E1A] text-xs text-slate-900 dark:text-white"
+                  className="flex-1 min-w-0 h-10 px-2.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                 />
                 <button
                   type="submit"
                   disabled={savingExpense}
-                  className="min-h-[40px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                  className="min-h-[40px] px-4 rounded-xl bg-[#BA1A1A] hover:opacity-90 disabled:opacity-50 text-[#FBF8F3] text-xs font-semibold whitespace-nowrap shrink-0 transition-opacity"
                 >
                   {savingExpense ? 'Guardando…' : 'Guardar'}
                 </button>
@@ -914,27 +914,27 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
 
         {/* 4 KPI Cards (Both COP & %) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-200/80 dark:border-[#11243E] bg-slate-900 text-white p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-sky-300">
+          <div className="rounded-xl border border-[#8AA1B8]/40 bg-[#E7EEF6] text-[#233345] p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[#5A738E]">
               <span className="font-semibold">Facturación del período</span>
               <span className="font-mono tabular-nums text-[11px]">
                 {periodSales.length} {periodSales.length === 1 ? 'venta' : 'ventas'}
               </span>
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums tracking-tight">
+            <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[#233345]">
               {formatCOP(summary.revenue)}
             </p>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-300 font-mono tabular-nums">
+            <div className="flex items-center gap-1.5 text-[11px] text-[#556577] font-mono tabular-nums">
               {summary.revChangePct !== null ? (
                 <>
                   {summary.revChangePct >= 0 ? (
-                    <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-[#2E6F56] shrink-0" />
                   ) : (
-                    <ArrowDownRight className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                    <ArrowDownRight className="w-3.5 h-3.5 text-[#BA1A1A] shrink-0" />
                   )}
                   <span
                     className={
-                      summary.revChangePct >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'
+                      summary.revChangePct >= 0 ? 'text-[#2E6F56] font-semibold' : 'text-[#BA1A1A] font-semibold'
                     }
                   >
                     {summary.revChangePct >= 0 ? '+' : ''}
@@ -949,33 +949,33 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-xl border border-rose-500/30 bg-slate-900 text-white p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-rose-300">
+          <div className="rounded-xl border border-[#BA1A1A]/30 bg-[#FBF8F3] text-[#233345] p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[#BA1A1A]">
               <span className="font-semibold">Compras y Gastos</span>
               <span className="font-mono tabular-nums text-[11px]">
                 {summary.outflowRatioPct.toFixed(1)}% s/ ventas
               </span>
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums tracking-tight">
+            <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[#233345]">
               {formatCOP(summary.totalOutflows)}
             </p>
-            <p className="text-[11px] text-slate-300 font-mono tabular-nums truncate">
+            <p className="text-[11px] text-[#556577] font-mono tabular-nums truncate">
               Compras {formatCompactMoney(summary.purchasesTotal)} · Gastos {formatCompactMoney(summary.expensesTotal)}
             </p>
           </div>
 
           <div
-            className={`rounded-xl border bg-slate-900 text-white p-4 space-y-1.5 ${
-              summary.netFlow >= 0 ? 'border-emerald-500/40' : 'border-rose-500/40'
+            className={`rounded-xl border bg-[#FBF8F3] text-[#233345] p-4 space-y-1.5 ${
+              summary.netFlow >= 0 ? 'border-[#2E6F56]/35' : 'border-[#BA1A1A]/35'
             }`}
           >
             <div className="flex items-center justify-between text-xs">
-              <span className={summary.netFlow >= 0 ? 'font-semibold text-emerald-300' : 'font-semibold text-rose-300'}>
+              <span className={summary.netFlow >= 0 ? 'font-semibold text-[#2E6F56]' : 'font-semibold text-[#BA1A1A]'}>
                 Flujo Operativo Neto
               </span>
               <span
                 className={`font-mono tabular-nums text-[11px] font-bold ${
-                  summary.netFlow >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  summary.netFlow >= 0 ? 'text-[#2E6F56]' : 'text-[#BA1A1A]'
                 }`}
               >
                 {summary.netMarginPct >= 0 ? '+' : ''}
@@ -984,34 +984,34 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
             </div>
             <p
               className={`text-2xl font-bold font-mono tabular-nums tracking-tight ${
-                summary.netFlow >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                summary.netFlow >= 0 ? 'text-[#2E6F56]' : 'text-[#BA1A1A]'
               }`}
             >
               {summary.netFlow >= 0 ? '+' : '-'}
               {formatCOP(Math.abs(summary.netFlow))}
             </p>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-[11px] text-[#556577]">
               {summary.netFlow >= 0 ? 'Superávit operativo del período' : 'Egresos superan ingresos del período'}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200/80 dark:border-[#11243E] bg-slate-900 text-white p-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-300">
+          <div className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs text-[#556577]">
               <span className="font-semibold">Cobertura y Margen</span>
               <span
-                className={`font-mono tabular-nums text-[11px] ${
-                  summary.grossMarginPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                className={`font-mono tabular-nums text-[11px] font-semibold ${
+                  summary.grossMarginPct >= 0 ? 'text-[#2E6F56]' : 'text-[#BA1A1A]'
                 }`}
               >
                 Margen {summary.grossMarginPct.toFixed(1)}%
               </span>
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-sky-400">
+            <p className="text-2xl font-bold font-mono tabular-nums tracking-tight text-[#5A738E]">
               {summary.coverageRatio.toFixed(1)}x
             </p>
             <p
               className={`text-[11px] font-mono tabular-nums truncate ${
-                summary.grossProfit >= 0 ? 'text-slate-300' : 'text-rose-300'
+                summary.grossProfit >= 0 ? 'text-[#556577]' : 'text-[#BA1A1A]'
               }`}
             >
               Utilidad prod. {summary.grossProfit < 0 ? '-' : ''}
@@ -1021,8 +1021,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
         </div>
 
         {/* Interactive Smooth Flow Chart */}
-        <div className="space-y-3 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="space-y-3 pt-1 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#556577]">
             <span>
               {activePoint
                 ? `${activePoint.label} — Ventas ${formatCOP(activePoint.sales)} (${
@@ -1051,15 +1051,15 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                     x2={svgLayout.W - svgLayout.padR}
                     y1={t.y}
                     y2={t.y}
-                    stroke="currentColor"
-                    strokeOpacity={0.09}
+                    stroke="#8AA1B8"
+                    strokeOpacity={0.22}
                     strokeDasharray="3 4"
                   />
                   <text
                     x={svgLayout.padL - 8}
                     y={t.y + 4}
                     textAnchor="end"
-                    className="fill-slate-400 text-[10px] font-mono"
+                    className="fill-[#556577] text-[10px] font-mono"
                   >
                     {formatCompactMoney(t.val)}
                   </text>
@@ -1072,8 +1072,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 x2={svgLayout.W - svgLayout.padR}
                 y1={svgLayout.zeroY}
                 y2={svgLayout.zeroY}
-                stroke="#94a3b8"
-                strokeOpacity={0.45}
+                stroke="#8AA1B8"
+                strokeOpacity={0.55}
                 strokeDasharray="4 4"
               />
 
@@ -1084,8 +1084,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                   x2={svgLayout.salesPts[activePointIdx].x}
                   y1={svgLayout.padT}
                   y2={svgLayout.H - svgLayout.padB}
-                  stroke="#00C8FF"
-                  strokeOpacity={0.35}
+                  stroke="#5A738E"
+                  strokeOpacity={0.4}
                   strokeWidth={1.5}
                 />
               )}
@@ -1096,7 +1096,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                   <path
                     d={svgLayout.salesPath}
                     fill="none"
-                    stroke="#0ea5e9"
+                    stroke="#5A738E"
                     strokeWidth={2.75}
                     strokeLinecap="round"
                   />
@@ -1106,8 +1106,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                       cx={pt.x}
                       cy={pt.y}
                       r={activePointIdx === idx ? 5.5 : chartSeries.length <= 12 ? 3.5 : 2.2}
-                      fill="#0ea5e9"
-                      stroke="#ffffff"
+                      fill="#5A738E"
+                      stroke="#FBF8F3"
                       strokeWidth={1.5}
                     />
                   ))}
@@ -1120,7 +1120,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                   <path
                     d={svgLayout.outflowPath}
                     fill="none"
-                    stroke="#f43f5e"
+                    stroke="#BA1A1A"
                     strokeWidth={2.25}
                     strokeDasharray="5 4"
                     strokeLinecap="round"
@@ -1131,8 +1131,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                       cx={pt.x}
                       cy={pt.y}
                       r={activePointIdx === idx ? 5 : chartSeries.length <= 12 ? 3 : 2}
-                      fill="#f43f5e"
-                      stroke="#ffffff"
+                      fill="#BA1A1A"
+                      stroke="#FBF8F3"
                       strokeWidth={1.2}
                     />
                   ))}
@@ -1145,7 +1145,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                   <path
                     d={svgLayout.netPath}
                     fill="none"
-                    stroke="#10b981"
+                    stroke="#2E6F56"
                     strokeWidth={2.75}
                     strokeLinecap="round"
                   />
@@ -1155,8 +1155,8 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                       cx={pt.x}
                       cy={pt.y}
                       r={activePointIdx === idx ? 5.5 : chartSeries.length <= 12 ? 3.5 : 2.2}
-                      fill="#10b981"
-                      stroke="#ffffff"
+                      fill="#2E6F56"
+                      stroke="#FBF8F3"
                       strokeWidth={1.5}
                     />
                   ))}
@@ -1178,7 +1178,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                     x={x}
                     y={svgLayout.H - 10}
                     textAnchor="middle"
-                    className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
+                    className="fill-[#556577] text-[10px] font-mono"
                   >
                     {pt.shortLabel}
                   </text>
@@ -1214,35 +1214,35 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
       {/* Row 2: Client Regularity & Highest Sale */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
         {/* Left: Client Regularity & Top Buyer */}
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5 space-y-4 flex flex-col">
+        <div className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 space-y-4 flex flex-col shadow-xs">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <Users className="w-4 h-4 text-sky-600 dark:text-[#00C8FF]" />
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                <Users className="w-4 h-4 text-[#5A738E]" />
+                <h3 className="font-display text-base font-bold text-[#233345]">
                   Regularidad de clientes y mayor compra
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#556577] mt-0.5">
                 Frecuencia de recompra, participación en % y monto acumulado en $ COP.
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+            <span className="text-xs font-mono tabular-nums text-[#556577] shrink-0">
               {clientRegularity.length} {clientRegularity.length === 1 ? 'cliente' : 'clientes'}
             </span>
           </div>
 
           {topClient ? (
-            <div className="p-3.5 rounded-xl border border-sky-500/25 bg-sky-500/10 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl border border-[#8AA1B8]/40 bg-[#E7EEF6] flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-700 dark:text-[#00C8FF]">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5A738E]">
                   <Award className="w-3.5 h-3.5 shrink-0" />
                   <span>Cliente con más compra del período</span>
                 </div>
-                <p className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                <p className="text-sm font-bold text-[#233345] truncate mt-0.5">
                   {topClient.nombre}
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                <p className="text-xs text-[#556577] font-mono tabular-nums">
                   {topClient.orders} {topClient.orders === 1 ? 'compra' : 'compras'} ·{' '}
                   {topClient.avgDaysBetween
                     ? `cada ${topClient.avgDaysBetween} días`
@@ -1251,67 +1251,67 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                 </p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                <p className="text-lg font-bold font-mono tabular-nums text-[#233345]">
                   {formatCOP(topClient.total)}
                 </p>
-                <p className="text-xs font-mono tabular-nums font-semibold text-sky-700 dark:text-[#00C8FF]">
+                <p className="text-xs font-mono tabular-nums font-semibold text-[#5A738E]">
                   {topClient.sharePct.toFixed(1)}% del total vendido
                 </p>
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#556577]">
               Aún no hay ventas registradas en este período para medir regularidad.
             </div>
           )}
 
           {clientRegularity.length > 0 && (
-            <div className="overflow-x-auto flex-1">
+            <div className="overflow-x-auto flex-1 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] px-3">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200/80 dark:border-[#0D1E35] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    <th className="py-2 pr-3">Cliente</th>
-                    <th className="py-2 px-2 text-right">Compras</th>
-                    <th className="py-2 px-2">Regularidad</th>
-                    <th className="py-2 pl-2 text-right">Total ($ y %)</th>
+                  <tr className="border-b border-[#DFD4C3] text-[11px] font-semibold text-[#556577]">
+                    <th className="py-2.5 pr-3">Cliente</th>
+                    <th className="py-2.5 px-2 text-right">Compras</th>
+                    <th className="py-2.5 px-2">Regularidad</th>
+                    <th className="py-2.5 pl-2 text-right">Total ($ y %)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#0D1E35]/80 text-xs">
+                <tbody className="divide-y divide-[#DFD4C3]/70 text-xs">
                   {clientRegularity.slice(0, 7).map((c) => (
-                    <tr key={c.key} className="hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/35">
+                    <tr key={c.key} className="hover:bg-[#F3ECE1]/50 transition-colors">
                       <td className="py-2.5 pr-3">
-                        <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[160px]">
+                        <p className="font-semibold text-[#233345] truncate max-w-[160px]">
                           {c.nombre}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                        <p className="text-[11px] text-[#556577] font-mono tabular-nums">
                           Última: {c.lastDate}
                         </p>
                       </td>
-                      <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-2 text-right font-mono tabular-nums font-semibold text-[#233345]">
                         {c.orders}
                       </td>
                       <td className="py-2.5 px-2">
                         <p
                           className={`font-semibold ${
                             c.tier === 'Frecuente'
-                              ? 'text-emerald-600 dark:text-[#00E87C]'
+                              ? 'text-[#2E6F56]'
                               : c.tier === 'Recurrente'
-                              ? 'text-sky-600 dark:text-[#00C8FF]'
-                              : 'text-slate-500 dark:text-slate-400'
+                              ? 'text-[#5A738E]'
+                              : 'text-[#556577]'
                           }`}
                         >
                           {c.tier}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums flex items-center gap-1">
+                        <p className="text-[11px] text-[#556577] font-mono tabular-nums flex items-center gap-1">
                           <Repeat className="w-3 h-3 shrink-0" />
                           {c.avgDaysBetween ? `Cada ${c.avgDaysBetween} d` : '1 pedido'}
                         </p>
                       </td>
                       <td className="py-2.5 pl-2 text-right font-mono tabular-nums">
-                        <p className="font-bold text-slate-900 dark:text-white">
+                        <p className="font-bold text-[#233345]">
                           {formatCOP(c.total)}
                         </p>
-                        <p className="text-[11px] text-sky-600 dark:text-[#00C8FF] font-semibold">
+                        <p className="text-[11px] text-[#5A738E] font-semibold">
                           {c.sharePct.toFixed(1)}% · Prom {formatCompactMoney(c.avgTicket)}
                         </p>
                       </td>
@@ -1324,20 +1324,20 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
         </div>
 
         {/* Right: Highest Sale & Top Orders + Payment/Channel Weight */}
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5 space-y-4 flex flex-col">
+        <div className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 space-y-4 flex flex-col shadow-xs">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-emerald-600 dark:text-[#00E87C]" />
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                <Wallet className="w-4 h-4 text-[#2E6F56]" />
+                <h3 className="font-display text-base font-bold text-[#233345]">
                   Venta más alta y peso por canal
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#556577] mt-0.5">
                 Orden récord del período, Top 5 en $ y %, y distribución por método de pago.
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+            <span className="text-xs font-mono tabular-nums text-[#556577] shrink-0">
               Ticket prom. {formatCOP(summary.avgTicket)}
             </span>
           </div>
@@ -1352,25 +1352,25 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                   ? ((Number(hs.total) - summary.avgTicket) / summary.avgTicket) * 100
                   : 0;
               return (
-                <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 flex flex-wrap items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl border border-[#2E6F56]/30 bg-[#2E6F56]/10 flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-[#00E87C]">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#2E6F56]">
                       <TrendingUp className="w-3.5 h-3.5 shrink-0" />
                       <span>Venta más alta ({hs.orden})</span>
                     </div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                    <p className="text-sm font-bold text-[#233345] truncate mt-0.5">
                       {hs.producto} — {hs.cliente}
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                    <p className="text-xs text-[#556577] font-mono tabular-nums">
                       {hs.fecha} · {hs.origen || 'POS'} · {hs.pago}
                     </p>
                   </div>
                   <div className="flex items-center gap-2.5 shrink-0">
                     <div className="text-right">
-                      <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                      <p className="text-lg font-bold font-mono tabular-nums text-[#233345]">
                         {formatCOP(hs.total)}
                       </p>
-                      <p className="text-[11px] font-mono tabular-nums font-semibold text-emerald-700 dark:text-[#00E87C]">
+                      <p className="text-[11px] font-mono tabular-nums font-semibold text-[#2E6F56]">
                         {shareOfTotal.toFixed(1)}% del mes
                         {vsAvgPct > 0 ? ` · +${vsAvgPct.toFixed(0)}% vs prom.` : ''}
                       </p>
@@ -1379,7 +1379,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onInspectSale(hs)}
-                        className="min-h-[38px] min-w-[38px] rounded-xl border border-emerald-500/35 bg-white/80 dark:bg-[#0B1525] flex items-center justify-center text-emerald-700 dark:text-[#00E87C] hover:bg-white dark:hover:bg-[#0E1A2E]"
+                        className="min-h-[38px] min-w-[38px] rounded-xl border border-[#2E6F56]/35 bg-[#FBF8F3] flex items-center justify-center text-[#2E6F56] hover:bg-[#E7EEF6] transition-colors"
                         aria-label="Ver recibo de la venta más alta"
                       >
                         <Receipt className="w-4 h-4" />
@@ -1390,18 +1390,18 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               );
             })()
           ) : (
-            <div className="p-4 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] text-xs text-slate-500 dark:text-slate-400">
+            <div className="p-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#556577]">
               No hay ventas en este filtro todavía.
             </div>
           )}
 
           {/* Top 5 Highest Sales */}
           {summary.topSales.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="space-y-1.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-3.5">
+              <p className="text-xs font-semibold text-[#233345]">
                 Top ventas más altas del período
               </p>
-              <div className="divide-y divide-slate-100 dark:divide-[#0D1E35]/80">
+              <div className="divide-y divide-[#DFD4C3]/70">
                 {summary.topSales.map((s) => {
                   const pct = summary.revenue > 0 ? (Number(s.total) / summary.revenue) * 100 : 0;
                   return (
@@ -1410,19 +1410,19 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                       className="py-2 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-white truncate">
+                        <p className="font-medium text-[#233345] truncate">
                           <span className="font-mono font-semibold">{s.orden}</span> · {s.cliente}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[11px] text-[#556577] truncate">
                           {s.producto} · {s.fecha} · {s.origen || 'POS'}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right font-mono tabular-nums">
-                          <p className="font-bold text-slate-900 dark:text-white">
+                          <p className="font-bold text-[#233345]">
                             {formatCOP(s.total)}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-[#556577]">
                             {pct.toFixed(1)}%
                           </p>
                         </div>
@@ -1431,7 +1431,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                             type="button"
                             onClick={() => onInspectSale(s)}
                             aria-label={`Ver recibo ${s.orden}`}
-                            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-500 hover:text-sky-600 dark:hover:text-[#00C8FF]"
+                            className="w-8 h-8 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] flex items-center justify-center text-[#556577] hover:text-[#233345] hover:border-[#8AA1B8] transition-colors"
                           >
                             <Receipt className="w-3.5 h-3.5" />
                           </button>
@@ -1446,26 +1446,26 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
 
           {/* Channel & Payment Breakdown ($ + %) */}
           {summary.revenue > 0 && (
-            <div className="pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-2.5">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="pt-2 border-t border-[#DFD4C3] space-y-2.5">
+              <p className="text-xs font-semibold text-[#233345]">
                 Distribución POS vs Web y medios de pago ($ y %)
               </p>
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-mono tabular-nums">
-                  <span className="text-slate-600 dark:text-slate-300">
+                  <span className="text-[#2E6F56] font-semibold">
                     POS: {formatCOP(summary.posRevenue)} ({summary.posPct.toFixed(1)}%)
                   </span>
-                  <span className="text-sky-600 dark:text-[#00C8FF]">
+                  <span className="text-[#5A738E] font-semibold">
                     Web: {formatCOP(summary.webRevenue)} ({summary.webPct.toFixed(1)}%)
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-200 dark:bg-[#0D1E35] overflow-hidden flex">
+                <div className="h-2.5 rounded-full bg-[#E8DEC9] overflow-hidden flex">
                   <div
-                    className="h-full bg-emerald-500"
+                    className="h-full bg-[#2E6F56]"
                     style={{width: `${summary.posPct}%`}}
                   />
                   <div
-                    className="h-full bg-sky-500"
+                    className="h-full bg-[#5A738E]"
                     style={{width: `${summary.webPct}%`}}
                   />
                 </div>
@@ -1473,10 +1473,10 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                   {summary.paymentBreakdown.slice(0, 4).map((pm) => (
                     <div
                       key={pm.method}
-                      className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300"
+                      className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#556577]"
                     >
                       <span className="truncate pr-1">{pm.method}</span>
-                      <span className="font-semibold text-slate-900 dark:text-white shrink-0">
+                      <span className="font-semibold text-[#233345] shrink-0">
                         {formatCompactMoney(pm.amount)} ({pm.pct.toFixed(0)}%)
                       </span>
                     </div>
@@ -1490,15 +1490,15 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
 
       {/* Operating Expenses Ledger (when any exist) */}
       {periodExpenses.length > 0 && (
-        <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-[#0D1E35] flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] overflow-hidden shadow-xs">
+          <div className="px-5 py-3.5 border-b border-[#DFD4C3] bg-[#F3ECE1]/60 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-rose-500" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              <Calendar className="w-4 h-4 text-[#BA1A1A]" />
+              <h3 className="font-display text-sm font-bold text-[#233345]">
                 Gastos operativos internos del período ({periodExpenses.length})
               </h3>
             </div>
-            <span className="text-xs font-mono tabular-nums font-semibold text-rose-600 dark:text-rose-400">
+            <span className="text-xs font-mono tabular-nums font-semibold text-[#BA1A1A]">
               Total: {formatCOP(summary.expensesTotal)} (
               {summary.revenue > 0
                 ? ((summary.expensesTotal / summary.revenue) * 100).toFixed(1)
@@ -1506,22 +1506,22 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
               % s/ ventas)
             </span>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-[#0D1E35]">
+          <div className="divide-y divide-[#DFD4C3]">
             {periodExpenses.map((g) => (
               <div
                 key={g.id}
-                className="px-5 py-3 flex items-center justify-between gap-3 text-xs"
+                className="px-5 py-3 flex items-center justify-between gap-3 text-xs bg-[#FBF8F3]/60"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 dark:text-white truncate">
+                  <p className="font-semibold text-[#233345] truncate">
                     {g.concepto}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-[11px] text-[#556577] font-mono">
                     {g.fecha} · {g.categoria}
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-mono tabular-nums font-bold text-rose-600 dark:text-rose-400">
+                  <span className="font-mono tabular-nums font-bold text-[#BA1A1A]">
                     -{formatCOP(g.monto)}
                   </span>
                   {onSaveEmpresa && (
@@ -1529,7 +1529,7 @@ export const FlowTrendAnalyticsView: React.FC<FlowTrendAnalyticsViewProps> = ({
                       type="button"
                       onClick={() => handleDeleteExpense(g.id)}
                       aria-label="Eliminar gasto interno"
-                      className="w-8 h-8 rounded-lg border border-slate-200 dark:border-[#0D1E35] flex items-center justify-center text-slate-400 hover:text-rose-500"
+                      className="w-8 h-8 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] flex items-center justify-center text-[#556577] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/40 transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

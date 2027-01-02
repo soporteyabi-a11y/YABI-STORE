@@ -60,53 +60,53 @@ export const SupportView: React.FC<SupportViewProps> = ({
           href={`https://wa.me/${waDigits}?text=${encodeURIComponent(`Hola, necesito soporte con ${empresa?.nombre || 'YA’BI Store'} (${empresaId}).`)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] hover:border-emerald-500/50 p-5 flex items-center justify-between gap-4 transition-colors"
+          className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] hover:border-[#2E6F56] p-5 flex items-center justify-between gap-4 transition-colors shadow-xs"
         >
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[#2E6F56]/12 text-[#2E6F56] flex items-center justify-center shrink-0">
               <MessageSquare className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              <p className="text-sm font-semibold text-[#233345]">
                 WhatsApp directo de atención
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-[#556577] truncate">
                 {rawPhone} · Abrir chat en WhatsApp
               </p>
             </div>
           </div>
-          <ExternalLink className="w-4 h-4 text-emerald-500 shrink-0" />
+          <ExternalLink className="w-4 h-4 text-[#2E6F56] shrink-0" />
         </a>
 
         <a
           href="mailto:soporteyabi@gmail.com?subject=Soporte%20YA%27BI%20Store"
-          className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] hover:border-[#00C8FF]/50 p-5 flex items-center justify-between gap-4 transition-colors"
+          className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] hover:border-[#8AA1B8] p-5 flex items-center justify-between gap-4 transition-colors shadow-xs"
         >
           <div className="flex items-center gap-4 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#233345] flex items-center justify-center shrink-0">
               <Mail className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+              <p className="text-sm font-semibold text-[#233345]">
                 Correo de soporte técnico
               </p>
-              <p className="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs font-mono text-[#556577] truncate">
                 soporteyabi@gmail.com
               </p>
             </div>
           </div>
-          <ExternalLink className="w-4 h-4 text-[#00C8FF] shrink-0" />
+          <ExternalLink className="w-4 h-4 text-[#5A738E] shrink-0" />
         </a>
       </div>
 
       {/* New Ticket Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] p-5 space-y-4"
+        className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 space-y-4 shadow-xs"
       >
         <div className="flex items-center gap-2">
-          <Headphones className="w-4 h-4 text-[#00C8FF]" />
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+          <Headphones className="w-4 h-4 text-[#5A738E]" />
+          <h2 className="font-display text-base font-bold text-[#233345]">
             Nuevo ticket de soporte
           </h2>
         </div>
@@ -117,12 +117,12 @@ export const SupportView: React.FC<SupportViewProps> = ({
             value={asunto}
             onChange={(e) => setAsunto(e.target.value)}
             placeholder="Asunto de la solicitud"
-            className="sm:col-span-2 h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+            className="sm:col-span-2 h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
           />
           <select
             value={prioridad}
             onChange={(e) => setPrioridad(e.target.value as SupportTicket['prioridad'])}
-            className="h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+            className="h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
           >
             <option value="Baja">Prioridad Baja</option>
             <option value="Media">Prioridad Media</option>
@@ -136,14 +136,14 @@ export const SupportView: React.FC<SupportViewProps> = ({
           value={mensaje}
           onChange={(e) => setMensaje(e.target.value)}
           placeholder="Describe el caso o requerimiento (ej. migración a Supabase, impresora térmica, inventario)…"
-          className="w-full p-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white resize-none"
+          className="w-full p-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] resize-none focus:outline-none focus:border-[#8AA1B8]"
         />
 
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={sending}
-            className="min-h-[44px] px-5 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold inline-flex items-center gap-2"
+            className="min-h-[44px] px-5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold inline-flex items-center gap-2 transition-colors"
           >
             <Send className="w-4 h-4" />
             {sending ? 'Enviando…' : 'Enviar ticket'}
@@ -152,45 +152,45 @@ export const SupportView: React.FC<SupportViewProps> = ({
       </form>
 
       {/* Tickets History */}
-      <div className="rounded-2xl bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-[#0D1E35]">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+      <div className="rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] overflow-hidden shadow-xs">
+        <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1]/60">
+          <h3 className="font-display text-sm font-bold text-[#233345]">
             Historial de tickets ({tickets.length})
           </h3>
         </div>
-        <div className="divide-y divide-slate-100 dark:divide-[#0D1E35]">
+        <div className="divide-y divide-[#DFD4C3]">
           {tickets.length === 0 ? (
-            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            <p className="py-10 text-center text-sm text-[#556577]">
               No has enviado tickets de soporte todavía.
             </p>
           ) : (
             tickets.map((t) => (
-              <div key={t.id} className="p-4 sm:p-5 space-y-2">
+              <div key={t.id} className="p-4 sm:p-5 space-y-2 bg-[#FBF8F3]/60">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                    <p className="text-sm font-semibold text-[#233345]">
                       {t.asunto}
                     </p>
-                    <p className="text-xs text-slate-400 font-mono">
+                    <p className="text-xs text-[#556577] font-mono">
                       {t.id} · {t.fecha} · Prioridad {t.prioridad}
                     </p>
                   </div>
                   <span
                     className={`px-2.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wider ${
                       t.estado === 'Resuelto' || t.estado === 'Cerrado'
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C]'
+                        ? 'border-[#2E6F56]/35 bg-[#2E6F56]/10 text-[#2E6F56]'
                         : t.estado === 'En Proceso'
-                        ? 'border-[#00C8FF]/40 bg-[#00C8FF]/10 text-[#00C8FF]'
-                        : 'border-amber-500/40 bg-amber-500/10 text-amber-500'
+                        ? 'border-[#8AA1B8]/50 bg-[#E7EEF6] text-[#233345]'
+                        : 'border-[#9A6B26]/35 bg-[#9A6B26]/10 text-[#9A6B26]'
                     }`}
                   >
                     {t.estado}
                   </span>
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300">{t.mensaje}</p>
+                <p className="text-xs text-[#556577]">{t.mensaje}</p>
                 {t.respuesta && (
-                  <div className="mt-2 p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/50 border border-slate-200/80 dark:border-[#0D1E35] text-xs text-slate-700 dark:text-slate-300">
-                    <span className="font-semibold text-sky-600 dark:text-[#00C8FF]">Respuesta: </span>
+                  <div className="mt-2 p-3 rounded-xl bg-[#F3ECE1]/60 border border-[#DFD4C3] text-xs text-[#233345]">
+                    <span className="font-semibold text-[#5A738E]">Respuesta: </span>
                     {t.respuesta}
                   </div>
                 )}

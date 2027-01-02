@@ -387,18 +387,18 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
   return (
     <div className="space-y-6 pb-24 lg:pb-8 max-w-5xl">
       {/* Account & Cloud Sync */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div className="space-y-1">
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+          <p className="text-xs text-[#556577] font-mono">
             Motor: Supabase Postgres + Realtime + Render · Empresa: {empresa.id} · Estado:{' '}
             {dataSource === 'cloud'
               ? 'Conectado a Supabase Realtime'
               : 'Almacenamiento Local + Caché Offline'}
           </p>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-lg font-bold text-[#233345]">
             {userProfile ? userProfile.nombre : empresa.nombre}
           </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-[#556577]">
             {userProfile
               ? `${userProfile.email} · Rol ${userProfile.rol}`
               : 'Operando en almacenamiento local del dispositivo. Inicia sesión con tu cuenta de YA’BI Store para sincronizar con Supabase.'}
@@ -418,7 +418,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                   setClaimingOwner(false);
                 }
               }}
-              className="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-sm font-bold flex items-center gap-2"
+              className="min-h-[44px] px-4 rounded-xl bg-[#9A6B26] hover:bg-[#9A6B26]/90 disabled:opacity-50 text-[#FBF8F3] text-sm font-bold flex items-center gap-2 transition-colors"
             >
               {claimingOwner ? 'Activando…' : 'Activar Dueño Oro ($0)'}
             </button>
@@ -427,16 +427,16 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#0E1A2E] flex items-center gap-2"
+              className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm font-medium text-[#233345] hover:border-[#8AA1B8] flex items-center gap-2 transition-colors"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4 text-[#556577]" />
               Cerrar sesión
             </button>
           ) : (
             <button
               type="button"
               onClick={onOpenAuth}
-              className="min-h-[44px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold flex items-center gap-2"
+              className="min-h-[44px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center gap-2 transition-colors"
             >
               <LogIn className="w-4 h-4" />
               Conectar cuenta
@@ -448,48 +448,48 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
       {/* Company Settings (Collapsible) */}
       <form
         onSubmit={handleSaveEmpresa}
-        className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden"
+        className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs"
       >
         <button
           type="button"
           onClick={() => toggleSection('empresa')}
           aria-expanded={Boolean(openSections.empresa)}
-          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1]/60 transition-colors"
         >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#5A738E] flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-[#233345]">
                   Datos fiscales y configuración de empresa
                 </h3>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] border border-sky-500/25">
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#E7EEF6] text-[#233345] border border-[#8AA1B8]/40">
                   {empresa.nombre} · {empresa.ciudad || 'Colombia'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#556577] mt-0.5">
                 Identificación fiscal, pagos online, tarifas de envío y cupón de primera compra web.
               </p>
             </div>
           </div>
           <ChevronDown
-            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-              openSections.empresa ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            className={`w-5 h-5 text-[#556577] shrink-0 transition-transform duration-200 ${
+              openSections.empresa ? 'rotate-180 text-[#233345]' : ''
             }`}
           />
         </button>
 
         {openSections.empresa && (
-          <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Se imprime en recibos de venta, órdenes de compra, reportes y se sincroniza en <span className="font-mono">empresas/{empresa.id}</span>.
+          <div className="px-5 pb-5 pt-2 border-t border-[#DFD4C3] space-y-4">
+            <p className="text-xs text-[#556577]">
+              Se imprime en recibos de venta, órdenes de compra, reportes y se sincroniza en <span className="font-mono text-[#233345]">empresas/{empresa.id}</span>.
             </p>
 
             {/* Editable Store Logo Card */}
-            <div className="rounded-2xl border border-[#BCE3FA] dark:border-[#0D1E35] bg-[#EAF7FF]/55 dark:bg-[#070E1A]/60 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="w-20 h-20 rounded-full border-2 border-[#BCE3FA] bg-white shadow-sm overflow-hidden flex items-center justify-center shrink-0 mx-auto sm:mx-0">
+            <div className="rounded-2xl border border-[#8AA1B8]/45 bg-[#E7EEF6]/65 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="w-20 h-20 rounded-full border-2 border-[#8AA1B8]/50 bg-[#FBF8F3] shadow-xs overflow-hidden flex items-center justify-center shrink-0 mx-auto sm:mx-0">
                 {activeStoreLogo ? (
                   <img
                     src={activeStoreLogo}
@@ -497,7 +497,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     className="w-full h-full object-cover scale-[1.06]"
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400">
+                  <div className="flex flex-col items-center justify-center text-[#556577]">
                     <ImageIcon className="w-6 h-6" />
                     <span className="text-[10px] font-semibold mt-0.5">Sin logo</span>
                   </div>
@@ -507,18 +507,18 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               <div className="flex-1 min-w-0 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="text-sm font-bold text-[#073568] dark:text-white">
+                    <h4 className="text-sm font-bold text-[#233345]">
                       Logo oficial de tu tienda ({empForm.nombre || "DIGITAL YA'BI"})
                     </h4>
-                    <p className="text-[11px] text-[#556E8A] dark:text-slate-400">
+                    <p className="text-[11px] text-[#556577]">
                       Editable en cualquier momento. Se imprime automáticamente en recibos de venta y todos los documentos.
                     </p>
                   </div>
                   <span
                     className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                       activeStoreLogo
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
-                        : 'bg-slate-200/80 text-slate-600'
+                        ? 'bg-[#2E6F56]/15 text-[#2E6F56]'
+                        : 'bg-[#F3ECE1] text-[#556577]'
                     }`}
                   >
                     {activeStoreLogo ? 'Activo en documentos' : 'Sin logo'}
@@ -526,7 +526,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#1266C5] hover:bg-[#1684E8] text-white text-xs font-bold cursor-pointer transition-colors">
+                  <label className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold cursor-pointer transition-colors">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{uploadingLogo ? 'Subiendo…' : 'Subir / Cambiar imagen'}</span>
                     <input
@@ -547,9 +547,9 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                         "Logo oficial DIGITAL YA'BI aplicado a documentos y tienda"
                       )
                     }
-                    className="min-h-[38px] px-3 rounded-xl border border-[#BCE3FA] bg-white hover:border-[#1266C5] text-[#073568] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                    className="min-h-[38px] px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-[#233345] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-[#1266C5]" />
+                    <RotateCcw className="w-3.5 h-3.5 text-[#5A738E]" />
                     Logo DIGITAL YA&apos;BI
                   </button>
 
@@ -563,7 +563,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                           'Logo retirado. Puedes subir o pegar otro cuando desees.'
                         )
                       }
-                      className="min-h-[38px] px-3 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                      className="min-h-[38px] px-3 rounded-xl border border-[#BA1A1A]/30 bg-[#FBF8F3] hover:bg-[#BA1A1A]/10 text-[#BA1A1A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Quitar
@@ -574,7 +574,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 <div>
                   <label
                     htmlFor="store-logo-url-input"
-                    className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
+                    className="block text-[11px] font-medium text-[#556577] mb-1"
                   >
                     Ruta o URL editable del logo (luego pulsa Guardar configuración)
                   </label>
@@ -584,7 +584,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     value={empForm.logoUrl !== undefined ? empForm.logoUrl : activeStoreLogo || ''}
                     onChange={(e) => setEmpForm({...empForm, logoUrl: e.target.value})}
                     placeholder="https://... o /assets/..."
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-xs text-slate-800 dark:text-slate-100"
+                    className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-xs text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                   />
                 </div>
               </div>
@@ -592,91 +592,91 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Nombre comercial
             </label>
             <input
               value={empForm.nombre}
               onChange={(e) => setEmpForm({...empForm, nombre: e.target.value})}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               NIT
             </label>
             <input
               value={empForm.nit || ''}
               onChange={(e) => setEmpForm({...empForm, nit: e.target.value})}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Dirección
             </label>
             <input
               value={empForm.direccion || ''}
               onChange={(e) => setEmpForm({...empForm, direccion: e.target.value})}
               placeholder="Ej: Cra. 5 # 12-34"
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Ciudad
             </label>
             <input
               value={empForm.ciudad || ''}
               onChange={(e) => setEmpForm({...empForm, ciudad: e.target.value})}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Teléfono
             </label>
             <input
               value={empForm.telefono || ''}
               onChange={(e) => setEmpForm({...empForm, telefono: e.target.value})}
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               WhatsApp de ventas / soporte
             </label>
             <input
               value={empForm.whatsapp || ''}
               onChange={(e) => setEmpForm({...empForm, whatsapp: e.target.value})}
               placeholder="Ej: +57 316 862 6565"
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Instagram (@usuario o link)
             </label>
             <input
               value={empForm.instagram || ''}
               onChange={(e) => setEmpForm({...empForm, instagram: e.target.value})}
               placeholder="Ej: @digitalyabi o https://instagram.com/..."
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Facebook (página o link)
             </label>
             <input
               value={empForm.facebook || ''}
               onChange={(e) => setEmpForm({...empForm, facebook: e.target.value})}
               placeholder="Ej: https://facebook.com/tu-tienda"
-              className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-medium text-[#556577] mb-1">
               Régimen fiscal (IVA)
             </label>
             <div className="flex gap-2">
@@ -689,7 +689,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     iva: isResp ? (Number(empForm.iva) > 0 ? Number(empForm.iva) : 19) : 0,
                   });
                 }}
-                className="flex-1 h-11 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+                className="flex-1 h-11 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
               >
                 <option value="no_responsable">No responsable de IVA (0%)</option>
                 <option value="responsable">Responsable de IVA</option>
@@ -702,68 +702,68 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                   aria-label="Porcentaje de IVA"
                   value={empForm.iva ?? 19}
                   onChange={(e) => setEmpForm({...empForm, iva: Math.max(0, Number(e.target.value))})}
-                  className="w-20 h-11 px-2.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white text-center"
+                  className="w-20 h-11 px-2.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] text-center focus:outline-none focus:border-[#8AA1B8]"
                 />
               )}
             </div>
           </div>
-          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/40 dark:bg-[#070E1A]/35 overflow-hidden">
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] overflow-hidden">
             <button
               type="button"
               onClick={() => toggleSubSection('pagos')}
               aria-expanded={Boolean(openSubSections.pagos)}
-              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/60 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F3ECE1]/60 transition-colors"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <CreditCard className="w-4 h-4 text-[#00C8FF] shrink-0" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                <CreditCard className="w-4 h-4 text-[#5A738E] shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#233345]">
                   Pagos de la tienda online (Nequi, Llave Bre-B, Bancolombia y Link Wompi)
                 </span>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                  openSubSections.pagos ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                className={`w-4 h-4 text-[#556577] shrink-0 transition-transform duration-200 ${
+                  openSubSections.pagos ? 'rotate-180 text-[#233345]' : ''
                 }`}
               />
             </button>
             {openSubSections.pagos && (
-              <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
+              <div className="px-3.5 pb-3.5 pt-2 border-t border-[#DFD4C3]">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Número Nequi
                     </label>
                     <input
                       value={empForm.nequiNumero || ''}
                       onChange={(e) => setEmpForm({...empForm, nequiNumero: e.target.value})}
                       placeholder="Ej: 316 862 6565"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] font-mono text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Llave Nequi / Bre-B / Daviplata
                     </label>
                     <input
                       value={empForm.llaveBreB || ''}
                       onChange={(e) => setEmpForm({...empForm, llaveBreB: e.target.value})}
                       placeholder="Ej: @digitalyabi o 0090123456"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] font-mono text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Cuenta Bancolombia / Banco
                     </label>
                     <input
                       value={empForm.bancoInfo || ''}
                       onChange={(e) => setEmpForm({...empForm, bancoInfo: e.target.value})}
                       placeholder="Ej: Bancolombia Ahorros 123-456789-00"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Link de pago (App Wompi / Bold / Mercado Pago)
                     </label>
                     <input
@@ -771,22 +771,22 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       value={empForm.wompiLink || ''}
                       onChange={(e) => setEmpForm({...empForm, wompiLink: e.target.value})}
                       placeholder="https://checkout.wompi.co/l/..."
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 text-xs text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Llave pública Wompi (API Web Checkout)
                     </label>
                     <input
                       value={empForm.wompiPublicKey || ''}
                       onChange={(e) => setEmpForm({...empForm, wompiPublicKey: e.target.value})}
                       placeholder="Opcional: pub_prod_xxxxxxxx"
-                      className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 font-mono text-xs text-slate-900 dark:text-white"
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] font-mono text-xs text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div className="flex items-end">
-                    <label className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-slate-50/65 dark:bg-[#070E1A]/50 flex items-center justify-between gap-2 cursor-pointer text-xs font-medium text-slate-700 dark:text-slate-200">
+                    <label className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] flex items-center justify-between gap-2 cursor-pointer text-xs font-medium text-[#233345]">
                       <span>Permitir pago contra entrega</span>
                       <input
                         type="checkbox"
@@ -794,71 +794,71 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                         onChange={(e) =>
                           setEmpForm({...empForm, pagoContraEntrega: e.target.checked})
                         }
-                        className="w-4 h-4 accent-[#00C8FF]"
+                        className="w-4 h-4 accent-[#233345]"
                       />
                     </label>
                   </div>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                <p className="text-[11px] text-[#556577] mt-1.5">
                   Cada dato configurado (<strong>Nequi</strong>, <strong>Llave Bre-B</strong> y <strong>Bancolombia</strong>) sale en el carrito y recibo con su botón propio de <strong>Copiar</strong>. Si tu app de Wompi en el celular te deja generar un <strong>Link de pago</strong>, pégalo arriba para activar tarjetas y PSE.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/40 dark:bg-[#070E1A]/35 overflow-hidden">
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] overflow-hidden">
             <button
               type="button"
               onClick={() => toggleSubSection('envios')}
               aria-expanded={Boolean(openSubSections.envios)}
-              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/60 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F3ECE1]/60 transition-colors"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Truck className="w-4 h-4 text-[#00C8FF] shrink-0" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                <Truck className="w-4 h-4 text-[#5A738E] shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#233345]">
                   Domicilio local y envío nacional (Distancia km + Zonas)
                 </span>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-[#00E87C]">
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-semibold bg-[#2E6F56]/15 text-[#2E6F56]">
                   {activeShipping.activo
                     ? `${activeShipping.ciudadBase} · Envío gratis $${Number(activeShipping.envioGratisDesde || 0).toLocaleString('es-CO')}`
                     : 'Inactivo'}
                 </span>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                  openSubSections.envios ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                className={`w-4 h-4 text-[#556577] shrink-0 transition-transform duration-200 ${
+                  openSubSections.envios ? 'rotate-180 text-[#233345]' : ''
                 }`}
               />
             </button>
 
             {openSubSections.envios && (
-              <div className="px-3.5 pb-3.5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-3">
+              <div className="px-3.5 pb-3.5 pt-3 border-t border-[#DFD4C3] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-slate-600 dark:text-slate-300">
+                  <span className="text-xs text-[#556577]">
                     Tarifa automática en el carrito según distancia o departamento
                   </span>
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-[#233345] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={activeShipping.activo}
                       onChange={(e) => updateShipping({activo: e.target.checked})}
-                      className="w-4 h-4 accent-[#00C8FF]"
+                      className="w-4 h-4 accent-[#233345]"
                     />
                     Cobrar envío automático en tienda online
                   </label>
                 </div>
 
                 {activeShipping.activo && (
-                  <div className="space-y-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-3.5">
+                  <div className="space-y-3 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] p-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Ciudad sede (despacho)
                     </label>
                     <select
                       value={activeShipping.ciudadBase}
                       onChange={(e) => updateShipping({ciudadBase: e.target.value})}
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     >
                       {COLOMBIA_CITIES.map((c) => (
                         <option key={`${c.departamento}-${c.ciudad}`} value={c.ciudad}>
@@ -868,7 +868,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Modo de cálculo nacional
                     </label>
                     <select
@@ -878,7 +878,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                           modo: e.target.value as EmpresaShippingConfig['modo'],
                         })
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     >
                       <option value="hibrido">Híbrido (Distancia km + Zonas)</option>
                       <option value="distancia">Automático por distancia (km)</option>
@@ -886,7 +886,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Domicilio en {activeShipping.ciudadBase} ($)
                     </label>
                     <input
@@ -897,11 +897,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       onChange={(e) =>
                         updateShipping({domicilioLocal: Math.max(0, Number(e.target.value))})
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-xs font-medium text-[#556577] mb-1">
                       Envío gratis desde ($ COP, 0 = no)
                     </label>
                     <input
@@ -912,14 +912,14 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       onChange={(e) =>
                         updateShipping({envioGratisDesde: Math.max(0, Number(e.target.value))})
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                 </div>
 
                 {(activeShipping.envioGratisDesde || 0) > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2">
-                    <span className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2E6F56]/30 bg-[#2E6F56]/10 px-3 py-2">
+                    <span className="text-xs font-medium text-[#233345]">
                       Cobertura del envío gratis:
                     </span>
                     <select
@@ -929,7 +929,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                           envioGratisSoloCiudadBase: e.target.value === 'local',
                         })
                       }
-                      className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-medium text-slate-900 dark:text-white"
+                      className="h-9 px-3 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-medium text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     >
                       <option value="local">Solo en {activeShipping.ciudadBase} (recomendado)</option>
                       <option value="nacional">Todo el país</option>
@@ -939,7 +939,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#556577] mb-1">
                       Cercana (≤ 120 km)
                     </label>
                     <input
@@ -950,11 +950,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       onChange={(e) =>
                         updateShipping({tarifaCercana: Math.max(0, Number(e.target.value))})
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#556577] mb-1">
                       Media (121 – 420 km)
                     </label>
                     <input
@@ -965,11 +965,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       onChange={(e) =>
                         updateShipping({tarifaMedia: Math.max(0, Number(e.target.value))})
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#556577] mb-1">
                       Larga distancia (&gt; 420 km)
                     </label>
                     <input
@@ -980,11 +980,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       onChange={(e) =>
                         updateShipping({tarifaLejana: Math.max(0, Number(e.target.value))})
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-[11px] font-medium text-[#556577] mb-1">
                       Trayecto especial (San Andrés/Amazonía)
                     </label>
                     <input
@@ -996,35 +996,35 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       onChange={(e) =>
                         updateShipping({tarifaEspecial: Math.max(0, Number(e.target.value))})
                       }
-                      className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] disabled:opacity-50 font-mono text-sm text-slate-900 dark:text-white"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] disabled:opacity-50 font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs text-[#233345] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(activeShipping.especialAlCobro)}
                       onChange={(e) =>
                         updateShipping({especialAlCobro: e.target.checked})
                       }
-                      className="w-4 h-4 accent-[#00C8FF]"
+                      className="w-4 h-4 accent-[#233345]"
                     />
                     En trayectos especiales mostrar &quot;Flete al cobro al recibir&quot; ($0 en pedido)
                   </label>
                 </div>
 
                 {activeShipping.modo !== 'distancia' && (
-                  <div className="pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-2">
-                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                  <div className="pt-2 border-t border-[#DFD4C3] space-y-2">
+                    <p className="text-[11px] font-medium text-[#556577]">
                       Tarifa fija por departamento (opcional — tiene prioridad sobre el cálculo por km)
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
                       <select
                         value={zoneDept}
                         onChange={(e) => setZoneDept(e.target.value)}
-                        className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-900 dark:text-white"
+                        className="h-9 px-3 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-xs text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                       >
                         {COLOMBIA_DEPARTMENTS.map((d) => (
                           <option key={d} value={d}>
@@ -1039,7 +1039,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                         value={zoneRate}
                         onChange={(e) => setZoneRate(e.target.value)}
                         placeholder="Tarifa $"
-                        className="w-28 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-xs text-slate-900 dark:text-white"
+                        className="w-28 h-9 px-2.5 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] font-mono text-xs text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                       />
                       <button
                         type="button"
@@ -1052,7 +1052,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                             },
                           });
                         }}
-                        className="h-9 px-3 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-semibold"
+                        className="h-9 px-3 rounded-lg bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-semibold transition-colors"
                       >
                         Aplicar zona
                       </button>
@@ -1064,7 +1064,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                             ([dept, rate]) => (
                               <span
                                 key={dept}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-sky-500/30 bg-sky-500/10 text-[11px] font-medium text-sky-700 dark:text-[#00C8FF]"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[#8AA1B8]/40 bg-[#E7EEF6] text-[11px] font-medium text-[#233345]"
                               >
                                 {dept}: ${Number(rate).toLocaleString('es-CO')}
                                 <button
@@ -1076,7 +1076,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                                     delete next[dept];
                                     updateShipping({departamentoTarifas: next});
                                   }}
-                                  className="text-rose-500 hover:text-rose-400 font-bold"
+                                  className="text-[#BA1A1A] hover:opacity-75 font-bold"
                                   aria-label={`Quitar tarifa de ${dept}`}
                                 >
                                   ×
@@ -1095,23 +1095,23 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
           </div>
 
           {/* First-Purchase Coupon & Promo Rules (Collapsible Sub-section) */}
-          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/40 dark:bg-[#070E1A]/35 overflow-hidden">
+          <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] overflow-hidden">
             <button
               type="button"
               onClick={() => toggleSubSection('cupon')}
               aria-expanded={Boolean(openSubSections.cupon)}
-              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-100/60 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+              className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F3ECE1]/60 transition-colors"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Tag className="w-4 h-4 text-[#00C8FF] shrink-0" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-sky-600 dark:text-[#00C8FF]">
+                <Tag className="w-4 h-4 text-[#5A738E] shrink-0" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#233345]">
                   Gancho de primera compra web (Cupón activable)
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                     activeShipping.cuponActivo
-                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-[#00E87C]'
-                      : 'bg-slate-200/70 dark:bg-[#0D1E35] text-slate-500 dark:text-slate-400'
+                      ? 'bg-[#2E6F56]/15 text-[#2E6F56]'
+                      : 'bg-[#F3ECE1] text-[#556577]'
                   }`}
                 >
                   {activeShipping.cuponActivo
@@ -1120,16 +1120,16 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 </span>
               </div>
               <ChevronDown
-                className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                  openSubSections.cupon ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                className={`w-4 h-4 text-[#556577] shrink-0 transition-transform duration-200 ${
+                  openSubSections.cupon ? 'rotate-180 text-[#233345]' : ''
                 }`}
               />
             </button>
 
             {openSubSections.cupon && (
-              <div className="px-3.5 pb-3.5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-3">
+              <div className="px-3.5 pb-3.5 pt-3 border-t border-[#DFD4C3] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-[#556577]">
                     Actívalo o desactívalo cuando quieras. Por defecto el cliente solo puede usar un beneficio por compra (cupón o envío gratis).
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1150,16 +1150,16 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                           envioGratisSoloCiudadBase: true,
                         })
                       }
-                      className="h-9 px-3 rounded-lg border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] text-xs font-semibold hover:bg-sky-500/20 transition-colors"
+                      className="h-9 px-3 rounded-lg border border-[#8AA1B8]/45 bg-[#E7EEF6] text-[#233345] text-xs font-semibold hover:bg-[#D5E2F0] transition-colors"
                     >
                       Aplicar recomendado (10% min $60k · envío {activeShipping.ciudadBase} $120k)
                     </button>
-                    <label className="inline-flex items-center gap-2 px-3 h-9 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
+                    <label className="inline-flex items-center gap-2 px-3 h-9 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs font-semibold text-[#233345] cursor-pointer">
                       <input
                         type="checkbox"
                         checked={Boolean(activeShipping.cuponActivo)}
                         onChange={(e) => updateShipping({cuponActivo: e.target.checked})}
-                        className="w-4 h-4 accent-[#00C8FF]"
+                        className="w-4 h-4 accent-[#233345]"
                       />
                       {activeShipping.cuponActivo ? 'Cupón Activo' : 'Cupón Inactivo'}
                     </label>
@@ -1167,10 +1167,10 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 </div>
 
                 {activeShipping.cuponActivo && (
-                  <div className="space-y-3 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35]">
+                  <div className="space-y-3 pt-2 border-t border-[#DFD4C3]">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[11px] font-medium text-[#556577] mb-1">
                           Código del cupón
                         </label>
                         <input
@@ -1183,11 +1183,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                             })
                           }
                           placeholder="BIENVENIDO10"
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm uppercase text-slate-900 dark:text-white"
+                          className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] font-mono text-sm uppercase text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[11px] font-medium text-[#556577] mb-1">
                           Descuento (%)
                         </label>
                         <input
@@ -1200,11 +1200,11 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                               cuponPorcentaje: Math.min(50, Math.max(1, Number(e.target.value) || 1)),
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                          className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[11px] font-medium text-[#556577] mb-1">
                           Compra mínima ($ COP)
                         </label>
                         <input
@@ -1217,25 +1217,25 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                               cuponMinimo: Math.max(0, Number(e.target.value)),
                             })
                           }
-                          className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] font-mono text-sm text-slate-900 dark:text-white"
+                          className="w-full h-10 px-3 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] font-mono text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-center">
-                      <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-xs text-[#233345] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={activeShipping.cuponSoloPrimeraCompra !== false}
                           onChange={(e) =>
                             updateShipping({cuponSoloPrimeraCompra: e.target.checked})
                           }
-                          className="w-4 h-4 accent-[#00C8FF]"
+                          className="w-4 h-4 accent-[#233345]"
                         />
                         Válido únicamente en la primera compra web (por celular o correo)
                       </label>
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2 justify-end">
-                        <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 shrink-0">
+                        <span className="text-[11px] font-medium text-[#556577] shrink-0">
                           Beneficio por pedido:
                         </span>
                         <select
@@ -1245,7 +1245,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                               acumularCuponYEnvioGratis: e.target.value === 'acumular',
                             })
                           }
-                          className="h-9 px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-medium text-slate-900 dark:text-white"
+                          className="h-9 px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] text-xs font-medium text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                         >
                           <option value="uno_solo">Uno solo por compra (no acumulable con envío gratis)</option>
                           <option value="acumular">Acumulable con envío gratis</option>
@@ -1262,7 +1262,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             <button
               type="submit"
               disabled={savingEmp}
-              className="w-full sm:w-auto sm:min-w-[220px] min-h-[44px] px-6 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold"
+              className="w-full sm:w-auto sm:min-w-[220px] min-h-[44px] px-6 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold transition-colors"
             >
               {savingEmp ? 'Guardando…' : 'Guardar configuración'}
             </button>
@@ -1273,27 +1273,27 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
       </form>
 
       {/* Supabase / Render Full Migration Backup (Collapsible) */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
         <button
           type="button"
           onClick={() => toggleSection('migracion')}
           aria-expanded={Boolean(openSections.migracion)}
-          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1]/60 transition-colors"
         >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-[#00E87C] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#2E6F56]/15 text-[#2E6F56] flex items-center justify-center shrink-0">
               <Database className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-[#233345]">
                   Conexión y migración a Supabase + Render
                 </h3>
                 <span
                   className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${
                     isSupabaseConfigured
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
-                      : 'bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] border border-[#00C8FF]/30'
+                      ? 'bg-[#2E6F56]/15 text-[#2E6F56] border border-[#2E6F56]/30'
+                      : 'bg-[#E7EEF6] text-[#233345] border border-[#8AA1B8]/40'
                   }`}
                 >
                   {isSupabaseConfigured
@@ -1301,28 +1301,28 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     : 'Listo para activar con VITE_SUPABASE_URL'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#556577] mt-0.5">
                 Exportar SQL completo, copias de respaldo JSON, restauración y guía de despliegue ({products.length} productos, {sales.length} ventas).
               </p>
             </div>
           </div>
           <ChevronDown
-            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-              openSections.migracion ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            className={`w-5 h-5 text-[#556577] shrink-0 transition-transform duration-200 ${
+              openSections.migracion ? 'rotate-180 text-[#233345]' : ''
             }`}
           />
         </button>
 
         {openSections.migracion && (
-          <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Genera el archivo <span className="font-mono text-sky-600 dark:text-[#00C8FF]">.sql</span> listo para pegar directamente en <strong>Supabase → SQL Editor</strong> ({products.length} productos, {sales.length} ventas, {purchases.length} compras, {customers.length} clientes, {suppliers.length} proveedores y {tickets.length} tickets). No pegues el JSON en el SQL Editor; el JSON es respaldo para restaurar datos.
+          <div className="px-5 pb-5 pt-2 border-t border-[#DFD4C3] space-y-4">
+            <p className="text-xs text-[#556577] leading-relaxed">
+              Genera el archivo <span className="font-mono text-[#233345]">.sql</span> listo para pegar directamente en <strong className="text-[#233345]">Supabase → SQL Editor</strong> ({products.length} productos, {sales.length} ventas, {purchases.length} compras, {customers.length} clientes, {suppliers.length} proveedores y {tickets.length} tickets). No pegues el JSON en el SQL Editor; el JSON es respaldo para restaurar datos.
             </p>
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={handleCopySchemaOnlySql}
-                className="min-h-[42px] px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+                className="min-h-[42px] px-3.5 rounded-xl bg-[#9A6B26] hover:bg-[#9A6B26]/90 text-[#FBF8F3] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
               >
                 {copiedId === 'schema-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copiedId === 'schema-sql' ? 'Estructura Copiada' : 'Copiar Solo Tablas (20 KB)'}
@@ -1330,7 +1330,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               <button
                 type="button"
                 onClick={handleCopyFullSql}
-                className="min-h-[42px] px-3.5 rounded-xl bg-[#00C8FF] hover:bg-[#33D6FF] text-[#050A14] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+                className="min-h-[42px] px-3.5 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs sm:text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
               >
                 {copiedId === 'full-sql' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 {copiedId === 'full-sql' ? 'SQL Copiado' : 'Copiar SQL completo'}
@@ -1338,7 +1338,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadFullSql}
-                className="min-h-[42px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+                className="min-h-[42px] px-3.5 rounded-xl bg-[#2E6F56] hover:bg-[#2E6F56]/90 text-[#FBF8F3] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
               >
                 <Download className="w-4 h-4" />
                 Descargar .SQL
@@ -1346,14 +1346,14 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
               <button
                 type="button"
                 onClick={handleExportMigrationBundle}
-                className="min-h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white/80 dark:bg-[#070E1A]/50 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-[#1B3357] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+                className="min-h-[42px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-[#233345] hover:border-[#8AA1B8] text-xs sm:text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 text-[#556577]" />
                 Descargar JSON
               </button>
               {onRestoreJsonBackup && (
-                <label className="min-h-[42px] px-3.5 rounded-xl border border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-[#00C8FF] hover:bg-sky-500/20 text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors">
-                  <Upload className="w-4 h-4" />
+                <label className="min-h-[42px] px-3.5 rounded-xl border border-[#8AA1B8]/45 bg-[#E7EEF6] text-[#233345] hover:bg-[#D5E2F0] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap transition-colors">
+                  <Upload className="w-4 h-4 text-[#5A738E]" />
                   Restaurar JSON
                   <input
                     type="file"
@@ -1366,23 +1366,23 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             </div>
 
             {pendingRestore && (
-              <div className="p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-3">
+              <div className="p-4 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/45 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="text-xs space-y-1">
-                    <p className="font-bold text-slate-900 dark:text-white">
+                    <p className="font-bold text-[#233345]">
                       Vista previa de restauración en {empresa.nombre} ({empresa.id})
                     </p>
-                    <p className="text-slate-600 dark:text-slate-300">
+                    <p className="text-[#556577]">
                       Origen: {pendingRestore.sourceEmpresaNombre || 'Respaldo JSON'}{' '}
                       {pendingRestore.sourceEmpresaId ? `(${pendingRestore.sourceEmpresaId})` : ''} · Se fusionarán{' '}
-                      <strong>{pendingRestore.collections.productos.length}</strong> productos,{' '}
-                      <strong>{pendingRestore.collections.clientes.length}</strong> clientes,{' '}
-                      <strong>{pendingRestore.collections.proveedores.length}</strong> proveedores,{' '}
-                      <strong>{pendingRestore.collections.compras.length}</strong> compras,{' '}
-                      <strong>{pendingRestore.collections.ventas.length}</strong> ventas,{' '}
-                      <strong>{pendingRestore.collections.banners.length}</strong> banners,{' '}
-                      <strong>{pendingRestore.collections.soporte.length}</strong> tickets y{' '}
-                      <strong>{pendingRestore.collections.resenas.length}</strong> reseñas sin borrar registros existentes.
+                      <strong className="text-[#233345]">{pendingRestore.collections.productos.length}</strong> productos,{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.clientes.length}</strong> clientes,{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.proveedores.length}</strong> proveedores,{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.compras.length}</strong> compras,{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.ventas.length}</strong> ventas,{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.banners.length}</strong> banners,{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.soporte.length}</strong> tickets y{' '}
+                      <strong className="text-[#233345]">{pendingRestore.collections.resenas.length}</strong> reseñas sin borrar registros existentes.
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -1390,7 +1390,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       type="button"
                       disabled={restoringBackup}
                       onClick={() => setPendingRestore(null)}
-                      className="min-h-[38px] px-3.5 rounded-xl border border-slate-300 dark:border-[#0D1E35] text-xs font-semibold text-slate-700 dark:text-slate-200"
+                      className="min-h-[38px] px-3.5 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-semibold text-[#233345]"
                     >
                       Cancelar
                     </button>
@@ -1398,7 +1398,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       type="button"
                       disabled={restoringBackup}
                       onClick={handleConfirmRestoreBackup}
-                      className="min-h-[38px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold disabled:opacity-50"
+                      className="min-h-[38px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold disabled:opacity-50 transition-colors"
                     >
                       {restoringBackup ? 'Restaurando…' : 'Confirmar restauración'}
                     </button>
@@ -1408,44 +1408,44 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
-              <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-                <p className="font-semibold text-slate-800 dark:text-white">1. Copiar / Descargar SQL</p>
-                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-                  Pulsa <strong>Copiar SQL completo</strong> y pégalo en <strong>Supabase → SQL Editor → Run</strong> (crea las 9 tablas, RLS, bucket <span className="font-mono">yabi-media</span> y tus datos).
+              <div className="p-3 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3]">
+                <p className="font-semibold text-[#233345]">1. Copiar / Descargar SQL</p>
+                <p className="text-[#556577] mt-0.5">
+                  Pulsa <strong className="text-[#233345]">Copiar SQL completo</strong> y pégalo en <strong className="text-[#233345]">Supabase → SQL Editor → Run</strong> (crea las 9 tablas, RLS, bucket <span className="font-mono text-[#233345]">yabi-media</span> y tus datos).
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-                <p className="font-semibold text-slate-800 dark:text-white">2. Usuario Administrador</p>
-                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-                  En <strong>Authentication → Users</strong> crea tu cuenta y vincula su UUID en <span className="font-mono text-[#00C8FF]">public.usuarios</span>.
+              <div className="p-3 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3]">
+                <p className="font-semibold text-[#233345]">2. Usuario Administrador</p>
+                <p className="text-[#556577] mt-0.5">
+                  En <strong className="text-[#233345]">Authentication → Users</strong> crea tu cuenta y vincula su UUID en <span className="font-mono text-[#5A738E]">public.usuarios</span>.
                 </p>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-                <p className="font-semibold text-slate-800 dark:text-white">3. Variables Frontend &amp; Render</p>
-                <p className="text-slate-500 dark:text-slate-400 mt-0.5">
-                  Define <span className="font-mono">VITE_SUPABASE_URL</span>, <span className="font-mono">VITE_SUPABASE_ANON_KEY</span> y{' '}
-                  <span className="font-mono">{renderApiUrl ? renderApiUrl : 'VITE_RENDER_API_URL'}</span>.
+              <div className="p-3 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3]">
+                <p className="font-semibold text-[#233345]">3. Variables Frontend &amp; Render</p>
+                <p className="text-[#556577] mt-0.5">
+                  Define <span className="font-mono text-[#233345]">VITE_SUPABASE_URL</span>, <span className="font-mono text-[#233345]">VITE_SUPABASE_ANON_KEY</span> y{' '}
+                  <span className="font-mono text-[#233345]">{renderApiUrl ? renderApiUrl : 'VITE_RENDER_API_URL'}</span>.
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs space-y-2">
+            <div className="p-3.5 rounded-xl bg-[#9A6B26]/10 border border-[#9A6B26]/30 text-xs space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <p className="font-semibold text-amber-800 dark:text-amber-300">
+                  <p className="font-semibold text-[#9A6B26]">
                     Evita errores de <span className="font-mono">localhost</span> en suscripciones y registros
                   </p>
-                  <p className="text-amber-700/90 dark:text-amber-200/85 mt-0.5">
-                    En <strong>Supabase → Authentication → URL Configuration</strong> reemplaza <span className="font-mono">http://localhost:3000</span> en <strong>Site URL</strong> por la URL de tu app y agrega en <strong>Redirect URLs</strong> tanto tu URL actual como tu dominio en Render (<span className="font-mono">https://*.onrender.com/**</span>), o desactiva <em>Confirm email</em> en <strong>Providers → Email</strong>.
+                  <p className="text-[#556577] mt-0.5">
+                    En <strong className="text-[#233345]">Supabase → Authentication → URL Configuration</strong> reemplaza <span className="font-mono text-[#233345]">http://localhost:3000</span> en <strong className="text-[#233345]">Site URL</strong> por la URL de tu app y agrega en <strong className="text-[#233345]">Redirect URLs</strong> tanto tu URL actual como tu dominio en Render (<span className="font-mono text-[#233345]">https://*.onrender.com/**</span>), o desactiva <em>Confirm email</em> en <strong className="text-[#233345]">Providers → Email</strong>.
                   </p>
                 </div>
                 {typeof window !== 'undefined' && window.location?.origin && (
                   <button
                     type="button"
                     onClick={() => handleCopy('site-url', `${window.location.origin}/**`)}
-                    className="min-h-[38px] px-3 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-900 dark:text-amber-200 font-semibold inline-flex items-center gap-1.5 shrink-0"
+                    className="min-h-[38px] px-3 rounded-lg bg-[#9A6B26]/15 hover:bg-[#9A6B26]/25 border border-[#9A6B26]/35 text-[#233345] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
                   >
-                    {copiedId === 'site-url' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === 'site-url' ? <Check className="w-3.5 h-3.5 text-[#2E6F56]" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedId === 'site-url' ? 'Redirect URL copiada' : 'Copiar Redirect URL'}
                   </button>
                 )}
@@ -1457,36 +1457,36 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
 
       {/* Clean Demo / Test Data Card (Collapsible) */}
       {(onPurgeDemoData || onWipeCompanyData) && (
-        <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+        <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
           <button
             type="button"
             onClick={() => toggleSection('limpieza')}
             aria-expanded={Boolean(openSections.limpieza)}
-            className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+            className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1]/60 transition-colors"
           >
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[#BA1A1A]/10 text-[#BA1A1A] flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                <h3 className="text-base font-semibold text-[#233345]">
                   Limpiar datos de demostración y pruebas ({empresa.id})
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-[#556577] mt-0.5">
                   Quitar ejemplos precargados o reiniciar la empresa en cero de forma segura.
                 </p>
               </div>
             </div>
             <ChevronDown
-              className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-                openSections.limpieza ? 'rotate-180 text-rose-500' : ''
+              className={`w-5 h-5 text-[#556577] shrink-0 transition-transform duration-200 ${
+                openSections.limpieza ? 'rotate-180 text-[#BA1A1A]' : ''
               }`}
             />
           </button>
 
           {openSections.limpieza && (
-            <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 dark:border-[#0D1E35] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+            <div className="px-5 pb-5 pt-3 border-t border-[#DFD4C3] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <p className="text-xs text-[#556577]">
                 Elimina cualquier registro de demostración residual (productos, ventas, clientes, proveedores, compras, reseñas, banners o gastos demo) tanto de Supabase como de este dispositivo sin borrar los datos reales de tu empresa ni tu sesión.
               </p>
 
@@ -1503,7 +1503,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                         setPurgingDemo(false);
                       }
                     }}
-                    className="min-h-[44px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap"
+                    className="min-h-[44px] px-4 rounded-xl bg-[#9A6B26] hover:bg-[#9A6B26]/90 disabled:opacity-50 text-[#FBF8F3] text-xs sm:text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                     {purgingDemo ? 'Limpiando…' : 'Limpiar datos demo'}
@@ -1525,7 +1525,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                             setWipingAll(false);
                           }
                         }}
-                        className="min-h-[44px] px-4 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs sm:text-sm font-bold whitespace-nowrap"
+                        className="min-h-[44px] px-4 rounded-xl bg-[#BA1A1A] hover:bg-[#BA1A1A]/90 disabled:opacity-50 text-[#FBF8F3] text-xs sm:text-sm font-bold whitespace-nowrap transition-colors"
                       >
                         {wipingAll ? 'Vaciando…' : 'Confirmar reinicio en blanco'}
                       </button>
@@ -1533,7 +1533,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                         type="button"
                         disabled={wipingAll}
                         onClick={() => setConfirmWipe(false)}
-                        className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-600 dark:text-slate-300"
+                        className="min-h-[44px] px-3 rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-medium text-[#233345]"
                       >
                         Cancelar
                       </button>
@@ -1543,7 +1543,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       type="button"
                       disabled={purgingDemo || wipingAll}
                       onClick={() => setConfirmWipe(true)}
-                      className="min-h-[44px] px-4 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs sm:text-sm font-semibold whitespace-nowrap"
+                      className="min-h-[44px] px-4 rounded-xl border border-[#BA1A1A]/35 bg-[#BA1A1A]/10 hover:bg-[#BA1A1A]/15 text-[#BA1A1A] text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
                     >
                       Vaciar todo (empezar en 0)
                     </button>
@@ -1567,48 +1567,48 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
         const waLink = `${baseStoreUrl}&utm_source=whatsapp&utm_medium=social`;
         const socialPostCopy = `✨ ¡Visita nuestra tienda online ${empresa.nombre}! Compra directo con stock en tiempo real, envío nacional o recogida en ${[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ') || 'tienda física'}. 👉 ${igLink}`;
         return (
-          <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+          <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
             <button
               type="button"
               onClick={() => toggleSection('seo')}
               aria-expanded={Boolean(openSections.seo)}
-              className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+              className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1]/60 transition-colors"
             >
               <div className="flex items-start gap-3 min-w-0 flex-1">
-                <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:text-[#00C8FF] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#5A738E] flex items-center justify-center shrink-0">
                   <Share2 className="w-5 h-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  <h3 className="text-base font-semibold text-[#233345]">
                     Link exclusivo de tu tienda ({empresa.id}) · Facebook, Instagram y SEO
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-[#556577] mt-0.5">
                     Enlaces listos para Instagram, Facebook, WhatsApp, copia de publicación y posicionamiento en Google.
                   </p>
                 </div>
               </div>
               <ChevronDown
-                className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-                  openSections.seo ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+                className={`w-5 h-5 text-[#556577] shrink-0 transition-transform duration-200 ${
+                  openSections.seo ? 'rotate-180 text-[#233345]' : ''
                 }`}
               />
             </button>
 
             {openSections.seo && (
-              <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Cada suscriptor recibe su propio enlace único ligado a su código (<span className="font-mono text-[#00C8FF]">{empresa.id}</span>). Lleva directo al <strong>catálogo público sin pedir inicio de sesión</strong>.
+              <div className="px-5 pb-5 pt-2 border-t border-[#DFD4C3] space-y-4">
+                <p className="text-xs text-[#556577]">
+                  Cada suscriptor recibe su propio enlace único ligado a su código (<span className="font-mono text-[#233345]">{empresa.id}</span>). Lleva directo al <strong className="text-[#233345]">catálogo público sin pedir inicio de sesión</strong>.
                 </p>
 
-                <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/25 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/45 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <p className="text-xs font-semibold text-sky-700 dark:text-[#00C8FF]">
+                    <p className="text-xs font-semibold text-[#233345]">
                       Link exclusivo de {empresa.nombre} ({empresa.id})
                     </p>
-                    <p className="text-xs font-mono text-slate-800 dark:text-slate-100 break-all">
+                    <p className="text-xs font-mono text-[#233345] break-all">
                       {baseStoreUrl}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-[#556577]">
                       Usa este enlace en redes y Google: siempre abre la tienda pública sin requerir reglas extra ni inicio de sesión.
                     </p>
                   </div>
@@ -1616,7 +1616,7 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                     <button
                       type="button"
                       onClick={() => handleCopy('exclusive-base', baseStoreUrl)}
-                      className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center gap-1.5"
+                      className="min-h-[38px] px-3.5 rounded-lg bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                     >
                       {copiedId === 'exclusive-base' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       {copiedId === 'exclusive-base' ? 'Link copiado' : 'Copiar link'}
@@ -1625,16 +1625,16 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                       href={baseStoreUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[38px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                      className="min-h-[38px] px-3 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-xs font-semibold text-[#233345] inline-flex items-center gap-1.5 transition-colors"
                     >
-                      <ExternalLink className="w-3.5 h-3.5 text-[#00C8FF]" />
+                      <ExternalLink className="w-3.5 h-3.5 text-[#5A738E]" />
                       Abrir pestaña
                     </a>
                     {onOpenPublicStore && (
                       <button
                         type="button"
                         onClick={() => onOpenPublicStore(empresa.id)}
-                        className="min-h-[38px] px-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5"
+                        className="min-h-[38px] px-3 rounded-lg border border-[#2E6F56]/35 bg-[#2E6F56]/15 hover:bg-[#2E6F56]/20 text-xs font-semibold text-[#2E6F56] inline-flex items-center gap-1.5 transition-colors"
                       >
                         Ver aquí
                       </button>
@@ -1650,57 +1650,57 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                   ].map((item) => (
                     <div
                       key={item.id}
-                      className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] space-y-2"
+                      className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] space-y-2"
                     >
-                      <p className="text-xs font-semibold text-slate-800 dark:text-white">{item.title}</p>
-                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                      <p className="text-xs font-semibold text-[#233345]">{item.title}</p>
+                      <p className="text-[11px] font-mono text-[#556577] truncate">
                         {item.url}
                       </p>
                       <button
                         type="button"
                         onClick={() => handleCopy(item.id, item.url)}
-                        className="w-full min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs font-semibold text-sky-600 dark:text-[#00C8FF] inline-flex items-center justify-center gap-1.5"
+                        className="w-full min-h-[36px] px-3 rounded-lg border border-[#DFD4C3] bg-[#F7F3EC] hover:border-[#8AA1B8] text-xs font-semibold text-[#233345] inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        {copiedId === item.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-[#2E6F56]" /> : <Copy className="w-3.5 h-3.5 text-[#5A738E]" />}
                         {copiedId === item.id ? 'Copiado' : 'Copiar vínculo'}
                       </button>
                     </div>
                   ))}
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 dark:text-white">
+                    <p className="text-xs font-semibold text-[#233345]">
                       Texto listo para publicar en Facebook / Instagram
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{socialPostCopy}</p>
+                    <p className="text-xs text-[#556577] truncate">{socialPostCopy}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopy('post-copy', socialPostCopy)}
-                    className="min-h-[38px] px-3.5 rounded-lg bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
+                    className="min-h-[38px] px-3.5 rounded-lg bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
                   >
                     {copiedId === 'post-copy' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     Copiar publicación
                   </button>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-2">
+                <div className="p-3.5 rounded-xl bg-[#2E6F56]/10 border border-[#2E6F56]/30 text-xs space-y-2">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <p className="font-semibold text-emerald-700 dark:text-[#00E87C] inline-flex items-center gap-1.5">
+                    <p className="font-semibold text-[#2E6F56] inline-flex items-center gap-1.5">
                       <Globe className="w-4 h-4" />
                       Cómo hacer que encuentren tu tienda en Google
                     </p>
                     <button
                       type="button"
                       onClick={handleDownloadSitemap}
-                      className="min-h-[34px] px-3 rounded-lg border border-emerald-500/35 bg-white/80 dark:bg-[#0B1525] text-emerald-700 dark:text-[#00E87C] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0"
+                      className="min-h-[34px] px-3 rounded-lg border border-[#2E6F56]/35 bg-[#FBF8F3] hover:bg-[#E7EEF6] text-[#2E6F56] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Descargar sitemap.xml
                     </button>
                   </div>
-                  <ul className="list-disc pl-4 space-y-1 text-slate-700 dark:text-slate-300">
+                  <ul className="list-disc pl-4 space-y-1 text-[#233345]">
                     <li>
                       <strong>Google Search Console:</strong> registra tu URL pública (la de Render o tu dominio propio), verifica propiedad, envía <span className="font-mono">/sitemap.xml</span> y pulsa <em>Solicitar indexación</em> para que Google muestre el nombre <span className="font-semibold">{empresa.nombre}</span> y tus productos.
                     </li>
@@ -1722,71 +1722,71 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
       })()}
 
       {/* Appearance & PWA Install Card (Collapsible) */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
         <button
           type="button"
           onClick={() => toggleSection('apariencia')}
           aria-expanded={Boolean(openSections.apariencia)}
-          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1]/60 transition-colors"
         >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${darkMode ? 'bg-[#8DD8FF]/25 text-[#1266C5]' : 'bg-slate-200/70 text-[#073568]'}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${darkMode ? 'bg-[#E7EEF6] border-[#8AA1B8]/40 text-[#5A738E]' : 'bg-[#F3ECE1] border-[#DFD4C3] text-[#233345]'}`}>
               <Sun className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold text-slate-900">
+                <h3 className="text-base font-semibold text-[#233345]">
                   Tema de interfaz e Instalación PWA (PC y Móvil)
                 </h3>
-                <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold ${darkMode ? 'bg-[#D8F1FF] text-[#073568]' : 'bg-slate-200/70 text-slate-700'}`}>
-                  {darkMode ? 'Tema Azul Celeste' : 'Tema Gris Claro'}
+                <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${darkMode ? 'bg-[#E7EEF6] border-[#8AA1B8]/40 text-[#233345]' : 'bg-[#F3ECE1] border-[#DFD4C3] text-[#233345]'}`}>
+                  {darkMode ? 'Tema Crema Azul' : 'Tema Beige'}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Alterna entre Azul Celeste y Gris Claro para toda la aplicación o instala YA’BI Store como app en este dispositivo.
+              <p className="text-xs text-[#556577] mt-0.5">
+                Alterna entre Crema Azul y Beige para toda la aplicación o instala YA’BI Store como app en este dispositivo.
               </p>
             </div>
           </div>
           <ChevronDown
-            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-              openSections.apariencia ? 'rotate-180 text-[#1266C5]' : ''
+            className={`w-5 h-5 text-[#556577] shrink-0 transition-transform duration-200 ${
+              openSections.apariencia ? 'rotate-180 text-[#233345]' : ''
             }`}
           />
         </button>
 
         {openSections.apariencia && (
-          <div className="px-5 pb-5 pt-3 border-t border-slate-200/70 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 flex flex-col justify-between gap-3">
+          <div className="px-5 pb-5 pt-3 border-t border-[#DFD4C3] grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-4 flex flex-col justify-between gap-3">
               <div className="space-y-1">
-                <h4 className="text-sm font-semibold text-slate-900">
+                <h4 className="text-sm font-semibold text-[#233345]">
                   Tema Global de YA’BI Store (PC y Móvil)
                 </h4>
-                <p className="text-xs text-slate-500">
-                  El tema seleccionado (Azul Celeste o Gris Claro) se aplica de forma uniforme a la tienda online, POS y todos los módulos del panel.
+                <p className="text-xs text-[#556577]">
+                  El tema seleccionado (Crema Azul o Beige) se aplica de forma uniforme a la tienda online, POS y todos los módulos del panel.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onToggleDarkMode}
-                className="min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white hover:border-[#1266C5] text-sm font-medium text-[#073568] flex items-center justify-center gap-2.5 transition-colors"
+                className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] hover:border-[#8AA1B8] text-sm font-medium text-[#233345] flex items-center justify-center gap-2.5 transition-colors"
               >
-                <span className={`w-3 h-3 rounded-full border ${darkMode ? 'bg-[#DCE5F0] border-slate-400/50' : 'bg-[#8DD8FF] border-[#1266C5]/40'}`} />
-                {darkMode ? 'Cambiar a Tema Gris Claro' : 'Cambiar a Tema Azul Celeste'}
+                <span className={`w-3 h-3 rounded-full border ${darkMode ? 'bg-[#E8DEC9] border-[#DFD4C3]' : 'bg-[#E7EEF6] border-[#8AA1B8]'}`} />
+                {darkMode ? 'Cambiar a Tema Beige' : 'Cambiar a Tema Crema Azul'}
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-200/80 dark:border-[#0D1E35] bg-slate-50/50 dark:bg-[#070E1A]/40 p-4 flex flex-col justify-between gap-3">
+            <div className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] p-4 flex flex-col justify-between gap-3">
               <div className="flex items-start gap-3">
                 <img
                   src="/pwa-192x192.png"
                   alt="Icono oficial YA'BI Store"
-                  className="w-11 h-11 rounded-xl border border-[#BCE3FA] shadow-sm shrink-0 object-cover"
+                  className="w-11 h-11 rounded-xl border border-[#8AA1B8]/40 shadow-xs shrink-0 object-cover"
                 />
                 <div className="space-y-1 min-w-0">
-                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  <h4 className="text-sm font-semibold text-[#233345]">
                     Instalación directa (PWA Móvil y PC)
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-[#556577]">
                   {isInstalled
                     ? 'La aplicación ya está instalada en modo independiente.'
                     : isIOS
@@ -1799,14 +1799,14 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
                 <button
                   type="button"
                   onClick={onInstallPWA}
-                  className="min-h-[44px] px-4 rounded-xl bg-sky-600 dark:bg-[#00C8FF] text-white dark:text-[#050A14] text-sm font-semibold flex items-center justify-center gap-2"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <Download className="w-4 h-4" />
                   Instalar App en este dispositivo
                 </button>
               ) : (
-                <div className="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-[#0D1E35] bg-white dark:bg-[#0B1525] text-xs text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2">
-                  <Monitor className="w-4 h-4 text-[#00C8FF]" />
+                <div className="min-h-[44px] px-4 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-xs text-[#556577] flex items-center justify-center gap-2">
+                  <Monitor className="w-4 h-4 text-[#5A738E]" />
                   <span>
                     {isInstalled ? 'Ejecutando como App instalada' : 'Usa el menú del navegador → Instalar aplicación'}
                   </span>
@@ -1818,71 +1818,71 @@ export const MobileNativeHubView: React.FC<MobileNativeHubViewProps> = ({
       </div>
 
       {/* React Native Expo Companion Project (Collapsible) */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
         <button
           type="button"
           onClick={() => toggleSection('reactNative')}
           aria-expanded={Boolean(openSections.reactNative)}
-          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 dark:hover:bg-[#0E1A2E]/40 transition-colors"
+          className="w-full p-5 flex items-center justify-between gap-3 text-left hover:bg-[#F3ECE1]/60 transition-colors"
         >
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-[#00C8FF]/10 text-[#00C8FF] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#5A738E] flex items-center justify-center shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="text-base font-semibold text-[#233345]">
                 Proyecto nativo React Native (Expo) sincronizado en tiempo real
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-[#556577] mt-0.5">
                 Código fuente y configuración Expo + AsyncStorage conectado con Supabase Realtime.
               </p>
             </div>
           </div>
           <ChevronDown
-            className={`w-5 h-5 text-slate-400 shrink-0 transition-transform duration-200 ${
-              openSections.reactNative ? 'rotate-180 text-sky-600 dark:text-[#00C8FF]' : ''
+            className={`w-5 h-5 text-[#556577] shrink-0 transition-transform duration-200 ${
+              openSections.reactNative ? 'rotate-180 text-[#233345]' : ''
             }`}
           />
         </button>
 
         {openSections.reactNative && (
-          <div className="px-5 pb-5 pt-2 border-t border-slate-200/70 dark:border-[#0D1E35] space-y-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Código fuente completo en <span className="font-mono">/react-native-app</span> conectado 100% con <strong>Supabase Realtime + Render</strong> (<span className="font-mono">EXPO_PUBLIC_SUPABASE_URL</span>) y caché offline en AsyncStorage: POS con escáner de cámara, Ventas/Guías, Inventario, Compras atómicas, Clientes/Proveedores, Banners, Reportes omnicanal y Soporte.
+          <div className="px-5 pb-5 pt-2 border-t border-[#DFD4C3] space-y-4">
+            <p className="text-xs text-[#556577]">
+              Código fuente completo en <span className="font-mono text-[#233345]">/react-native-app</span> conectado 100% con <strong className="text-[#233345]">Supabase Realtime + Render</strong> (<span className="font-mono text-[#233345]">EXPO_PUBLIC_SUPABASE_URL</span>) y caché offline en AsyncStorage: POS con escáner de cámara, Ventas/Guías, Inventario, Compras atómicas, Clientes/Proveedores, Banners, Reportes omnicanal y Soporte.
             </p>
 
             <div className="space-y-3">
               {RN_SNIPPETS.map((snippet) => (
                 <div
                   key={snippet.id}
-                  className="rounded-xl border border-slate-200 dark:border-[#0D1E35] overflow-hidden"
+                  className="rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] overflow-hidden"
                 >
-                  <div className="px-4 py-2.5 bg-slate-50/65 dark:bg-[#070E1A]/50 border-b border-slate-200/80 dark:border-[#0D1E35] flex items-center justify-between gap-2">
+                  <div className="px-4 py-2.5 bg-[#F3ECE1]/80 border-b border-[#DFD4C3] flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                      <p className="text-xs font-semibold text-[#233345] truncate">
                         {snippet.title}
                       </p>
-                      <p className="text-[11px] font-mono text-slate-400 truncate">{snippet.path}</p>
+                      <p className="text-[11px] font-mono text-[#556577] truncate">{snippet.path}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopy(snippet.id, snippet.code)}
-                      className="min-h-[34px] px-3 rounded-lg border border-slate-200 dark:border-[#0D1E35] text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shrink-0"
+                      className="min-h-[34px] px-3 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] hover:border-[#8AA1B8] text-xs font-medium text-[#233345] flex items-center gap-1.5 shrink-0 transition-colors"
                     >
                       {copiedId === snippet.id ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                          <Check className="w-3.5 h-3.5 text-[#2E6F56]" />
                           Copiado
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-3.5 h-3.5 text-[#5A738E]" />
                           Copiar
                         </>
                       )}
                     </button>
                   </div>
-                  <pre className="p-3.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 bg-white/50 dark:bg-[#0B1525]/35 overflow-x-auto leading-relaxed">
+                  <pre className="p-3.5 text-[11px] font-mono text-[#233345] bg-[#FBF8F3] overflow-x-auto leading-relaxed">
                     <code>{snippet.code}</code>
                   </pre>
                 </div>

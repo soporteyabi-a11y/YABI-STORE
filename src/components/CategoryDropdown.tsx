@@ -63,28 +63,18 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full sm:w-auto min-h-[42px] px-3.5 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center justify-between gap-2.5 whitespace-nowrap transition-colors duration-200 ${
-          isStore
-            ? isFiltered
-              ? 'bg-[#1266C5] hover:bg-[#1684E8] text-white border-[#1266C5] font-semibold shadow-sm'
-              : storeTheme === 'azul'
-              ? 'bg-white border-[#9ED8FB] text-[#073568] hover:border-[#1266C5] hover:bg-[#EAF7FF]'
-              : 'bg-white border-[#DCE5F0] text-[#073568] hover:border-[#1266C5]'
-            : isFiltered
-            ? 'bg-slate-900 text-white border-transparent dark:bg-[#00C8FF] dark:text-[#050A14] font-semibold'
-            : 'bg-white/75 dark:bg-[#0B1525]/60 border-slate-200/80 dark:border-[#0D1E35] text-slate-700 dark:text-slate-200 hover:border-sky-500/60 dark:hover:border-[#00C8FF]/60'
+        className={`w-full sm:w-auto min-h-[42px] px-4 rounded-full border text-xs sm:text-sm font-medium inline-flex items-center justify-between gap-2.5 whitespace-nowrap transition-colors duration-200 ${
+          isFiltered
+            ? 'bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] border-[#233345] font-semibold shadow-sm'
+            : storeTheme === 'azul'
+            ? 'bg-[#F3ECE1] border-[#DFD4C3] text-[#233345] hover:border-[#8AA1B8] hover:bg-[#E7EEF6]'
+            : 'bg-[#F3ECE1] border-[#DFD4C3] text-[#233345] hover:border-[#8AA1B8] hover:bg-[#E8DEC9]'
         }`}
       >
         <span className="inline-flex items-center gap-2 min-w-0">
           <Layers
             className={`w-4 h-4 shrink-0 ${
-              isStore
-                ? isFiltered
-                  ? 'text-white'
-                  : 'text-[#1266C5]'
-                : isFiltered
-                ? 'text-white dark:text-[#050A14]'
-                : 'text-sky-600 dark:text-[#00C8FF]'
+              isFiltered ? 'text-[#FBF8F3]' : 'text-[#5A738E]'
             }`}
           />
           <span className="truncate">
@@ -94,15 +84,9 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
           {activeOption && (
             <span
               className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums ${
-                isStore
-                  ? isFiltered
-                    ? 'bg-white/20 text-white'
-                    : storeTheme === 'azul'
-                    ? 'bg-[#D8F1FF]/70 text-[#073568]'
-                    : 'bg-[#F3F7FC] text-[#556E8A]'
-                  : isFiltered
-                  ? 'bg-white/20 text-white dark:bg-[#050A14]/15 dark:text-[#050A14]'
-                  : 'bg-slate-100 dark:bg-[#070E1A] text-slate-500 dark:text-slate-400'
+                isFiltered
+                  ? 'bg-[#FBF8F3]/20 text-[#FBF8F3]'
+                  : 'bg-[#FBF8F3] text-[#556577]'
               }`}
             >
               {activeOption.count}
@@ -122,10 +106,8 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
           aria-label="Seleccionar categoría"
           className={`absolute top-full mt-2 z-50 min-w-[230px] w-max max-w-[calc(100vw-2rem)] sm:w-64 max-h-72 overflow-y-auto rounded-2xl border p-1.5 space-y-0.5 shadow-xl ${
             isStore
-              ? storeTheme === 'azul'
-                ? 'border-[#9ED8FB] bg-white'
-                : 'border-[#DCE5F0] bg-white'
-              : 'border-slate-200/90 dark:border-[#122642] bg-white/95 dark:bg-[#081222]/95 backdrop-blur-xl'
+              ? 'border-[#DFD4C3] bg-[#FBF8F3]'
+              : 'border-[#DFD4C3] dark:border-[#324256] bg-[#FBF8F3]/95 dark:bg-[#1E2A38]/95 backdrop-blur-xl'
           } ${align === 'right' ? 'left-0 sm:left-auto sm:right-0' : 'left-0'}`}
         >
           {options.map((opt) => {
@@ -141,30 +123,20 @@ export const CategoryDropdown: React.FC<CategoryDropdownProps> = ({
                   setOpen(false);
                 }}
                 className={`w-full min-h-[40px] px-3 py-2 rounded-xl text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-colors ${
-                  isStore
-                    ? selected
-                      ? 'bg-[#1266C5]/10 text-[#1266C5] font-semibold'
-                      : storeTheme === 'azul'
-                      ? 'text-[#073568] hover:bg-[#EAF7FF]'
-                      : 'text-[#073568] hover:bg-[#F3F7FC]'
-                    : selected
-                    ? 'bg-sky-500/12 dark:bg-[#00C8FF]/15 text-sky-700 dark:text-[#00C8FF] font-semibold'
-                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-[#0E1A2E]/75'
+                  selected
+                    ? 'bg-[#E7EEF6] text-[#233345] font-semibold'
+                    : 'text-[#233345] hover:bg-[#F3ECE1]'
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
                   <Check
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      selected ? 'opacity-100' : 'opacity-0'
+                      selected ? 'opacity-100 text-[#233345]' : 'opacity-0'
                     }`}
                   />
                   <span className="truncate">{opt.name}</span>
                 </span>
-                <span
-                  className={`text-[11px] font-mono tabular-nums shrink-0 ${
-                    isStore ? 'text-[#556E8A]' : 'text-slate-400 dark:text-slate-500'
-                  }`}
-                >
+                <span className="text-[11px] font-mono tabular-nums shrink-0 text-[#556577]">
                   {opt.count}
                 </span>
               </button>

@@ -417,37 +417,37 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
     topCategories.length > 0 ? topCategories.slice(0, 2).join(' y ') : 'Catálogo destacado';
 
   const getRankColorClass = (index: number) => {
-    if (index === 0 || index === 1) return 'text-[#BA1A1A] dark:text-rose-400';
-    if (index === 2) return 'text-[#B06000] dark:text-amber-400';
-    if (index === 3) return 'text-[#0041A7] dark:text-[#41BEFD]';
-    return 'text-[#137333] dark:text-emerald-400';
+    if (index === 0 || index === 1) return 'text-[#BA1A1A]';
+    if (index === 2) return 'text-[#9A6B26]';
+    if (index === 3) return 'text-[#5A738E]';
+    return 'text-[#2E6F56]';
   };
 
   return (
-    <section className="w-full rounded-2xl bg-white dark:bg-[#0F1E34] border border-[#C3C6D7] dark:border-[#1B3357] p-5 sm:p-6 flex flex-col gap-6 shadow-sm">
+    <section className="w-full rounded-2xl bg-[#F7F3EC] border border-[#DFD4C3] p-5 sm:p-6 flex flex-col gap-6 shadow-xs">
       {/* Header & Mode Switcher */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#E7E7F2] dark:border-[#1B3357]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#DFD4C3]">
         <div className="flex flex-col gap-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#424654] dark:text-slate-300">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0041A7] dark:text-[#41BEFD]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#556577]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#5A738E]">
               <Flame className="w-3.5 h-3.5 shrink-0" />
               Analítica UX · {storeDisplayName} en YA&apos;BI STORE
             </span>
-            <span className="text-[#C3C6D7] dark:text-slate-600" aria-hidden="true">
+            <span className="text-[#DFD4C3]" aria-hidden="true">
               ·
             </span>
-            <span className="font-mono tabular-nums text-[#424654] dark:text-slate-400">
+            <span className="font-mono tabular-nums text-[#556577]">
               {viewModel.isLive ? 'Sesiones reales del navegador' : 'Modelo base de catálogo'}
             </span>
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-[#191B23] dark:text-white tracking-tight">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-[#233345] tracking-tight">
             Mapa de calor de interacción en Tienda Principal
           </h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div
-            className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F2F3FE] dark:bg-[#0B1525] border border-[#C3C6D7] dark:border-[#1B3357]"
+            className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F3ECE1] border border-[#DFD4C3]"
             role="group"
             aria-label="Tipo de mapa de calor"
           >
@@ -467,8 +467,8 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
                   aria-pressed={active}
                   className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
                     active
-                      ? 'bg-[#0041A7] text-white shadow-xs'
-                      : 'text-[#424654] dark:text-slate-300 hover:text-[#191B23] dark:hover:text-white'
+                      ? 'bg-[#233345] text-[#FBF8F3] shadow-xs'
+                      : 'text-[#556577] hover:text-[#233345]'
                   }`}
                 >
                   {btn.label}
@@ -485,7 +485,7 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
                 setRefreshTick((t) => t + 1);
               }}
               title="Reiniciar eventos UX capturados en este navegador"
-              className="min-h-[34px] px-3 rounded-lg border border-[#C3C6D7] dark:border-[#1B3357] bg-white dark:bg-[#0B1525] text-xs font-medium text-[#424654] dark:text-slate-300 hover:border-[#0041A7] inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[34px] px-3 rounded-lg border border-[#DFD4C3] bg-[#FBF8F3] text-xs font-medium text-[#233345] hover:border-[#8AA1B8] inline-flex items-center gap-1.5 transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reiniciar captura
@@ -497,47 +497,52 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
       {/* Main Visualization Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Storefront Wireframe + Thermal Overlay (8 cols) */}
-        <div className="lg:col-span-8 relative rounded-xl border border-[#C3C6D7] dark:border-[#1B3357] bg-[#FAF8FF] dark:bg-[#091221] overflow-hidden p-4 flex flex-col gap-3.5">
+        <div className="lg:col-span-8 relative rounded-xl border border-[#DFD4C3] bg-[#FBF8F3] overflow-hidden p-4 flex flex-col gap-3.5">
           {/* Simulated Store Header */}
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white dark:bg-[#0F1E34] border border-[#C3C6D7] dark:border-[#1B3357]">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#F3ECE1]/80 border border-[#DFD4C3]">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-5 h-5 rounded-full bg-[#001848] dark:bg-[#41BEFD] inline-block shrink-0" />
-              <span className="font-display text-xs sm:text-sm font-bold text-[#191B23] dark:text-white truncate">
+              <span className="w-5 h-5 rounded-full bg-[#233345] inline-block shrink-0" />
+              <span className="font-display text-xs sm:text-sm font-bold text-[#233345] truncate">
                 {storeDisplayName}
               </span>
             </div>
             <div className="hidden sm:flex items-center gap-2">
-              <span className="w-12 h-2 rounded bg-[#E7E7F2] dark:bg-[#1B3357]" />
-              <span className="w-10 h-2 rounded bg-[#E7E7F2] dark:bg-[#1B3357]" />
-              <span className="w-14 h-2 rounded bg-[#E7E7F2] dark:bg-[#1B3357]" />
+              <span className="w-12 h-2 rounded bg-[#DFD4C3]" />
+              <span className="w-10 h-2 rounded bg-[#DFD4C3]" />
+              <span className="w-14 h-2 rounded bg-[#DFD4C3]" />
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="w-24 sm:w-28 h-6 rounded-full bg-[#F2F3FE] dark:bg-[#0B1525] border border-[#C3C6D7] dark:border-[#1B3357]" />
-              <span className="w-7 h-7 rounded-full bg-[#0041A7] text-white inline-flex items-center justify-center">
+              <span className="w-24 sm:w-28 h-6 rounded-full bg-[#FBF8F3] border border-[#DFD4C3]" />
+              <span className="w-7 h-7 rounded-full bg-[#233345] text-[#FBF8F3] inline-flex items-center justify-center">
                 <ShoppingCart className="w-3.5 h-3.5" />
               </span>
             </div>
           </div>
 
-          {/* Simulated Hero (#001848 Brand Navy) */}
-          <div className="grid grid-cols-12 gap-3 p-4 rounded-xl bg-[#001848] text-white items-center">
+          {/* Simulated Hero (Cream-Blue Cozy Banner) */}
+          <div className="grid grid-cols-12 gap-3 p-4 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 text-[#233345] items-center">
             <div className="col-span-12 sm:col-span-7 flex flex-col gap-2">
-              <span className="w-28 h-2.5 rounded bg-[#0057D9]" />
-              <span className="font-display text-sm sm:text-base font-bold text-white leading-snug truncate">
+              <span className="w-28 h-2.5 rounded bg-[#8AA1B8]/55" />
+              <span className="font-display text-sm sm:text-base font-bold text-[#233345] leading-snug truncate">
                 {heroCategoryHeadline}
               </span>
-              <span className="w-4/5 h-2 rounded bg-white/25" />
+              <span className="w-4/5 h-2 rounded bg-[#5A738E]/25" />
               <div className="flex items-center gap-2 pt-1">
-                <span className="px-3 py-1 rounded-full bg-[#41BEFD] text-[#001848] text-[11px] font-bold">
+                <span className="px-3 py-1 rounded-full bg-[#233345] text-[#FBF8F3] text-[11px] font-bold">
                   Explorar catálogo
                 </span>
-                <span className="px-3 py-1 rounded-full border border-[#D1DBFF]/60 text-[11px] font-semibold text-[#D1DBFF]">
+                <span className="px-3 py-1 rounded-full border border-[#DFD4C3] bg-[#FBF8F3] text-[11px] font-semibold text-[#233345]">
                   Beneficios
                 </span>
               </div>
             </div>
-            <div className="hidden sm:flex col-span-5 h-24 rounded-lg bg-[#0057D9]/45 border border-[#D1DBFF]/30 items-center justify-center">
-              <span className="text-xs font-semibold text-[#D1DBFF]">
+            <div className="hidden sm:flex col-span-5 h-24 rounded-lg bg-[#FBF8F3]/85 border border-[#DFD4C3] items-center justify-center overflow-hidden relative">
+              <img
+                src="/images/hero_cozy_minimalist_setup.jpg"
+                alt="Vista previa hero tienda"
+                className="absolute inset-0 w-full h-full object-cover opacity-35"
+              />
+              <span className="relative z-10 px-2.5 py-1 rounded-full bg-[#FBF8F3]/90 border border-[#DFD4C3] text-xs font-semibold text-[#233345]">
                 {activeProducts.length} productos activos
               </span>
             </div>
@@ -545,14 +550,14 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
 
           {/* Simulated Filter Chips (Real categories) */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="px-3 py-1 rounded-full bg-[#0041A7] text-white text-[11px] font-semibold">
+            <span className="px-3 py-1 rounded-full bg-[#233345] text-[#FBF8F3] text-[11px] font-semibold">
               Todos
             </span>
             {(topCategories.length > 0 ? topCategories : ['Tecnología', 'Hogar', 'Accesorios']).map(
               (cat) => (
                 <span
                   key={cat}
-                  className="px-3 py-1 rounded-full bg-white dark:bg-[#0F1E34] border border-[#C3C6D7] dark:border-[#1B3357] text-[11px] font-semibold text-[#191B23] dark:text-slate-200 truncate max-w-[130px]"
+                  className="px-3 py-1 rounded-full bg-[#F7F3EC] border border-[#DFD4C3] text-[11px] font-semibold text-[#233345] truncate max-w-[130px]"
                 >
                   {cat}
                 </span>
@@ -567,13 +572,13 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
               return (
                 <div
                   key={p?.id || `slot-${idx}`}
-                  className="p-2 rounded-lg bg-white dark:bg-[#0F1E34] border border-[#C3C6D7] dark:border-[#1B3357] flex flex-col gap-1.5 min-w-0"
+                  className="p-2 rounded-lg bg-[#F7F3EC] border border-[#DFD4C3] flex flex-col gap-1.5 min-w-0"
                 >
-                  <div className="h-14 rounded bg-[#F2F3FE] dark:bg-[#0B1525]" />
-                  <span className="text-[11px] font-semibold text-[#191B23] dark:text-white truncate">
+                  <div className="h-14 rounded bg-[#F3ECE1]" />
+                  <span className="text-[11px] font-semibold text-[#233345] truncate">
                     {p ? p.nombre : `Espacio catálogo #${idx + 1}`}
                   </span>
-                  <span className="font-mono text-[11px] font-semibold text-[#0041A7] dark:text-[#41BEFD] tabular-nums">
+                  <span className="font-mono text-[11px] font-semibold text-[#5A738E] tabular-nums">
                     {p ? formatCOP(p.precio) : 'Sin asignar'}
                   </span>
                 </div>
@@ -600,12 +605,12 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
 
         {/* Right: Hotspot Metrics & Legend (4 cols) */}
         <aside className="lg:col-span-4 flex flex-col gap-4">
-          <div className="p-4 rounded-xl bg-[#F2F3FE] dark:bg-[#0B1525] border border-[#C3C6D7] dark:border-[#1B3357] flex flex-col gap-3">
+          <div className="p-4 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-bold text-[#191B23] dark:text-white">
+              <span className="text-sm font-bold text-[#233345]">
                 Zonas de mayor actividad
               </span>
-              <span className="font-mono text-xs font-semibold text-[#0041A7] dark:text-[#41BEFD] tabular-nums shrink-0">
+              <span className="font-mono text-xs font-semibold text-[#5A738E] tabular-nums shrink-0">
                 {viewModel.totalLabel}
               </span>
             </div>
@@ -616,11 +621,11 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
                   key={m.label}
                   className={`flex items-center justify-between gap-3 py-2 ${
                     idx < viewModel.metrics.length - 1
-                      ? 'border-b border-[#E7E7F2] dark:border-[#1B3357]'
+                      ? 'border-b border-[#DFD4C3]'
                       : ''
                   }`}
                 >
-                  <span className="text-xs sm:text-sm text-[#191B23] dark:text-slate-200 truncate">
+                  <span className="text-xs sm:text-sm text-[#233345] truncate">
                     {m.label}
                   </span>
                   <span
@@ -634,8 +639,8 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
           </div>
 
           {/* Thermal Scale */}
-          <div className="p-4 rounded-xl bg-white dark:bg-[#0F1E34] border border-[#C3C6D7] dark:border-[#1B3357] flex flex-col gap-2">
-            <span className="text-xs font-bold text-[#191B23] dark:text-white">
+          <div className="p-4 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3] flex flex-col gap-2">
+            <span className="text-xs font-bold text-[#233345]">
               Escala de intensidad
             </span>
             <div
@@ -645,7 +650,7 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
                   'linear-gradient(90deg, #0057D9 0%, #00A3E0 28%, #22C55E 55%, #F59E0B 78%, #EF4444 100%)',
               }}
             />
-            <div className="flex items-center justify-between text-[11px] font-medium text-[#424654] dark:text-slate-400">
+            <div className="flex items-center justify-between text-[11px] font-medium text-[#556577]">
               <span>Baja</span>
               <span>Media</span>
               <span>Alta</span>
@@ -654,9 +659,9 @@ export const StorefrontHeatmapView: React.FC<StorefrontHeatmapViewProps> = ({
           </div>
 
           {/* Contextual Insight */}
-          <div className="p-4 rounded-xl bg-[#F2F3FE] dark:bg-[#0B1525] border border-[#C3C6D7] dark:border-[#1B3357] flex items-start gap-2.5">
-            <TrendingUp className="w-4 h-4 text-[#0041A7] dark:text-[#41BEFD] shrink-0 mt-0.5" />
-            <p className="text-xs sm:text-sm text-[#424654] dark:text-slate-300 leading-relaxed">
+          <div className="p-4 rounded-xl bg-[#E7EEF6] border border-[#8AA1B8]/40 flex items-start gap-2.5">
+            <TrendingUp className="w-4 h-4 text-[#5A738E] shrink-0 mt-0.5" />
+            <p className="text-xs sm:text-sm text-[#233345] leading-relaxed">
               {viewModel.insight}
             </p>
           </div>

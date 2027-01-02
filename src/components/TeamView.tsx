@@ -150,13 +150,13 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
   return (
     <div className="space-y-5 pb-24 lg:pb-8 max-w-4xl">
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+          <h2 className="font-display text-base font-bold text-[#233345]">
             Equipo y accesos ({visibleEmployees.length})
             {activeEmpresaNombre ? ` · ${activeEmpresaNombre}` : ''}
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs text-[#556577] mt-1">
             {isCloudConnected
               ? 'Conectado a Supabase · Creación directa de cuentas de equipo sin límite de correos.'
               : 'Operando en almacenamiento local. Inicia sesión como administrador para crear y gestionar cuentas en Supabase.'}
@@ -165,7 +165,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAllEmpresas((v) => !v)}
-              className="mt-2 text-xs font-semibold text-sky-600 dark:text-[#00C8FF] hover:underline"
+              className="mt-2 text-xs font-semibold text-[#5A738E] hover:text-[#233345] hover:underline"
             >
               {showAllEmpresas
                 ? `Ver solo equipo de ${activeEmpresaId}`
@@ -177,7 +177,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
         <button
           type="button"
           onClick={openCreateModal}
-          className="min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap"
+          className="min-h-[44px] px-4 rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-colors"
         >
           <UserPlus className="w-4 h-4" />
           Nuevo empleado
@@ -185,12 +185,12 @@ export const TeamView: React.FC<TeamViewProps> = ({
       </div>
 
       {unlinkedAccount && (
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
-            <p className="font-bold">Tu cuenta aún no está vinculada como administrador en Supabase</p>
-            <p>
+        <div className="rounded-2xl bg-[#9A6B26]/10 border border-[#9A6B26]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-[#233345] space-y-1">
+            <p className="font-bold text-[#9A6B26]">Tu cuenta aún no está vinculada como administrador en Supabase</p>
+            <p className="text-[#556577]">
               Para poder crear empleados en la nube, primero ejecuta el SQL de{' '}
-              <strong>Configuración → Copiar Solo Tablas (20 KB)</strong> y vincula tu cuenta principal.
+              <strong className="text-[#233345]">Configuración → Copiar Solo Tablas (20 KB)</strong> y vincula tu cuenta principal.
             </p>
           </div>
           {onClaimOwner && (
@@ -205,7 +205,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   setClaiming(false);
                 }
               }}
-              className="min-h-[40px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-[#050A14] text-xs font-bold shrink-0 whitespace-nowrap"
+              className="min-h-[40px] px-4 rounded-xl bg-[#9A6B26] hover:opacity-90 disabled:opacity-50 text-[#FBF8F3] text-xs font-bold shrink-0 whitespace-nowrap transition-opacity"
             >
               {claiming ? 'Activando…' : 'Activar cuenta ahora'}
             </button>
@@ -214,10 +214,10 @@ export const TeamView: React.FC<TeamViewProps> = ({
       )}
 
       {/* Team List */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl overflow-hidden">
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl overflow-hidden shadow-xs">
+        <div className="divide-y divide-[#DFD4C3]">
           {visibleEmployees.length === 0 ? (
-            <p className="py-12 text-center text-sm text-slate-500">
+            <p className="py-12 text-center text-sm text-[#556577]">
               No hay cuentas de equipo asignadas a {activeEmpresaNombre || 'esta empresa'}.
             </p>
           ) : (
@@ -226,23 +226,23 @@ export const TeamView: React.FC<TeamViewProps> = ({
               return (
                 <div
                   key={emp.uid}
-                  className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-[#0E1A2E]/40"
+                  className="p-4 flex items-center justify-between gap-3 bg-[#FBF8F3]/60 hover:bg-[#F3ECE1]/60 transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                      <p className="text-sm font-semibold text-[#233345] truncate">
                         {emp.nombre}
                       </p>
-                      <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#070E1A] border border-slate-200 dark:border-[#0D1E35] font-mono text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+                      <span className="px-1.5 py-0.5 rounded bg-[#E7EEF6] border border-[#8AA1B8]/40 font-mono text-[10px] font-semibold text-[#233345]">
                         {emp.empresaId}
                       </span>
                       {isSelf && (
-                        <span className="text-[11px] font-medium text-sky-600 dark:text-sky-400">
+                        <span className="text-[11px] font-semibold text-[#5A738E]">
                           (Tú)
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-xs text-[#556577] truncate mt-0.5">
                       {emp.email} · {ROLE_LABELS[emp.rol] || emp.rol}
                     </p>
                   </div>
@@ -252,7 +252,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                       <button
                         type="button"
                         onClick={() => openEditModal(emp)}
-                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-sky-600 dark:hover:text-[#00C8FF] hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#556577] hover:text-[#233345] hover:bg-[#E7EEF6] shrink-0 transition-colors"
                         aria-label={`Editar cuenta de ${emp.nombre}`}
                         title="Editar empleado"
                       >
@@ -264,7 +264,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteEmployee(emp.uid)}
-                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                        className="min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[#556577] hover:text-[#BA1A1A] hover:bg-[#BA1A1A]/10 shrink-0 transition-colors"
                         aria-label={`Eliminar cuenta de ${emp.nombre}`}
                         title="Eliminar empleado"
                       >
@@ -280,32 +280,32 @@ export const TeamView: React.FC<TeamViewProps> = ({
       </div>
 
       {/* Role Summary */}
-      <div className="bg-white/65 dark:bg-[#0B1525]/45 border border-slate-200/80 dark:border-[#0D1E35] rounded-2xl p-5 space-y-2.5">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
-          <ShieldCheck className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+      <div className="bg-[#F7F3EC] border border-[#DFD4C3] rounded-2xl p-5 space-y-2.5 shadow-xs">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#233345]">
+          <ShieldCheck className="w-4 h-4 text-[#5A738E]" />
           Permisos por rol en YA&apos;BI Store
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-600 dark:text-slate-400 pt-1">
-          <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-            <p className="font-semibold text-slate-900 dark:text-white">Administrador</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-[#556577] pt-1">
+          <div className="p-3 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3]">
+            <p className="font-semibold text-[#233345]">Administrador</p>
             <p className="mt-1">Control total de POS, inventario, compras, reportes y equipo.</p>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-            <p className="font-semibold text-slate-900 dark:text-white">Vendedor</p>
+          <div className="p-3 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3]">
+            <p className="font-semibold text-[#233345]">Vendedor</p>
             <p className="mt-1">Opera caja POS, consulta catálogo y atiende clientes.</p>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50/65 dark:bg-[#070E1A]/45 border border-slate-200/80 dark:border-[#0D1E35]">
-            <p className="font-semibold text-slate-900 dark:text-white">Bodega</p>
+          <div className="p-3 rounded-xl bg-[#FBF8F3] border border-[#DFD4C3]">
+            <p className="font-semibold text-[#233345]">Bodega</p>
             <p className="mt-1">Gestiona existencias, recepciones de compra y conteos.</p>
           </div>
         </div>
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full sm:max-w-md bg-white dark:bg-[#0B1525] border border-slate-200 dark:border-[#0D1E35] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#233345]/45 backdrop-blur-sm p-0 sm:p-4">
+          <div className="w-full sm:max-w-md bg-[#FBF8F3] border border-[#DFD4C3] rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-[#DFD4C3] bg-[#F3ECE1]/60 flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-[#233345]">
                 {editingEmployee ? 'Editar empleado' : 'Crear cuenta de empleado'}
               </h3>
               <button
@@ -314,7 +314,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   setEditingEmployee(null);
                   setModalOpen(false);
                 }}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#556577] hover:text-[#233345]"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -322,12 +322,12 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
             <form onSubmit={handleSubmit} className="p-5 space-y-3.5 pb-safe">
               {formError && (
-                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-600 dark:text-rose-400 leading-relaxed">
+                <div className="p-3 rounded-xl bg-[#BA1A1A]/10 border border-[#BA1A1A]/30 text-xs text-[#BA1A1A] leading-relaxed">
                   {formError}
                 </div>
               )}
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#233345] mb-1">
                   Nombre completo
                 </label>
                 <input
@@ -335,12 +335,12 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
                   placeholder="Ej. María Fernanda Ortiz"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#233345] mb-1">
                   Correo de acceso
                 </label>
                 <input
@@ -349,13 +349,13 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="vendedor@tunegocio.co"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                  className="w-full h-11 px-3.5 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#233345] mb-1">
                     {editingEmployee ? 'Nueva contraseña (opcional)' : 'Contraseña (mín. 6)'}
                   </label>
                   <div className="relative">
@@ -366,20 +366,20 @@ export const TeamView: React.FC<TeamViewProps> = ({
                       value={pass}
                       onChange={(e) => setPass(e.target.value)}
                       placeholder={editingEmployee ? 'Dejar igual' : '••••••'}
-                      className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white"
+                      className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] text-sm text-[#233345] placeholder:text-[#556577] focus:outline-none focus:border-[#8AA1B8]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPass((v) => !v)}
                       aria-label={showPass ? 'Ocultar contraseña' : 'Ver contraseña'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[#556577] hover:text-[#233345]"
                     >
                       {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#233345] mb-1">
                     Rol
                   </label>
                   <select
@@ -389,7 +389,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     )}
                     value={rol}
                     onChange={(e) => setRol(e.target.value as UserProfile['rol'])}
-                    className="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 disabled:opacity-60 text-sm text-slate-900 dark:text-white"
+                    className="w-full h-11 px-3 rounded-xl border border-[#DFD4C3] bg-[#F7F3EC] disabled:opacity-60 text-sm text-[#233345] focus:outline-none focus:border-[#8AA1B8]"
                   >
                     {editingEmployee?.rol === 'superadmin' && (
                       <option value="superadmin">Super Admin</option>
@@ -404,7 +404,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full min-h-[46px] rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold flex items-center justify-center gap-2"
+                className="w-full min-h-[46px] rounded-xl bg-[#233345] hover:bg-[#5A738E] text-[#FBF8F3] text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 {editingEmployee ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 {editingEmployee
